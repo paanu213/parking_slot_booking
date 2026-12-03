@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -29,7 +29,9 @@ type Form = z.infer<typeof Schema>;
 
 export const RegisterPage = () => {
   const nav = useNavigate();
+  const [params] = useSearchParams();
   const setSession = useAuth((s) => s.setSession);
+  const user = useAuth((s) => s.user);
   const {
     register,
     handleSubmit,
@@ -37,6 +39,23 @@ export const RegisterPage = () => {
     setError,
   } = useForm<Form>();
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // Where to go after signing up. Honour ?returnTo= if it points to a same-origin
+  // path (same open-redirect rules as LoginPage). Avoid looping back to /register
+  // or /login — "/" instead.
+  // Backslashes are rejected too: browsers treat "/\evil.com" like "//evil.com" (open redirect).
+  const safeReturnTo = (() => {
+    const raw = params.get('returnTo');
+    if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+    if (/^\/(login|register)(\/|\?|#|$)/.test(raw)) return '/';
+    return raw;
+  })();
+
+  // Already-signed-in visitor landed on /register (back button, bookmark, etc.):
+  // bounce them straight to the destination.
+  useEffect(() => {
+    if (user) nav(safeReturnTo, { replace: true });
+  }, [user, safeReturnTo, nav]);
 
   const onSubmit = async (values: Form) => {
     setSubmitError(null);
@@ -52,7 +71,7 @@ export const RegisterPage = () => {
       const res = await api.post('/auth/register', parsed.data);
       setSession(res.data.user, res.data.accessToken);
       toast.success('Account created', 'You’re all set, happy parking!');
-      nav('/');
+      nav(safeReturnTo);
     } catch (e) {
       setSubmitError(errorMessage(e));
     }
@@ -126,7 +145,10 @@ export const RegisterPage = () => {
 
       <p className="mt-6 text-center text-sm text-slate-500">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-brand-600">
+        <Link
+          to={`/login${params.get('returnTo') ? `?returnTo=${encodeURIComponent(params.get('returnTo')!)}` : ''}`}
+          className="font-semibold text-brand-600"
+        >
           Sign in
         </Link>
       </p>

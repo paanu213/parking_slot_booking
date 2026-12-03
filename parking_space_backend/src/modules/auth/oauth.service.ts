@@ -227,12 +227,23 @@ export const resolveOAuthLogin = async (
     },
   });
 
-  // Role-gated portals (admin, vendor) must NOT auto-provision via SSO.
+  // Gated portals (admin, vendor) must NOT auto-provision via SSO.
   if (portal === 'admin' || portal === 'vendor') {
     if (!user) return { status: 'error', path: '/login?error=not_registered' };
-    const roleOk = portal === 'admin' ? ADMIN_ROLES.has(user.role) : user.role === 'VENDOR';
-    if (!roleOk) return { status: 'error', path: '/login?error=wrong_portal' };
     if (user.status !== 'ACTIVE') return { status: 'error', path: '/login?error=inactive' };
+    if (portal === 'admin') {
+      if (!ADMIN_ROLES.has(user.role)) return { status: 'error', path: '/login?error=wrong_portal' };
+      return { status: 'ok', user };
+    }
+    // Vendor portal: any user with a Vendor extension OR at least one listing
+    // request is allowed. Plain customers get a dedicated error that the
+    // vendor panel's login page turns into a friendly "go submit a space" CTA.
+    const access = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { vendor: { select: { id: true } }, _count: { select: { vendorLeads: true } } },
+    });
+    const canAccess = !!access?.vendor || (access?._count.vendorLeads ?? 0) > 0;
+    if (!canAccess) return { status: 'error', path: '/login?error=no_listing' };
     return { status: 'ok', user };
   }
 

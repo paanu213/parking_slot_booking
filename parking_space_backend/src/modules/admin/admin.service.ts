@@ -475,6 +475,9 @@ export const rejectAadhaar = async (id: string, actorId: string) => {
 
 // ── Vendor leads ────────────────────────────────────────────────────────────
 export const listVendorLeads = async (status?: string, type?: string) => {
+  // Everything the Listing Requests detail panel shows, including the new space
+  // fields (lat/lng, photos, amenities, slot groups) so admin reviews the full
+  // submission in one view.
   const items = await prisma.vendorLead.findMany({
     where: {
       ...(status ? { status: status as any } : {}),
@@ -486,7 +489,20 @@ export const listVendorLeads = async (status?: string, type?: string) => {
   return { items };
 };
 
+/**
+ * APPROVE: build the live listing (Vendor + ParkingLocation + Slots + Amenities +
+ * Images) from the lead's own data in one transaction and promote the submitting
+ * user to the VENDOR role.
+ *
+ * REJECT / revert to PENDING: just moves the lead's status, no side effects.
+ *
+ * Only "new-shape" leads (step-2+ submissions with spaceName, slotGroups, etc.)
+ * can be approved to live. For old leads where these fields are missing, admin
+ * must create the Vendor + Space manually through the existing pages.
+ */
 export const updateVendorLead = async (id: string, actorId: string, status: VendorLeadStatusInput['status']) => {
+  if (status === 'APPROVED') return approveLeadToLive(id, actorId);
+
   const lead = await prisma.vendorLead.update({
     where: { id },
     data: {
@@ -499,6 +515,146 @@ export const updateVendorLead = async (id: string, actorId: string, status: Vend
     data: { actorId, action: `VENDOR_LEAD_${status}`, entity: 'VendorLead', entityId: lead.id },
   });
   return lead;
+};
+
+type SlotGroupJson = { vehicleType: 'TWO_WHEELER' | 'FOUR_WHEELER' | 'HEAVY'; count: number; hourly?: number; daily?: number; monthly?: number };
+
+const MAP_VEHICLE = { TWO_WHEELER: '2W', FOUR_WHEELER: '4W', HEAVY: 'HV' } as const;
+
+/**
+ * Turn an approved VendorLead into a live listing. Runs as one transaction so a
+ * partial failure leaves nothing behind. Either the user already has a Vendor
+ * row (returning vendor) or we create one plus promote their role to VENDOR.
+ * The user keeps every customer-side capability (bookings, QR orders, …) — only
+ * the vendor extension is added.
+ */
+export const approveLeadToLive = async (id: string, actorId: string) => {
+  const lead = await prisma.vendorLead.findUnique({
+    where: { id },
+    include: { user: { include: { vendor: true } } },
+  });
+  if (!lead) throw NotFound('Lead not found');
+  if (lead.leadType !== 'PARKING') throw BadRequest('Only PARKING leads become live listings');
+  if (lead.status === 'APPROVED') throw BadRequest('This lead is already approved');
+  if (!lead.userId || !lead.user) throw BadRequest('This lead has no account attached; create the vendor manually from Vendors → Add vendor');
+
+  const need: [keyof typeof lead, string][] = [
+    ['businessPhone',   'business phone'],
+    ['businessAddress', 'business address'],
+    ['spaceName',       'space name'],
+    ['pincode',         'pincode'],
+    ['state',           'state'],
+    ['city',            'city'],
+    ['addressLine',     'full address'],
+  ];
+  for (const [key, label] of need) {
+    if (!lead[key]) throw BadRequest(`Lead is missing ${label}; it can't be approved to live yet. Ask the owner to re-submit or create the vendor manually.`);
+  }
+  const groups = (lead.slotGroups as SlotGroupJson[] | null) ?? [];
+  if (groups.length === 0) throw BadRequest('Lead has no slot groups; nothing to create');
+
+  // Admin space form needs real coordinates; lead collects them optionally. Fall
+  // back to 0,0 if missing — admin can fix on the space's edit page later.
+  const lat = lead.latitude !== null ? Number(lead.latitude) : 0;
+  const lng = lead.longitude !== null ? Number(lead.longitude) : 0;
+  const photoList = (lead.photos as Array<{ url: string; width?: number; height?: number }> | null) ?? [];
+  const amenityIds = (lead.amenityIds as string[] | null) ?? [];
+  const now = new Date();
+
+  return prisma.$transaction(async (tx) => {
+    // 1. Vendor row — reuse if already present (approving a second property for the same owner).
+    let vendor = lead.user!.vendor;
+    if (!vendor) {
+      vendor = await tx.vendor.create({
+        data: {
+          userId:       lead.userId!,
+          businessName: lead.businessName,
+          contactPhone: lead.businessPhone!,
+          address:      lead.businessAddress!,
+          aadharNumber: lead.aadharNumber ?? null,
+          aadharDocUrl: lead.aadharDocUrl ?? null,
+          aadharVerifiedAt:   null, // Owner-uploaded doc still needs admin KYC check.
+          aadharVerifiedById: null,
+          status:       'APPROVED',
+          approvedAt:   now,
+          approvedById: actorId,
+          createdVia:   'SELF_REGISTRATION', // Came through the public form, not admin's manual page.
+        },
+      });
+      await tx.user.update({ where: { id: lead.userId! }, data: { role: 'VENDOR' } });
+    }
+
+    // 2. Live ParkingLocation.
+    const location = await tx.parkingLocation.create({
+      data: {
+        vendorId:       vendor.id,
+        name:           lead.spaceName!,
+        description:    lead.description ?? null,
+        addressLine:    lead.addressLine!,
+        landmark:       lead.landmark ?? null,
+        district:       lead.district ?? null,
+        city:           lead.city,
+        state:          lead.state!,
+        pincode:        lead.pincode!,
+        area:           lead.area ?? null,
+        latitude:       lat,
+        longitude:      lng,
+        isActive:       true,
+        approvalStatus: 'APPROVED',
+        approvedAt:     now,
+        approvedById:   actorId,
+      },
+    });
+
+    // 3. Slots — one row per group, codes like "4W-01" so admin can rename later.
+    const slotRows: { locationId: string; code: string; vehicleType: string; hourlyPrice: number; dailyPrice: number; monthlyPrice: number | null }[] = [];
+    for (const g of groups) {
+      // Daily / monthly aren't nullable in Slot; default daily to 24 * hourly if missing.
+      const hourly = g.hourly ?? (g.daily ? Math.round(g.daily / 24) : g.monthly ? Math.round(g.monthly / 720) : 0);
+      const daily  = g.daily  ?? hourly * 24;
+      const monthly = g.monthly ?? null;
+      const prefix = MAP_VEHICLE[g.vehicleType];
+      for (let i = 1; i <= g.count; i++) {
+        slotRows.push({
+          locationId:   location.id,
+          code:         `${prefix}-${String(i).padStart(2, '0')}`,
+          vehicleType:  g.vehicleType,
+          hourlyPrice:  hourly,
+          dailyPrice:   daily,
+          monthlyPrice: monthly,
+        });
+      }
+    }
+    if (slotRows.length) await tx.slot.createMany({ data: slotRows });
+
+    // 4. Images (if any) — already uploaded to R2 by the owner during the form flow.
+    if (photoList.length) {
+      await tx.locationImage.createMany({
+        data: photoList.map((p, i) => ({ locationId: location.id, url: p.url, width: p.width ?? null, height: p.height ?? null, sortOrder: i })),
+      });
+    }
+
+    // 5. Amenities.
+    if (amenityIds.length) {
+      await tx.parkingLocationAmenity.createMany({
+        data: amenityIds.map((amenityId) => ({ locationId: location.id, amenityId })),
+        skipDuplicates: true,
+      });
+    }
+
+    // 6. Mark the lead approved and audit.
+    const approvedLead = await tx.vendorLead.update({
+      where: { id: lead.id },
+      data:  { status: 'APPROVED', reviewedAt: now, reviewedById: actorId },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId, action: 'VENDOR_LEAD_APPROVED_LIVE', entity: 'VendorLead', entityId: lead.id,
+        metadata: JSON.stringify({ vendorId: vendor.id, locationId: location.id, slotCount: slotRows.length }),
+      },
+    });
+    return { lead: approvedLead, vendor, location, slots: slotRows.length };
+  });
 };
 
 export const createVendor = async (actorId: string, body: CreateVendorInput) => {

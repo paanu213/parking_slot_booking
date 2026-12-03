@@ -8,6 +8,7 @@ import { AppShell } from '@/components/AppShell';
 import { lazyPage } from '@/lib/lazyPage';
 import { PageLoader } from '@/components/PageLoader';
 const ParkingSpacesPage = lazyPage(() => import('@/pages/ParkingSpacesPage').then((m) => ({ default: m.ParkingSpacesPage })));
+const MyRequestsPage = lazyPage(() => import('@/pages/MyRequestsPage').then((m) => ({ default: m.MyRequestsPage })));
 const AddParkingSpacePage = lazyPage(() => import('@/pages/AddParkingSpacePage').then((m) => ({ default: m.AddParkingSpacePage })));
 const BookingsPage = lazyPage(() => import('@/pages/BookingsPage').then((m) => ({ default: m.BookingsPage })));
 const CommissionsPage = lazyPage(() => import('@/pages/CommissionsPage').then((m) => ({ default: m.CommissionsPage })));
@@ -383,6 +384,7 @@ export default function App() {
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/spaces" element={<ParkingSpacesPage />} />
                     <Route path="/spaces/add" element={<AddParkingSpacePage />} />
+                    <Route path="/my-requests" element={<MyRequestsPage />} />
                     <Route path="/slots/:id/bookings" element={<SlotBookingsPage />} />
                     <Route path="/bookings" element={<BookingsPage />} />
                     <Route path="/commissions" element={<CommissionsPage />} />

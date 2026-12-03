@@ -10,6 +10,7 @@ import {
   Percent,
   Sun,
   Moon,
+  Inbox,
 } from 'lucide-react';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { useTheme } from '@/store/theme';
@@ -19,6 +20,7 @@ import { BRAND_NAME, LOGO_URL } from '@/lib/config';
 const NAV: { to: string; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/spaces', label: 'Parking Spaces', icon: MapPin },
+  { to: '/my-requests', label: 'My Requests', icon: Inbox },
   { to: '/bookings', label: 'Bookings', icon: CalendarCheck },
   { to: '/commissions', label: 'Commissions', icon: Percent },
   { to: '/profile', label: 'Profile', icon: Building2 },

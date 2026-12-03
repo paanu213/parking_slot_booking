@@ -1,14 +1,24 @@
+import { useRef } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Sun, Moon } from 'lucide-react';
 import { useTheme } from '@/store/theme';
 import { cn } from '@/lib/cn';
 import { BRAND_NAME, LOGO_URL } from '@/lib/config';
 import { ProfileMenu } from '@/components/ProfileMenu';
+import { useAutoHideHeader } from '@/hooks/useAutoHideHeader';
 
 export const Header = () => {
   const { theme, toggle } = useTheme();
+  const ref = useRef<HTMLElement>(null);
+  const hidden = useAutoHideHeader(ref);
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/80">
+    <header
+      ref={ref}
+      className={cn(
+        'sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-md transition-transform duration-300 motion-reduce:transition-none dark:border-slate-800/70 dark:bg-slate-950/80',
+        hidden && '-translate-y-full',
+      )}
+    >
       <div className="mx-auto flex h-20 max-w-6xl items-center gap-4 px-3 sm:px-4 sm:gap-8">
         {/* LEFT: brand — logo + wordmark text */}
         <Link to="/" className="flex items-center gap-2 sm:gap-3" aria-label={BRAND_NAME}>

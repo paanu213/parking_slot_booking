@@ -561,3 +561,23 @@ export const cancelBooking = async (userId: string, bookingId: string, reason?: 
     },
   });
 };
+
+/**
+ * Lists the current user's listing-request history for the vendor panel's
+ * "My requests" page. Includes new-shape fields (space name, slot groups,
+ * photos, amenities) so the panel can render a rich status card.
+ */
+export const listMyLeads = async (userId: string) => {
+  const items = await prisma.vendorLead.findMany({
+    where: { userId, leadType: 'PARKING' },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true, status: true, createdAt: true, reviewedAt: true,
+      businessName: true, spaceName: true, city: true, state: true, pincode: true,
+      addressLine: true, area: true, landmark: true,
+      photos: true, slotGroups: true, amenityIds: true,
+      notes: true, slotsApprox: true,
+    },
+  });
+  return { items };
+};

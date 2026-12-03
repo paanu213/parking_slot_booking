@@ -12,6 +12,7 @@ const OAUTH_ERRORS: Record<string, string> = {
   not_registered: 'No vendor account exists for that Google email. Register as a vendor first, then sign in with Google.',
   wrong_portal:   'That Google account is registered but not as a vendor. Use the matching portal instead.',
   inactive:       'Your vendor account is inactive or suspended. Contact support.',
+  no_listing:     'No listing request found for that account. Submit your parking space on autosahay.com first.',
 };
 
 interface Form {

@@ -117,7 +117,10 @@ export const LoginPage = () => {
 
       <p className="mt-6 text-center text-sm text-slate-500">
         New here?{' '}
-        <Link to="/register" className="font-semibold text-brand-600">
+        <Link
+          to={`/register${params.get('returnTo') ? `?returnTo=${encodeURIComponent(params.get('returnTo')!)}` : ''}`}
+          className="font-semibold text-brand-600"
+        >
           Create account
         </Link>
       </p>

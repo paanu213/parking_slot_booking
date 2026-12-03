@@ -37,6 +37,26 @@ export const optionalAuth: RequestHandler = (req, _res, next) => {
   next();
 };
 
+/**
+ * Vendor-panel gate: a signed-in user with a Vendor row OR at least one
+ * listing request of their own. Plain customers who have never submitted
+ * "List your space" can't reach the panel.
+ */
+export const requireVendorPortal: RequestHandler = async (req, _res, next) => {
+  const id = req.user?.sub;
+  if (!id) return next(Unauthorized());
+  const { prisma } = await import('../lib/prisma.js');
+  const u = await prisma.user.findUnique({
+    where: { id },
+    select: { vendor: { select: { id: true } }, _count: { select: { vendorLeads: true } } },
+  });
+  if (!u) return next(Unauthorized());
+  if (!u.vendor && u._count.vendorLeads === 0) {
+    return next(Forbidden('No listing request found. Submit your parking space on autosahay.com to get access.'));
+  }
+  next();
+};
+
 export const requireRole =
   (...roles: string[]): RequestHandler =>
   (req, _res, next) => {
