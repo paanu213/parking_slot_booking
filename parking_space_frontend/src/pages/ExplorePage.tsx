@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -35,6 +35,7 @@ import { CardSkeleton } from '@/components/Skeleton';
 import { Footer } from '@/components/Footer';
 import { Select } from '@/components/Select';
 import { SaveButton } from '@/components/SaveButton';
+import { ScrollToParkingHint } from '@/components/ScrollToParkingHint';
 import { useCities } from '@/hooks/useCities';
 import { cn } from '@/lib/cn';
 import { VENDOR_URL } from '@/lib/config';
@@ -147,6 +148,7 @@ export const ExplorePage = () => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const cities = useCities();
 
+  const parkingRef = useRef<HTMLElement>(null);
   const { data, isLoading } = useQuery({
     queryKey: ['locations', q, city],
     queryFn: async () => {
@@ -191,7 +193,7 @@ export const ExplorePage = () => {
             <div className="absolute inset-0 bg-gradient-to-b from-slate-950/70 via-transparent via-45% to-slate-950" />
           </div>
 
-          <div className="px-5 pb-7 pt-10">
+          <div className="px-5 pb-14 pt-10">
             <span aria-hidden className="block h-1 w-14 rounded-full bg-emerald-400" />
 
             <h1 className="mt-5 font-display font-extrabold leading-[1.02] tracking-tight text-white">
@@ -215,16 +217,17 @@ export const ExplorePage = () => {
             </div>
 
             {/* Space for the photo to show — the phone scanning the sticker */}
-            <div aria-hidden className="h-44" />
+            {/* Shrinks on short phones so the feature row stays on the first screen */}
+            <div aria-hidden className="h-[clamp(2rem,calc(100svh_-_38rem),11rem)]" />
 
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-4 gap-x-2 gap-y-3">
               {[
-                { icon: Lock, circle: 'bg-gradient-to-br from-blue-500 to-blue-800 text-white ring-blue-300/40', title: 'Call masking' },
-                { icon: Phone, circle: 'bg-gradient-to-br from-emerald-500 to-green-700 text-white ring-emerald-300/40', title: 'Instant calling' },
-                { icon: ShieldCheck, circle: 'bg-gradient-to-br from-amber-700 to-yellow-950 text-amber-300 ring-amber-400/50', title: 'Safe & secure' },
-                { icon: Car, circle: 'bg-gradient-to-br from-blue-600 to-indigo-900 text-white ring-blue-300/40', title: 'For cars & bikes' },
-              ].map(({ icon: Icon, circle, title }) => (
-                <div key={title} className="flex flex-col items-center text-center">
+                { icon: Lock, circle: 'bg-gradient-to-br from-blue-500 to-blue-800 text-white ring-blue-300/40', line1: 'Keep your', line2: 'number private' },
+                { icon: Phone, circle: 'bg-gradient-to-br from-emerald-500 to-green-700 text-white ring-emerald-300/40', line1: 'Scan &', line2: 'call' },
+                { icon: ShieldCheck, circle: 'bg-gradient-to-br from-amber-700 to-yellow-950 text-amber-300 ring-amber-400/50', line1: 'Safe &', line2: 'secure' },
+                { icon: Car, circle: 'bg-gradient-to-br from-blue-600 to-indigo-900 text-white ring-blue-300/40', line1: 'For cars', line2: '& bikes' },
+              ].map(({ icon: Icon, circle, line1, line2 }) => (
+                <div key={line1 + line2} className="flex flex-col items-center text-center">
                   <span className={cn('flex h-12 w-12 items-center justify-center gap-0.5 rounded-full shadow-lg ring-2', circle)}>
                     {Icon === Car ? (
                       <><Car className="h-4 w-4" /><Bike className="h-4 w-4" /></>
@@ -232,12 +235,18 @@ export const ExplorePage = () => {
                       <Icon className="h-5 w-5" />
                     )}
                   </span>
-                  <p className="mt-2 text-[12px] font-bold leading-tight text-white">{title}</p>
+                  {/* Two explicit lines so all four labels align; semibold keeps them readable without shouting. */}
+                  <p className="mt-2.5 text-[11px] font-semibold leading-snug text-white">
+                    <span className="block">{line1}</span>
+                    <span className="block">{line2}</span>
+                  </p>
                 </div>
               ))}
             </div>
           </div>
         </div>
+
+        <ScrollToParkingHint target={parkingRef} />
 
         {/* ── Desktop hero (unchanged design) ─────────────────────────── */}
         <div className="theme-qr mx-auto hidden max-w-6xl items-center gap-10 px-4 py-14 md:grid md:grid-cols-[1.15fr,1fr] md:gap-8 lg:gap-12">
@@ -331,7 +340,7 @@ export const ExplorePage = () => {
       </section>
 
       {/* PARKING SEARCH HERO */}
-      <section className="relative overflow-hidden border-b border-slate-200/60 dark:border-slate-800/60">
+      <section ref={parkingRef} id="parking" className="relative overflow-hidden border-b border-slate-200/60 dark:border-slate-800/60">
         {/* Background layers */}
         <div aria-hidden className="absolute inset-0 bg-gradient-to-br from-brand-600 via-brand-700 to-slate-900" />
         <div
@@ -343,7 +352,7 @@ export const ExplorePage = () => {
           className="absolute inset-0 opacity-[0.06] [background-image:linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] [background-size:40px_40px]"
         />
 
-        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:py-16 text-white">
+        <div className="relative mx-auto max-w-6xl px-4 py-8 text-white">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-white/20 backdrop-blur">
             <Sparkles className="h-3.5 w-3.5" /> Now live in 6 cities
           </span>

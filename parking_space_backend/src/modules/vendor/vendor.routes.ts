@@ -4,7 +4,7 @@
  * authenticated VENDOR. Handlers are thin; logic lives in vendor.service.
  */
 import { Router } from 'express';
-import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { requireAuth, requireVendorPortal } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { imageUpload } from '../../middleware/upload.js';
 import {
@@ -19,7 +19,15 @@ import {
 import * as ctrl from './vendor.controller.js';
 
 const r = Router();
-r.use(requireAuth, requireRole('VENDOR'));
+// Panel entry: authenticated AND the user owns at least one lead or vendor.
+// Individual endpoints that need an actual Vendor row (locations, bookings)
+// still throw if the user is lead-only; the /my-leads endpoint is handled by
+// a separate route file for listing-only visitors.
+r.use(requireAuth, requireVendorPortal);
+
+// My listing requests — the lead rows this user has submitted. Works for
+// lead-only users (no Vendor yet) and full vendors; both see their history.
+r.get('/my-leads', ctrl.listMyLeads);
 
 // Profile
 r.get('/me', ctrl.getProfile);

@@ -85,7 +85,22 @@ const HydrateSavedSpaces = () => {
 const ScrollToTop = () => {
   const loc = useLocation();
   useEffect(() => {
-    if (loc.hash) return; // honour in-page anchors like /list-your-space#lead-form
+    if (loc.hash) {
+      // SPA routes don't trigger the browser's own hash scroll. Page code is
+      // lazy-loaded, so the anchor may not exist yet on the first frame; retry
+      // for a short while, then stop looking.
+      const id = loc.hash.slice(1);
+      let cancelled = false;
+      const scroll = () => {
+        if (cancelled) return;
+        const el = document.getElementById(id);
+        if (el) { el.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' }); return true; }
+        return false;
+      };
+      if (scroll()) return;
+      const timers = [60, 180, 400, 800, 1500].map((d) => window.setTimeout(scroll, d));
+      return () => { cancelled = true; timers.forEach(clearTimeout); };
+    }
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
   }, [loc.pathname, loc.search, loc.hash]);
   return null;

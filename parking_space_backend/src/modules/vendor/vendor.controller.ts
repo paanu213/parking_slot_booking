@@ -18,6 +18,14 @@ export const getProfile: RequestHandler = async (req, res, next) => {
   }
 };
 
+export const listMyLeads: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.listMyLeads(req.user!.sub));
+  } catch (e) {
+    next(e);
+  }
+};
+
 export const updateProfile: RequestHandler = async (req, res, next) => {
   try {
     res.json(await service.updateProfile(req.user!.sub, req.body));

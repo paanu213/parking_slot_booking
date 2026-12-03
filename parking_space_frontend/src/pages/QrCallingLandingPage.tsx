@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import {
@@ -13,6 +13,9 @@ import { cn } from '@/lib/cn';
 import { phoneInputProps, phoneRules } from '@/lib/phone';
 import { VehicleTypePicker, vehicleKindLabel, type VehicleKind } from '@/components/VehicleTypePicker';
 import { startGoogleLogin } from '@/lib/googleLogin';
+import { SignInGate } from '@/components/SignInGate';
+import { FormStepper } from '@/components/FormStepper';
+import { showHeader } from '@/hooks/useAutoHideHeader';
 import { useQrPrice } from '@/hooks/useQrPrice';
 import { friendlyPaymentError, useQrPaymentCheckout } from '@/hooks/useQrPaymentCheckout';
 
@@ -38,43 +41,7 @@ const ORDER_STEPS = [
   { key: 'details', label: 'Your details' },
   { key: 'preview', label: 'Review & pay' },
 ] as const;
-
-const OrderStepper = ({ current }: { current: typeof ORDER_STEPS[number]['key'] }) => {
-  const idx = ORDER_STEPS.findIndex((s) => s.key === current);
-  return (
-    <div className="mx-auto mb-8 flex max-w-md items-center">
-      {ORDER_STEPS.map((s, i) => (
-        <div key={s.key} className="flex flex-1 items-center last:flex-none">
-          <div className="flex flex-col items-center gap-1.5">
-            <span
-              className={cn(
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ring-2 transition-colors',
-                i < idx
-                  ? 'bg-emerald-500 text-white ring-emerald-500'
-                  : i === idx
-                  ? 'bg-brand-600 text-white ring-brand-600'
-                  : 'bg-white text-slate-400 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700',
-              )}
-            >
-              {i < idx ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
-            </span>
-            <span
-              className={cn(
-                'whitespace-nowrap text-[11px] font-semibold',
-                i === idx ? 'text-brand-700 dark:text-brand-300' : i < idx ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400',
-              )}
-            >
-              {s.label}
-            </span>
-          </div>
-          {i < ORDER_STEPS.length - 1 && (
-            <span className={cn('mx-2 mb-4 h-0.5 flex-1 rounded', i < idx ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700')} />
-          )}
-        </div>
-      ))}
-    </div>
-  );
-};
+type OrderStep = typeof ORDER_STEPS[number]['key'];
 
 /**
  * QR sticker order page (/qr-calling/order) — reached from "Buy now" on the
@@ -111,6 +78,17 @@ export const QrCallingLandingPage = () => {
   const [pincodeState, setPincodeState] = useState<'idle' | 'loading' | 'found' | 'error'>('idle');
   const [areaOptions, setAreaOptions] = useState<string[]>([]);
   const lastLookedUp = useRef('');
+
+  // Each step is a different height, so the old scroll position lands mid-step.
+  // On every step change, start from the step bar, just below the sticky header.
+  const wizardTop = useRef<HTMLDivElement>(null);
+  const shownStep = useRef(step);
+  useLayoutEffect(() => {
+    if (shownStep.current === step) return; // first render: ScrollToTop handles it
+    shownStep.current = step;
+    wizardTop.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    showHeader();
+  }, [step]);
 
   useEffect(() => {
     const p = (pincode ?? '').replace(/\D/g, '');
@@ -209,7 +187,7 @@ export const QrCallingLandingPage = () => {
                 {/* ORDER WIZARD */}
         <section id="order" className="relative overflow-hidden bg-gradient-to-b from-brand-50 via-white to-white px-4 py-16 dark:from-brand-500/[0.06] dark:via-slate-950 dark:to-slate-950">
           <div className="mx-auto max-w-5xl">
-            <div className="mb-2 text-center">
+            <div className="mb-7 text-center">
               <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Get started</p>
               <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">Order your QR sticker</h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
@@ -217,8 +195,9 @@ export const QrCallingLandingPage = () => {
               </p>
             </div>
 
+            <div ref={wizardTop} aria-hidden className="scroll-mt-24" />
             {hydrated && step !== 'done' && (
-              <OrderStepper current={!user ? 'signin' : step} />
+              <FormStepper steps={ORDER_STEPS} current={(!user ? 'signin' : step) as OrderStep} />
             )}
 
           {!hydrated ? (
@@ -254,7 +233,7 @@ export const QrCallingLandingPage = () => {
                 <div className="mt-2 flex justify-between border-t border-brand-200 pt-2 font-semibold dark:border-brand-500/20">
                   <span>Pay now</span><span>₹{price}</span>
                 </div>
-                <p className="mt-1 text-xs text-slate-400">One payment, no renewals, your QR sticker works for life.</p>
+                <p className="mt-1 text-xs text-slate-400">One payment, no renewals. Your QR sticker is valid for 10 years.</p>
               </div>
 
               {paymentError && (
@@ -297,24 +276,10 @@ export const QrCallingLandingPage = () => {
                   <CheckCircle2 className="h-3.5 w-3.5" /> Signed in as {user.fullName} · {user.email}
                 </div>
               ) : (
-                <div className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-brand-300 bg-brand-50 px-4 py-5 text-center dark:border-brand-500/40 dark:bg-brand-500/10 sm:flex-row sm:justify-between sm:text-left">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow ring-1 ring-brand-100 dark:bg-slate-900 dark:ring-slate-700">
-                      <LogIn className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Sign in to unlock this form</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Your order is linked to your account so you can track it later.</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => googleLogin('/qr-calling/order')}
-                    className="btn-primary shrink-0 gap-2"
-                  >
-                    <LogIn className="h-4 w-4" /> Continue with Google
-                  </button>
-                </div>
+                <SignInGate
+                  description="Your order is linked to your account so you can track it later."
+                  returnTo="/qr-calling/order"
+                />
               )}
 
               <fieldset disabled={!user} className={cn('space-y-6', !user && 'pointer-events-none select-none opacity-40 grayscale')}>

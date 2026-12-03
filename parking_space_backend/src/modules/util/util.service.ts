@@ -37,6 +37,77 @@ export interface PincodeLookup {
   places: { name: string; district: string; state: string }[];
 }
 
+/**
+ * Resolve a Google Maps URL (or short link like https://maps.app.goo.gl/XYZ) to
+ * latitude/longitude. Short links redirect to a full URL that embeds the coords
+ * in the usual `@lat,lng,zoom` pattern — we just follow the redirects and
+ * scrape the pattern. Short-link resolution has to happen server-side because
+ * Google's CDN doesn't send CORS headers for these responses.
+ */
+const LATLNG_PATTERNS: RegExp[] = [
+  /@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/,              // /maps/@LAT,LNG,ZOOM
+  /!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/,          // /place/.../!3dLAT!4dLNG
+  /[?&](?:ll|q|center|destination)=(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/, // ?q=LAT,LNG
+];
+const extractLatLng = (url: string): { lat: number; lng: number } | null => {
+  for (const re of LATLNG_PATTERNS) {
+    const m = url.match(re);
+    if (m) {
+      const lat = Number(m[1]);
+      const lng = Number(m[2]);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+        return { lat, lng };
+      }
+    }
+  }
+  return null;
+};
+
+export const resolveMapsUrl = async (raw: string): Promise<{ lat: number; lng: number; resolvedUrl: string }> => {
+  const url = String(raw ?? '').trim();
+  if (!url) throw new HttpError(400, 'Google Maps URL is required', 'BAD_URL');
+  if (url.length > 500) throw new HttpError(400, 'URL is too long', 'BAD_URL');
+
+  // Fast path: coords already in the URL (customer pasted the long form).
+  const immediate = extractLatLng(url);
+  if (immediate) return { ...immediate, resolvedUrl: url };
+
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { throw new HttpError(400, 'Not a valid URL', 'BAD_URL'); }
+  // Only accept Google Maps hosts to avoid turning this into an open redirect
+  // resolver anyone could point at internal services.
+  const allowedHosts = ['maps.app.goo.gl', 'goo.gl', 'maps.google.com', 'www.google.com', 'google.com'];
+  if (!allowedHosts.includes(parsed.hostname)) {
+    throw new HttpError(400, 'Only Google Maps links are supported', 'BAD_HOST');
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AutoSahay/1.0' },
+    });
+    const finalUrl = res.url || url;
+    // Try the redirected URL first.
+    const fromUrl = extractLatLng(finalUrl);
+    if (fromUrl) return { ...fromUrl, resolvedUrl: finalUrl };
+    // Google sometimes carries the coordinates only in the HTML (anchor meta /
+    // schema.org data); scan the body as a last resort.
+    const body = await res.text().catch(() => '');
+    const fromBody = extractLatLng(body);
+    if (fromBody) return { ...fromBody, resolvedUrl: finalUrl };
+    throw new HttpError(422, "Couldn't find coordinates in that link. Paste the full URL from Google Maps instead.", 'NO_COORDS');
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(502, "Couldn't reach Google Maps. Try again or paste the full URL.", 'MAPS_FETCH_FAILED');
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 export const lookupPincode = async (raw: string): Promise<PincodeLookup> => {
   const pincode = String(raw).replace(/\D/g, '');
   if (pincode.length !== 6) {
@@ -113,18 +184,48 @@ export const createVendorLead = async (
     throw Conflict('We already have your request for this place. Our team will call you within 24 hours.');
   }
 
+  // Keep slotsApprox in sync with the submitted slot groups so the existing
+  // stat / summary cards on admin stay accurate.
+  const totalFromGroups = (data.slotGroups ?? []).reduce((n, g) => n + g.count, 0);
+  const slotsApprox = totalFromGroups || data.slotsApprox || null;
+
   const lead = await prisma.vendorLead.create({
     data: {
       userId:          meta.userId ?? null,
       leadType:        data.leadType,
       serviceCategory: data.serviceCategory ?? null,
+
       businessName: data.businessName,
       fullName:     data.fullName,
       email:        data.email,
       phone:        data.phone,
       city:         data.city,
-      slotsApprox:  data.slotsApprox ?? null,
-      notes:        data.notes ?? null,
+
+      businessPhone:   data.businessPhone   ?? null,
+      businessAddress: data.businessAddress ?? null,
+      aadharNumber:    data.aadharNumber    ?? null,
+      aadharDocUrl:    data.aadharDocUrl    ?? null,
+
+      pincode:      data.pincode     ?? null,
+      state:        data.state       ?? null,
+      district:     data.district    ?? null,
+      area:         data.area        ?? null,
+      addressLine:  data.addressLine ?? null,
+
+      spaceName:       data.spaceName       ?? null,
+      landmark:        data.landmark        ?? null,
+      description:     data.description     ?? null,
+      mapsUrl:         data.mapsUrl         ?? null,
+      latitude:        data.latitude        ?? null,
+      longitude:       data.longitude       ?? null,
+
+      // Prisma Json: undefined = NULL, so null arrays become NULL columns.
+      photos:     data.photos     ?? undefined,
+      amenityIds: data.amenityIds ?? undefined,
+      slotGroups: data.slotGroups ?? undefined,
+
+      slotsApprox,
+      notes: data.notes ?? null,
     },
   });
   await prisma.auditLog.create({

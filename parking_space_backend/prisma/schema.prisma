@@ -204,6 +204,33 @@ model VendorLead {
   email        String
   phone        String
   city         String
+  // Property address (new 2026-12): pincode, state, district and area come from
+  // the pincode lookup, addressLine is the specific house / building / street.
+  pincode      String?
+  state        String?
+  district     String?
+  area         String?
+  addressLine  String?          @db.Text
+  // Business details: owner's business phone + address, so admin can approve
+  // and the Vendor row is seeded in one step.
+  businessPhone   String?  @db.VarChar(15)
+  businessAddress String?  @db.Text
+  // KYC (optional at submission).
+  aadharNumber    String?  @db.VarChar(20)
+  aadharDocUrl    String?  @db.Text
+  // Space listing details — mapped 1:1 onto ParkingLocation on approval.
+  spaceName       String?  @db.VarChar(150)
+  landmark        String?  @db.VarChar(200)
+  description     String?  @db.Text
+  mapsUrl         String?  @db.Text   // original Google Maps URL for admin reference
+  latitude        Decimal? @db.Decimal(10, 7)
+  longitude       Decimal? @db.Decimal(10, 7)
+  // JSON arrays — kept as JSON so adding fields later doesn't need a migration.
+  photos          Json?    // [{ url, size, width, height }]
+  amenityIds      Json?    // [amenityId]
+  slotGroups      Json?    // [{ vehicleType, count, hourly, daily?, monthly? }]
+  // Legacy container used by the Nov-2026 draft of the form. Kept for old leads.
+  spaceDetails    Json?
   slotsApprox  Int?
   notes        String?          @db.Text
   status       VendorLeadStatus @default(PENDING)
