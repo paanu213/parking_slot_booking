@@ -49,12 +49,17 @@ export const LoginPage = () => {
     return raw;
   })();
 
-  // Already-signed-in vendor landed on /login (browser back, manual URL, etc.)
-  // — bounce them straight to the destination instead of showing the form.
+  // Already-signed-in vendor-portal user landed on /login (browser back, manual
+  // URL, OAuth return, etc.) — bounce them straight to the destination instead
+  // of showing the form. "Vendor-portal user" = full vendor OR has a listing
+  // request pending review.
   useEffect(() => {
-    if (!loading && user && user.role === 'VENDOR') {
-      nav(safeReturnTo, { replace: true });
-    }
+    if (loading || !user) return;
+    const canAccess = user.canAccessVendorPortal ?? (user.role === 'VENDOR');
+    if (!canAccess) return;
+    // Lead-only users land on their request status page by default.
+    const dest = user.role === 'VENDOR' ? safeReturnTo : '/my-requests';
+    nav(dest, { replace: true });
   }, [user, loading, safeReturnTo, nav]);
 
   const onSubmit = async (values: Form) => {
@@ -62,12 +67,13 @@ export const LoginPage = () => {
     try {
       const res = await api.post('/auth/login', values);
       const user = res.data.user;
-      if (user.role !== 'VENDOR') {
-        setError('This portal is for vendors only. Please use the correct login.');
+      const canAccess = user.canAccessVendorPortal ?? (user.role === 'VENDOR');
+      if (!canAccess) {
+        setError('No listing request found for that account. Submit your parking space on autosahay.com first, then you can sign in here.');
         return;
       }
       setSession(user);
-      nav(safeReturnTo, { replace: true });
+      nav(user.role === 'VENDOR' ? safeReturnTo : '/my-requests', { replace: true });
     } catch (e: any) {
       // Surface the real cause instead of always blaming credentials.
       if (!e?.response) {

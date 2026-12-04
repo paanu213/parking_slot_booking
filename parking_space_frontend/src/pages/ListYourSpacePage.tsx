@@ -416,37 +416,6 @@ export const ListYourSpacePage = () => {
         </div>
       </section>
 
-      {/* BENEFITS */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
-        <SectionHeader eyebrow="Why partner with us" title="The easiest way to put your bays to work" desc="No setup fee, no long contracts. You stay in control of pricing and bookings, we bring the drivers." />
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {BENEFITS.map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="card group p-6 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-500/10">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500/15 to-brand-500/5 text-brand-600 ring-1 ring-brand-500/20 transition group-hover:scale-105"><Icon className="h-5 w-5" /></span>
-              <h3 className="mt-6 text-base font-semibold leading-snug">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* HOW IT WORKS */}
-      <section className="border-t border-slate-200/60 bg-slate-50 py-16 sm:py-24 dark:border-slate-800/60 dark:bg-slate-900/40">
-        <div className="mx-auto max-w-6xl px-4">
-          <SectionHeader eyebrow="Three steps" title="How it works" desc="From first message to your first booking, usually within a day." />
-          <ol className="relative mt-12 grid gap-5 sm:grid-cols-3">
-            <span aria-hidden className="absolute left-[16%] right-[16%] top-11 hidden h-px bg-gradient-to-r from-brand-200 via-brand-300 to-brand-200 sm:block dark:from-brand-500/20 dark:via-brand-500/40 dark:to-brand-500/20" />
-            {STEPS.map((s) => (
-              <li key={s.n} className="card relative p-6">
-                <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-400 font-display text-lg font-bold text-slate-900 shadow-md shadow-brand-500/30">{s.n}</span>
-                <h3 className="mt-6 text-base font-semibold leading-snug">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{s.desc}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
       {/* LEAD FORM (WIZARD) */}
       <section id="lead-form" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-16 sm:py-24">
         <div ref={wizardTop} aria-hidden className="scroll-mt-24" />
@@ -555,6 +524,37 @@ export const ListYourSpacePage = () => {
             </form>
           </div>
         )}
+      </section>
+
+      {/* BENEFITS */}
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
+        <SectionHeader eyebrow="Why partner with us" title="The easiest way to put your bays to work" desc="No setup fee, no long contracts. You stay in control of pricing and bookings, we bring the drivers." />
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {BENEFITS.map(({ icon: Icon, title, desc }) => (
+            <div key={title} className="card group p-6 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-500/10">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500/15 to-brand-500/5 text-brand-600 ring-1 ring-brand-500/20 transition group-hover:scale-105"><Icon className="h-5 w-5" /></span>
+              <h3 className="mt-6 text-base font-semibold leading-snug">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section className="border-t border-slate-200/60 bg-slate-50 py-16 sm:py-24 dark:border-slate-800/60 dark:bg-slate-900/40">
+        <div className="mx-auto max-w-6xl px-4">
+          <SectionHeader eyebrow="Three steps" title="How it works" desc="From first message to your first booking, usually within a day." />
+          <ol className="relative mt-12 grid gap-5 sm:grid-cols-3">
+            <span aria-hidden className="absolute left-[16%] right-[16%] top-11 hidden h-px bg-gradient-to-r from-brand-200 via-brand-300 to-brand-200 sm:block dark:from-brand-500/20 dark:via-brand-500/40 dark:to-brand-500/20" />
+            {STEPS.map((s) => (
+              <li key={s.n} className="card relative p-6">
+                <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-400 font-display text-lg font-bold text-slate-900 shadow-md shadow-brand-500/30">{s.n}</span>
+                <h3 className="mt-6 text-base font-semibold leading-snug">{s.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{s.desc}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       <Footer />

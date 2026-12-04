@@ -16,6 +16,11 @@ const baseCookie = (): CookieOptions => ({
   domain: env.COOKIE_DOMAIN,
 });
 
+/** Re-select the user with the fields `toUserDTO` needs (vendor + lead count)
+ *  so `canAccessVendorPortal` is populated. issueTokens returns a bare User. */
+const enrichedUser = async (id: string) =>
+  prisma.user.findUniqueOrThrow({ where: { id }, select: userDtoSelect });
+
 export const setAuthCookies = (res: Response, accessToken: string, refreshToken: string) => {
   res.cookie('access_token', accessToken, { ...baseCookie(), path: '/', maxAge: ACCESS_MAX_AGE_MS });
   res.cookie('refresh_token', refreshToken, {
@@ -35,7 +40,7 @@ export const register: RequestHandler = async (req, res, next) => {
   try {
     const { accessToken, refreshToken, user } = await registerUser(req.body);
     setAuthCookies(res, accessToken, refreshToken);
-    res.status(201).json({ user: toUserDTO(user), accessToken });
+    res.status(201).json({ user: toUserDTO(await enrichedUser(user.id)), accessToken });
   } catch (e) {
     next(e);
   }
@@ -45,7 +50,7 @@ export const login: RequestHandler = async (req, res, next) => {
   try {
     const { accessToken, refreshToken, user } = await loginUser(req.body);
     setAuthCookies(res, accessToken, refreshToken);
-    res.json({ user: toUserDTO(user), accessToken });
+    res.json({ user: toUserDTO(await enrichedUser(user.id)), accessToken });
   } catch (e) {
     next(e);
   }
@@ -68,7 +73,7 @@ export const refresh: RequestHandler = async (req, res, next) => {
     if (!rt) throw Unauthorized('Missing refresh token');
     const { accessToken, refreshToken, user } = await refreshSession(rt);
     setAuthCookies(res, accessToken, refreshToken);
-    res.json({ user: toUserDTO(user), accessToken });
+    res.json({ user: toUserDTO(await enrichedUser(user.id)), accessToken });
   } catch (e) {
     // If refresh failed, clear stale cookies so the client doesn't keep retrying with them.
     clearAuthCookies(res);

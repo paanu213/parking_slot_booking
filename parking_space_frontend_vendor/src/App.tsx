@@ -358,8 +358,17 @@ const AuthGuard = ({ children }: { children: React.ReactNode }) => {
       : `/login?returnTo=${encodeURIComponent(loc.pathname + loc.search)}`;
 
   if (!user) return <Navigate to={loginUrl} replace />;
-  if (user.role !== 'VENDOR') {
-    return <Navigate to={loginUrl} replace />;
+  // The user is allowed in if they're a full vendor OR they have at least one
+  // listing request pending review. The backend's requireVendorPortal gate
+  // enforces this per-request; the flag mirrors that for the frontend.
+  const canAccess = user.canAccessVendorPortal ?? (user.role === 'VENDOR');
+  if (!canAccess) return <Navigate to={loginUrl} replace />;
+
+  // Lead-only users don't have the Vendor row yet, so the Dashboard's
+  // vendor-only widgets don't apply. Send them to My Requests instead —
+  // that's where they'll see their submission status.
+  if (user.role !== 'VENDOR' && loc.pathname === '/') {
+    return <Navigate to="/my-requests" replace />;
   }
 
   return <>{children}</>;

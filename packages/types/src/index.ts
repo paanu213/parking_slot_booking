@@ -10,6 +10,12 @@ export const UserDTO = z.object({
   role: Role,
   phone: z.string().nullable().optional(),
   avatarUrl: z.string().nullable().optional(),
+  /**
+   * True when the user may enter the vendor panel — either role is VENDOR
+   * (approved vendor) or they have at least one PARKING listing request.
+   * The backend enforces access per-endpoint with `requireVendorPortal`.
+   */
+  canAccessVendorPortal: z.boolean().optional(),
 });
 export type UserDTO = z.infer<typeof UserDTO>;
 
