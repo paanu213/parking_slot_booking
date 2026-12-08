@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Box, CircularProgress, DesignSystemProvider } from '@ps/ui/mui';
 
 /**
  * Shown while a page's code downloads. Stays invisible for the first 200 ms so
@@ -11,11 +12,20 @@ export const PageLoader = () => {
     return () => clearTimeout(t);
   }, []);
   return (
-    <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
-      {show && (
-        <span className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-brand-600 dark:border-slate-700 dark:border-t-brand-400" />
-      )}
-      <span className="sr-only">Loading</span>
-    </div>
+    <DesignSystemProvider mode="light">
+      <Box
+        role="status"
+        aria-live="polite"
+        sx={{
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          minHeight: '50vh',
+        }}
+      >
+        {show && <CircularProgress size={32} thickness={4} />}
+        <Box component="span" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+          Loading
+        </Box>
+      </Box>
+    </DesignSystemProvider>
   );
 };

@@ -6,6 +6,12 @@ import {
   ShieldCheck, MapPin, Car, UserRound, UserCheck, Clock,
   CheckCircle2, XCircle, CalendarRange, Globe, Ban, Pencil,
 } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  StatCard, StatusChip, DataTable, type ColumnDef,
+  Stack, Box, Typography, Grid, Avatar, Skeleton,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { formatINR } from '@/lib/pricing';
 import { KebabMenu, MenuItem } from '@/components/KebabMenu';
@@ -13,7 +19,6 @@ import {
   CancelBookingModal, EditBookingModal, type EditBookingForm,
 } from '@/components/BookingModals';
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
 const fmtDate = (d?: string | null) =>
   d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
 
@@ -23,22 +28,15 @@ const fmtDateTime = (d?: string | null) =>
     hour: '2-digit', minute: '2-digit',
   }) : '-';
 
-const STATUS_CLS: Record<string, string> = {
-  CONFIRMED:       'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-  PENDING_PAYMENT: 'bg-amber-100   text-amber-800   dark:bg-amber-900/30   dark:text-amber-300',
-  CANCELLED:       'bg-red-100     text-red-800     dark:bg-red-900/30     dark:text-red-300',
-  COMPLETED:       'bg-slate-100   text-slate-600   dark:bg-slate-800      dark:text-slate-400',
-  FAILED:          'bg-red-100     text-red-800     dark:bg-red-900/30     dark:text-red-300',
-};
-
-const ACCOUNT_STATUS_CLS: Record<string, string> = {
-  ACTIVE:   'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-  INACTIVE: 'bg-slate-200   text-slate-700   dark:bg-slate-700       dark:text-slate-300',
+const bookingStatusTone = (s: string): 'success' | 'warning' | 'danger' | 'neutral' => {
+  if (s === 'CONFIRMED') return 'success';
+  if (s === 'PENDING_PAYMENT') return 'warning';
+  if (s === 'CANCELLED' || s === 'FAILED') return 'danger';
+  return 'neutral';
 };
 
 const canCancel = (status: string) => ['CONFIRMED', 'PENDING_PAYMENT'].includes(status);
 
-// Classify a booking's window relative to now (only meaningful for non-cancelled bookings).
 type Tense = 'UPCOMING' | 'ACTIVE' | 'PAST';
 const getTense = (startAt: string, endAt: string): Tense => {
   const now = Date.now();
@@ -47,19 +45,40 @@ const getTense = (startAt: string, endAt: string): Tense => {
   return 'ACTIVE';
 };
 
-const TENSE_META: Record<Tense, { label: string; cls: string }> = {
-  UPCOMING: { label: 'Upcoming', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
-  ACTIVE:   { label: 'Active',   cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' },
-  PAST:     { label: 'Past',     cls: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' },
+const TENSE_TONE: Record<Tense, 'info' | 'success' | 'neutral'> = {
+  UPCOMING: 'info',
+  ACTIVE:   'success',
+  PAST:     'neutral',
 };
 
-// ── Page ──────────────────────────────────────────────────────────────────────
-export const CustomerDetailsPage = () => {
+const DetailRow = ({
+  icon, label, value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value?: React.ReactNode;
+}) => {
+  if (value == null || value === '') return null;
+  return (
+    <Stack direction="row" alignItems="center" spacing={1}>
+      <Stack direction="row" alignItems="center" spacing={0.75}
+        sx={{ width: 128, flexShrink: 0, color: 'text.disabled' }}
+      >
+        {icon}
+        <Typography variant="caption">{label}</Typography>
+      </Stack>
+      <Typography variant="body2" color="text.primary" sx={{ minWidth: 0, flex: 1 }}>
+        {value}
+      </Typography>
+    </Stack>
+  );
+};
+
+const CustomerDetailsPageBody = () => {
   const { id, phone } = useParams<{ id?: string; phone?: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  // Kind is inferred from the route param that's present
   const kind: 'registered' | 'guest' = id ? 'registered' : 'guest';
   const queryKey   = ['admin-customer', kind, id ?? phone];
   const queryUrl   = kind === 'registered'
@@ -99,16 +118,15 @@ export const CustomerDetailsPage = () => {
     },
   });
 
-  // Optional: name hint passed via ?name=... so we can render something before fetch resolves
   const fallbackName = searchParams.get('name') ?? '';
 
   if (isLoading) {
     return (
-      <section className="space-y-4 p-6">
-        <div className="skeleton h-8 w-48" />
-        <div className="skeleton h-32 w-full" />
-        <div className="skeleton h-60 w-full" />
-      </section>
+      <Box sx={{ p: 3 }}>
+        <Skeleton variant="rectangular" width={192} height={32} sx={{ mb: 2 }} />
+        <Skeleton variant="rectangular" height={128} sx={{ mb: 2 }} />
+        <Skeleton variant="rectangular" height={240} />
+      </Box>
     );
   }
 
@@ -120,28 +138,27 @@ export const CustomerDetailsPage = () => {
     const status = (error as any)?.response?.status;
 
     return (
-      <section className="p-6">
-        <button
+      <Box sx={{ p: 3 }}>
+        <DsButton
+          variant="text" tone="neutral" size="small"
+          startIcon={<ArrowLeft size={14} />}
           onClick={() => navigate('/customers')}
-          className="mb-4 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+          sx={{ mb: 2, ml: -1 }}
         >
-          <ArrowLeft className="h-3 w-3" />
           Back to Customers
-        </button>
-        <div className="card p-10 text-center">
-          <p className="text-sm font-medium text-red-500">
-            Could not load customer details.
-          </p>
+        </DsButton>
+        <DsCard sx={{ textAlign: 'center' }}>
+          <Typography variant="body2" fontWeight={600} color="error.main">Could not load customer details.</Typography>
           {apiMsg && (
-            <p className="mt-2 text-xs text-slate-500">
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
               {status ? `${status}: ` : ''}{apiMsg}
-            </p>
+            </Typography>
           )}
-          <p className="mt-3 text-[11px] text-slate-400">
-            Endpoint: <code className="font-mono">GET {queryUrl}</code>
-          </p>
-        </div>
-      </section>
+          <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 1.5 }}>
+            Endpoint: <Box component="code" sx={{ fontFamily: 'monospace' }}>GET {queryUrl}</Box>
+          </Typography>
+        </DsCard>
+      </Box>
     );
   }
 
@@ -149,7 +166,6 @@ export const CustomerDetailsPage = () => {
   const stats  = data.stats ?? {};
   const bookings: any[] = data.bookings ?? [];
 
-  // Surface current/upcoming bookings first; cancelled & past fall to the bottom.
   const tenseRank: Record<string, number> = { ACTIVE: 0, UPCOMING: 1, PAST: 2 };
   const sortedBookings = [...bookings].sort((a, b) => {
     const aCancel = a.status === 'CANCELLED' ? 1 : 0;
@@ -158,316 +174,279 @@ export const CustomerDetailsPage = () => {
     const ra = tenseRank[getTense(a.startAt, a.endAt)];
     const rb = tenseRank[getTense(b.startAt, b.endAt)];
     if (ra !== rb) return ra - rb;
-    // Within the same bucket: upcoming/active ascending, past descending
     const at = new Date(a.startAt).getTime();
     const bt = new Date(b.startAt).getTime();
     return ra === 2 ? bt - at : at - bt;
   });
 
-  const upcomingCount = bookings.filter(
-    (b) => b.status !== 'CANCELLED' && getTense(b.startAt, b.endAt) === 'UPCOMING',
-  ).length;
-  const activeCount = bookings.filter(
-    (b) => b.status !== 'CANCELLED' && getTense(b.startAt, b.endAt) === 'ACTIVE',
-  ).length;
+  const upcomingCount = bookings.filter((b) => b.status !== 'CANCELLED' && getTense(b.startAt, b.endAt) === 'UPCOMING').length;
+  const activeCount   = bookings.filter((b) => b.status !== 'CANCELLED' && getTense(b.startAt, b.endAt) === 'ACTIVE').length;
 
   const displayName  = c.fullName ?? c.name ?? fallbackName ?? '-';
   const displayPhone = c.phone ?? '-';
 
+  const columns: readonly ColumnDef<any>[] = [
+    { key: 'ref', header: 'Reference',
+      render: (b) => <Typography variant="caption" sx={{ fontFamily: 'monospace' }} color="text.secondary">{b.reference}</Typography> },
+    { key: 'booked', header: 'Booked On',
+      render: (b) => <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(b.createdAt)}</Typography> },
+    { key: 'type', header: 'Type',
+      render: (b) => {
+        const isMonthly = b.bookingType === 'MONTHLY';
+        return (
+          <Stack direction="row" spacing={0.5} flexWrap="wrap">
+            <StatusChip
+              tone={isMonthly ? 'primary' : 'neutral'}
+              label={<Stack component="span" direction="row" alignItems="center" spacing={0.25}>
+                {isMonthly ? <CalendarRange size={10} /> : <Clock size={10} />}
+                {isMonthly ? 'Monthly' : 'Hourly'}
+              </Stack>}
+            />
+            <StatusChip
+              tone="info"
+              label={b.isDirectBooking
+                ? 'Walk-in'
+                : <Stack component="span" direction="row" alignItems="center" spacing={0.25}><Globe size={10} />Online</Stack>}
+            />
+          </Stack>
+        );
+      },
+    },
+    { key: 'when', header: 'When',
+      render: (b) => b.status !== 'CANCELLED' ? (
+        <StatusChip tone={TENSE_TONE[getTense(b.startAt, b.endAt)]} label={getTense(b.startAt, b.endAt) === 'UPCOMING' ? 'Upcoming' : getTense(b.startAt, b.endAt) === 'ACTIVE' ? 'Active' : 'Past'} />
+      ) : null,
+    },
+    { key: 'space', header: 'Space · Slot',
+      render: (b) => (
+        <Box>
+          <Typography variant="body2" fontWeight={600}>{b.slot?.location?.name ?? '-'}</Typography>
+          <Typography variant="caption" color="text.disabled">
+            <Box component="span" sx={{ fontFamily: 'monospace' }}>{b.slot?.code}</Box>
+            {b.slot?.location?.city && <> · {b.slot.location.city}</>}
+          </Typography>
+        </Box>
+      ),
+    },
+    { key: 'vendor', header: 'Vendor',
+      render: (b) => <Typography variant="body2" color="text.secondary">{b.slot?.location?.vendor?.businessName ?? '-'}</Typography> },
+    { key: 'start', header: 'Start',
+      render: (b) => <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(b.startAt)}</Typography> },
+    { key: 'end', header: 'End',
+      render: (b) => <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(b.endAt)}</Typography> },
+    { key: 'amount', header: 'Amount', align: 'right',
+      render: (b) => <Typography variant="body2" fontWeight={700}>{formatINR(Number(b.totalAmount))}</Typography> },
+    { key: 'status', header: 'Status',
+      render: (b) => (
+        <Box>
+          <StatusChip tone={bookingStatusTone(b.status)}
+            label={b.status === 'PENDING_PAYMENT' ? 'Pending' : b.status.charAt(0) + b.status.slice(1).toLowerCase()} />
+          {b.status === 'CANCELLED' && b.cancelReason && (
+            <Typography variant="caption" color="text.disabled"
+              sx={{ display: 'block', mt: 0.25, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              title={b.cancelReason}
+            >
+              {b.cancelReason}
+            </Typography>
+          )}
+        </Box>
+      ),
+    },
+    { key: 'actions', header: '', align: 'right',
+      render: (b) => (b.isDirectBooking || canCancel(b.status)) ? (
+        <KebabMenu>
+          {b.isDirectBooking && (
+            <MenuItem icon={<Pencil className="h-4 w-4" />} onClick={() => setEditTarget(b)}>
+              Edit Booking
+            </MenuItem>
+          )}
+          {canCancel(b.status) && (
+            <MenuItem variant="danger" icon={<Ban className="h-4 w-4" />} onClick={() => setCancelTarget(b)}>
+              Cancel Booking
+            </MenuItem>
+          )}
+        </KebabMenu>
+      ) : null,
+    },
+  ];
+
   return (
-    <section className="space-y-5 p-6">
-      {/* ── Top bar ── */}
-      <div>
-        <button
-          onClick={() => navigate('/customers')}
-          className="mb-3 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-        >
-          <ArrowLeft className="h-3 w-3" />
-          Back to Customers
-        </button>
+    <Box sx={{ p: 3 }}>
+      <DsButton
+        variant="text" tone="neutral" size="small"
+        startIcon={<ArrowLeft size={14} />}
+        onClick={() => navigate('/customers')}
+        sx={{ mb: 1.5, ml: -1 }}
+      >
+        Back to Customers
+      </DsButton>
 
-        <div className="flex flex-wrap items-start gap-3">
-          <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-bold ${
-            kind === 'registered'
-              ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
-              : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-          }`}>
-            {(displayName?.[0] ?? '?').toUpperCase()}
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold">{displayName}</h1>
-              {kind === 'registered' ? (
-                <>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-900/20 dark:text-brand-400">
-                    <UserRound className="h-3 w-3" /> Registered
-                  </span>
-                  {c.status && (
-                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${ACCOUNT_STATUS_CLS[c.status] ?? ACCOUNT_STATUS_CLS.INACTIVE}`}>
-                      {c.status}
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
-                  <UserCheck className="h-3 w-3" /> Walk-in Guest
-                </span>
+      <Stack direction="row" alignItems="flex-start" spacing={2} flexWrap="wrap" sx={{ mb: 3 }}>
+        <Avatar sx={{
+          width: 48, height: 48, fontSize: 18, fontWeight: 700,
+          bgcolor: kind === 'registered' ? 'primary.light' : 'warning.light',
+          color: kind === 'registered' ? 'primary.dark'   : 'warning.dark',
+        }}>
+          {(displayName?.[0] ?? '?').toUpperCase()}
+        </Avatar>
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+            <Typography variant="h3" fontWeight={700}>{displayName}</Typography>
+            {kind === 'registered' ? (
+              <>
+                <StatusChip tone="primary" label={<Stack component="span" direction="row" alignItems="center" spacing={0.5}><UserRound size={11} />Registered</Stack>} />
+                {c.status && <StatusChip tone={c.status === 'ACTIVE' ? 'success' : 'neutral'} label={c.status} />}
+              </>
+            ) : (
+              <StatusChip tone="warning" label={<Stack component="span" direction="row" alignItems="center" spacing={0.5}><UserCheck size={11} />Walk-in Guest</Stack>} />
+            )}
+          </Stack>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            {kind === 'registered'
+              ? <>Registered {fmtDate(c.createdAt)} · Customer ID <Box component="span" sx={{ fontFamily: 'monospace' }}>{c.id}</Box></>
+              : <>First seen {fmtDate(c.firstSeen)} · Last seen {fmtDate(c.lastSeen)}</>}
+          </Typography>
+        </Box>
+      </Stack>
+
+      <Grid container spacing={2} sx={{ mb: 2.5 }} alignItems="stretch">
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Total Bookings" value={stats.bookingsTotal ?? 0}
+            icon={<CalendarCheck size={16} />} iconTone="primary" />
+        </Grid>
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Confirmed / Completed" value={stats.bookingsConfirmed ?? 0}
+            icon={<CheckCircle2 size={16} />} iconTone="secondary" />
+        </Grid>
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Cancelled" value={stats.bookingsCancelled ?? 0}
+            icon={<XCircle size={16} />} iconTone="error" />
+        </Grid>
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Total Spent" value={formatINR(stats.totalSpent ?? 0)}
+            caption="Confirmed + completed"
+            icon={<IndianRupee size={16} />} iconTone="warning" />
+        </Grid>
+      </Grid>
+
+      <Grid container spacing={2} sx={{ mb: 2.5 }} alignItems="stretch">
+        <Grid item xs={12} lg={6} sx={{ display: 'flex' }}>
+          <DsCard title="Contact Details" sx={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
+            <Stack spacing={1}>
+              <DetailRow icon={<UserRound size={13} />}
+                label={kind === 'registered' ? 'Full Name' : 'Guest Name'}
+                value={displayName} />
+              <DetailRow icon={<Phone size={13} />} label="Phone" value={displayPhone} />
+              {kind === 'registered' && (
+                <DetailRow icon={<Mail size={13} />} label="Email" value={
+                  <Stack component="span" direction="row" alignItems="center" spacing={0.75}>
+                    {c.email ?? '-'}
+                    {c.emailVerified
+                      ? <StatusChip tone="success" label={<Stack component="span" direction="row" alignItems="center" spacing={0.25}><CheckCircle2 size={10} />Verified</Stack>} />
+                      : <StatusChip tone="warning" label="Unverified" />}
+                  </Stack>
+                } />
               )}
-            </div>
-            <p className="mt-1 text-sm text-slate-500">
-              {kind === 'registered'
-                ? <>Registered {fmtDate(c.createdAt)} · Customer ID <span className="font-mono">{c.id}</span></>
-                : <>First seen {fmtDate(c.firstSeen)} · Last seen {fmtDate(c.lastSeen)}</>
-              }
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Stats ── */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile icon={<CalendarCheck className="h-4 w-4 text-brand-500" />}
-                  label="Total Bookings"
-                  value={stats.bookingsTotal ?? 0} />
-        <StatTile icon={<CheckCircle2 className="h-4 w-4 text-emerald-500" />}
-                  label="Confirmed / Completed"
-                  value={stats.bookingsConfirmed ?? 0} />
-        <StatTile icon={<XCircle className="h-4 w-4 text-red-500" />}
-                  label="Cancelled"
-                  value={stats.bookingsCancelled ?? 0} />
-        <StatTile icon={<IndianRupee className="h-4 w-4 text-amber-500" />}
-                  label="Total Spent"
-                  value={formatINR(stats.totalSpent ?? 0)}
-                  sub="Confirmed + completed" />
-      </div>
-
-      {/* ── Profile details ── */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Contact info */}
-        <div className="card p-5">
-          <h2 className="mb-3 text-sm font-semibold">Contact Details</h2>
-          <dl className="space-y-2 text-sm">
-            <DetailRow icon={<UserRound className="h-3.5 w-3.5" />}
-                       label={kind === 'registered' ? 'Full Name' : 'Guest Name'}
-                       value={displayName} />
-            <DetailRow icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={displayPhone} />
-            {kind === 'registered' && (
-              <DetailRow icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={
-                <span className="inline-flex items-center gap-1.5">
-                  {c.email ?? '-'}
-                  {c.emailVerified
-                    ? <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                        <CheckCircle2 className="h-2.5 w-2.5" /> Verified
-                      </span>
-                    : <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-                        Unverified
-                      </span>}
-                </span>
-              } />
-            )}
-            {kind === 'registered' && c.provider && c.provider !== 'EMAIL' && (
-              <DetailRow icon={<ShieldCheck className="h-3.5 w-3.5" />} label="Sign-in via" value={c.provider} />
-            )}
-            <DetailRow icon={<Calendar className="h-3.5 w-3.5" />}
-                       label={kind === 'registered' ? 'Registered' : 'First Booking'}
-                       value={fmtDate(kind === 'registered' ? c.createdAt : c.firstSeen)} />
-            {kind === 'guest' && (
-              <DetailRow icon={<Calendar className="h-3.5 w-3.5" />} label="Last Booking" value={fmtDate(c.lastSeen)} />
-            )}
-          </dl>
-        </div>
-
-        {/* Vehicles (guests) or activity (registered) */}
-        <div className="card p-5">
-          {kind === 'guest' ? (
-            <>
-              <h2 className="mb-3 text-sm font-semibold">Vehicles Seen</h2>
-              {stats.vehicles?.length > 0 ? (
-                <div className="space-y-2">
-                  {stats.vehicles.map((v: any) => (
-                    <div key={v.number} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700">
-                      <Car className="h-4 w-4 text-slate-400" />
-                      <div>
-                        <p className="font-mono text-sm font-semibold">{v.number}</p>
-                        {v.model && <p className="text-xs text-slate-400">{v.model}</p>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400">No vehicle information recorded.</p>
+              {kind === 'registered' && c.provider && c.provider !== 'EMAIL' && (
+                <DetailRow icon={<ShieldCheck size={13} />} label="Sign-in via" value={c.provider} />
               )}
+              <DetailRow icon={<Calendar size={13} />}
+                label={kind === 'registered' ? 'Registered' : 'First Booking'}
+                value={fmtDate(kind === 'registered' ? c.createdAt : c.firstSeen)} />
+              {kind === 'guest' && (
+                <DetailRow icon={<Calendar size={13} />} label="Last Booking" value={fmtDate(c.lastSeen)} />
+              )}
+            </Stack>
+          </DsCard>
+        </Grid>
 
-              {stats.locations?.length > 0 && (
-                <>
-                  <h3 className="mt-5 mb-2 text-xs font-semibold text-slate-600 dark:text-slate-400">Spaces Visited</h3>
-                  <div className="flex flex-wrap gap-1.5">
-                    {stats.locations.map((loc: string) => (
-                      <span key={loc} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        <MapPin className="h-3 w-3" /> {loc}
-                      </span>
+        <Grid item xs={12} lg={6} sx={{ display: 'flex' }}>
+          <DsCard
+            title={kind === 'guest' ? 'Vehicles Seen' : 'Account Activity'}
+            sx={{ width: '100%', display: 'flex', flexDirection: 'column' }}
+          >
+            {kind === 'guest' ? (
+              <>
+                {stats.vehicles?.length > 0 ? (
+                  <Stack spacing={1}>
+                    {stats.vehicles.map((v: any) => (
+                      <Stack key={v.number} direction="row" alignItems="center" spacing={1.5}
+                        sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, px: 1.5, py: 1 }}
+                      >
+                        <Car size={14} color="var(--mui-palette-text-disabled, #94a3b8)" />
+                        <Box>
+                          <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{v.number}</Typography>
+                          {v.model && <Typography variant="caption" color="text.disabled">{v.model}</Typography>}
+                        </Box>
+                      </Stack>
                     ))}
-                  </div>
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <h2 className="mb-3 text-sm font-semibold">Account Activity</h2>
-              <dl className="space-y-2 text-sm">
-                <DetailRow icon={<Calendar className="h-3.5 w-3.5" />} label="Joined"     value={fmtDate(c.createdAt)} />
-                <DetailRow icon={<Calendar className="h-3.5 w-3.5" />} label="Last update" value={fmtDate(c.updatedAt)} />
-                {stats.bookingsTotal === 0 && (
-                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40">
-                    This customer hasn't made any bookings yet.
-                  </p>
+                  </Stack>
+                ) : (
+                  <Typography variant="caption" color="text.disabled">No vehicle information recorded.</Typography>
                 )}
-              </dl>
-            </>
-          )}
-        </div>
-      </div>
 
-      {/* ── Bookings ── */}
-      <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold">
-            Bookings <span className="text-slate-400">({bookings.length})</span>
-          </h2>
-          {(upcomingCount > 0 || activeCount > 0) && (
-            <div className="flex items-center gap-2 text-[11px]">
-              {activeCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                  {activeCount} active now
-                </span>
-              )}
-              {upcomingCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                  {upcomingCount} upcoming
-                </span>
-              )}
-            </div>
-          )}
-        </div>
+                {stats.locations?.length > 0 && (
+                  <>
+                    <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" sx={{ mt: 2.5, mb: 1 }}>
+                      Spaces Visited
+                    </Typography>
+                    <Stack direction="row" spacing={0.75} flexWrap="wrap">
+                      {stats.locations.map((loc: string) => (
+                        <StatusChip
+                          key={loc}
+                          tone="neutral"
+                          label={<Stack component="span" direction="row" alignItems="center" spacing={0.5}><MapPin size={10} />{loc}</Stack>}
+                        />
+                      ))}
+                    </Stack>
+                  </>
+                )}
+              </>
+            ) : (
+              <Stack spacing={1}>
+                <DetailRow icon={<Calendar size={13} />} label="Joined"     value={fmtDate(c.createdAt)} />
+                <DetailRow icon={<Calendar size={13} />} label="Last update" value={fmtDate(c.updatedAt)} />
+                {stats.bookingsTotal === 0 && (
+                  <Box sx={{
+                    border: '1px solid', borderColor: 'divider', borderRadius: 1.5,
+                    bgcolor: 'action.hover', px: 1.5, py: 1,
+                  }}>
+                    <Typography variant="caption" color="text.secondary">
+                      This customer hasn't made any bookings yet.
+                    </Typography>
+                  </Box>
+                )}
+              </Stack>
+            )}
+          </DsCard>
+        </Grid>
+      </Grid>
 
-        {bookings.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-400">
-            No bookings yet.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Reference</th>
-                  <th>Booked On</th>
-                  <th>Type</th>
-                  <th>When</th>
-                  <th>Space · Slot</th>
-                  <th>Vendor</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedBookings.map((b) => {
-                  const isMonthly  = b.bookingType === 'MONTHLY';
-                  const tense      = getTense(b.startAt, b.endAt);
-                  const tenseMeta  = TENSE_META[tense];
-                  const showTense  = b.status !== 'CANCELLED';
-                  return (
-                    <tr key={b.id}>
-                      <td className="font-mono text-xs text-slate-500">{b.reference}</td>
-                      <td className="whitespace-nowrap text-xs text-slate-500">{fmtDateTime(b.createdAt)}</td>
-                      <td>
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          isMonthly
-                            ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                        }`}>
-                          {isMonthly
-                            ? <><CalendarRange className="h-2.5 w-2.5" /> Monthly</>
-                            : <><Clock className="h-2.5 w-2.5" /> Hourly</>}
-                        </span>
-                        {b.isDirectBooking ? (
-                          <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
-                            Walk-in
-                          </span>
-                        ) : (
-                          <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                            <Globe className="h-2.5 w-2.5" /> Online
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        {showTense && (
-                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${tenseMeta.cls}`}>
-                            {tenseMeta.label}
-                          </span>
-                        )}
-                      </td>
-                      <td className="text-sm">
-                        <p className="font-medium">{b.slot?.location?.name ?? '-'}</p>
-                        <p className="text-xs text-slate-400">
-                          <span className="font-mono">{b.slot?.code}</span>
-                          {b.slot?.location?.city && <> · {b.slot.location.city}</>}
-                        </p>
-                      </td>
-                      <td className="text-sm text-slate-500">
-                        {b.slot?.location?.vendor?.businessName ?? '-'}
-                      </td>
-                      <td className="text-xs text-slate-500 whitespace-nowrap">{fmtDateTime(b.startAt)}</td>
-                      <td className="text-xs text-slate-500 whitespace-nowrap">{fmtDateTime(b.endAt)}</td>
-                      <td className="font-semibold">{formatINR(Number(b.totalAmount))}</td>
-                      <td>
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLS[b.status] ?? 'bg-slate-100 text-slate-600'}`}>
-                          {b.status === 'PENDING_PAYMENT' ? 'Pending' : b.status.charAt(0) + b.status.slice(1).toLowerCase()}
-                        </span>
-                        {b.status === 'CANCELLED' && b.cancelReason && (
-                          <p className="mt-0.5 max-w-[140px] truncate text-[10px] text-slate-400" title={b.cancelReason}>
-                            {b.cancelReason}
-                          </p>
-                        )}
-                      </td>
-                      {/* Actions */}
-                      <td>
-                        {(b.isDirectBooking || canCancel(b.status)) ? (
-                          <KebabMenu>
-                            {b.isDirectBooking && (
-                              <MenuItem
-                                icon={<Pencil className="h-4 w-4" />}
-                                onClick={() => setEditTarget(b)}
-                              >
-                                Edit Booking
-                              </MenuItem>
-                            )}
-                            {canCancel(b.status) && (
-                              <MenuItem
-                                variant="danger"
-                                icon={<Ban className="h-4 w-4" />}
-                                onClick={() => setCancelTarget(b)}
-                              >
-                                Cancel Booking
-                              </MenuItem>
-                            )}
-                          </KebabMenu>
-                        ) : (
-                          <span className="inline-block h-8 w-8" />
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <DsCard
+        disableContentPadding
+        title={
+          <Typography variant="subtitle2" fontWeight={700}>
+            Bookings <Typography component="span" color="text.disabled">({bookings.length})</Typography>
+          </Typography>
+        }
+        action={
+          (upcomingCount > 0 || activeCount > 0) ? (
+            <Stack direction="row" spacing={1}>
+              {activeCount > 0 && <StatusChip tone="success" label={`${activeCount} active now`} />}
+              {upcomingCount > 0 && <StatusChip tone="info" label={`${upcomingCount} upcoming`} />}
+            </Stack>
+          ) : undefined
+        }
+      >
+        <DataTable
+          rows={sortedBookings}
+          rowKey={(b) => b.id}
+          columns={columns}
+          emptyText="No bookings yet."
+          flush
+        />
+      </DsCard>
 
-      {/* ── Action modals ── */}
       {cancelTarget && (
         <CancelBookingModal
           booking={cancelTarget}
@@ -480,45 +459,18 @@ export const CustomerDetailsPage = () => {
         <EditBookingModal
           booking={editTarget}
           onClose={() => !editBooking.isPending && setEditTarget(null)}
-          onSave={(form) => editBooking.mutate({ id: editTarget.id, data: form })}
+          onSave={(data) => editBooking.mutate({ id: editTarget.id, data })}
           isPending={editBooking.isPending}
         />
       )}
-    </section>
+    </Box>
   );
 };
 
-// ── Tiny presentational helpers ──────────────────────────────────────────────
-const StatTile = ({
-  icon, label, value, sub,
-}: { icon: React.ReactNode; label: string; value: number | string; sub?: string }) => (
-  <div className="card p-4">
-    <div className="flex items-center gap-2">
-      {icon}
-      <span className="text-xs font-medium text-slate-500">{label}</span>
-    </div>
-    <div className="mt-1 text-xl font-bold">{value}</div>
-    {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
-  </div>
+export const CustomerDetailsPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <CustomerDetailsPageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
 );
-
-const DetailRow = ({
-  icon, label, value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value?: React.ReactNode;
-}) => {
-  if (value == null || value === '') return null;
-  return (
-    <div className="flex items-center gap-2">
-      <span className="flex w-32 shrink-0 items-center gap-1.5 text-xs text-slate-400">
-        {icon} {label}
-      </span>
-      <span className="min-w-0 flex-1 break-words text-slate-700 dark:text-slate-200">
-        {value}
-      </span>
-    </div>
-  );
-};
-

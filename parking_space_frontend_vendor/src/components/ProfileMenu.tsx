@@ -1,66 +1,40 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  ChevronDown,
-  LogOut,
-  Settings,
-  UserCircle2,
-  Building2,
-  ShieldCheck,
-  LifeBuoy,
-  Sun,
-  Moon,
-  Sparkles,
-} from 'lucide-react';
+  Box, Stack, Typography, Divider, Menu,
+} from '@ps/ui/mui';
+import { ListItemButton, ListItemIcon, ListItemText, Switch } from '@mui/material';
+import KeyboardArrowDownRoundedIcon from '@mui/icons-material/esm/KeyboardArrowDownRounded';
+import PersonRoundedIcon from '@mui/icons-material/esm/PersonRounded';
+import LogoutRoundedIcon from '@mui/icons-material/esm/LogoutRounded';
+import LightModeRoundedIcon from '@mui/icons-material/esm/LightModeRounded';
+import DarkModeRoundedIcon from '@mui/icons-material/esm/DarkModeRounded';
+import BusinessRoundedIcon from '@mui/icons-material/esm/BusinessRounded';
 import { Avatar, gradientFor } from '@ps/ui';
 import { useAuth } from '@/store/auth';
 import { useTheme } from '@/store/theme';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/cn';
 
-type MenuLink = {
-  to: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  description?: string;
-};
-
-const LINKS: MenuLink[] = [
-  { to: '/profile', label: 'Business profile', icon: Building2, description: 'Name, GST, payout UPI' },
-  { to: '/profile', label: 'Account details', icon: UserCircle2, description: 'Personal info & contact' },
-  { to: '/settings', label: 'Settings', icon: Settings, description: 'Notifications & preferences' },
-  { to: '/security', label: 'Security', icon: ShieldCheck, description: 'Password & sessions' },
-  { to: '/help', label: 'Help centre', icon: LifeBuoy },
-];
-
+/**
+ * Vendor profile dropdown — opens as an MUI Menu anchored to the trigger.
+ * The Menu portals to <body> so it escapes any overflow-hidden ancestor.
+ */
 export const ProfileMenu = () => {
   const { user, logout: clearSession } = useAuth();
   const { theme, toggle: toggleTheme } = useTheme();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onClick = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const nav = useNavigate();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const open = Boolean(anchor);
+  const close = () => setAnchor(null);
 
   const handleLogout = async () => {
     try {
       await api.post('/auth/logout');
     } catch {
-      /* ignore */
+      /* best-effort — local session is cleared regardless */
     }
     clearSession();
-    setOpen(false);
+    close();
     window.location.href = '/';
   };
 
@@ -68,140 +42,177 @@ export const ProfileMenu = () => {
   const accentGradient = gradientFor(displayName);
 
   return (
-    <div ref={ref} className="relative">
-      <button
+    <>
+      <Box
+        component="button"
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={(e: React.MouseEvent<HTMLButtonElement>) => setAnchor(e.currentTarget)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Open profile menu"
-        className={cn(
-          'group flex items-center gap-2 rounded-full pl-1 pr-2 py-1 transition',
-          'hover:bg-slate-100 dark:hover:bg-slate-800/80',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950',
-          open && 'bg-slate-100 dark:bg-slate-800/80',
-        )}
+        sx={{
+          display: 'inline-flex', alignItems: 'center', gap: 1,
+          pl: 0.5, pr: 1, py: 0.5,
+          borderRadius: 999,
+          border: 'none', cursor: 'pointer',
+          bgcolor: open ? 'action.hover' : 'transparent',
+          transition: 'background-color 0.15s',
+          '&:hover': { bgcolor: 'action.hover' },
+        }}
       >
         <Avatar name={displayName} src={user?.avatarUrl ?? null} size="sm" status={user ? 'online' : null} />
-        <span className="hidden sm:flex flex-col items-start leading-tight">
-          <span className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <Stack sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'flex-start', lineHeight: 1.1 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.04em', fontSize: '0.65rem' }}>
             Vendor
-          </span>
-          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 max-w-[140px] truncate">
+          </Typography>
+          <Typography variant="body2" fontWeight={600} sx={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {displayName.split(' ')[0]}
-          </span>
-        </span>
-        <ChevronDown
-          className={cn('h-4 w-4 text-slate-500 transition-transform', open && 'rotate-180')}
+          </Typography>
+        </Stack>
+        <KeyboardArrowDownRoundedIcon
+          sx={{ fontSize: 18, color: 'text.secondary', transition: 'transform 0.15s', transform: open ? 'rotate(180deg)' : 'none' }}
         />
-      </button>
+      </Box>
 
-      <div
-        onClick={() => setOpen(false)}
-        className={cn(
-          'fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-sm sm:hidden transition-opacity',
-          open ? 'opacity-100' : 'pointer-events-none opacity-0',
-        )}
-        aria-hidden
-      />
-
-      <div
-        role="menu"
-        className={cn(
-          'z-50 origin-top-right transition duration-150',
-          'fixed left-3 right-3 top-[62px] sm:absolute sm:right-0 sm:left-auto sm:top-[calc(100%+10px)]',
-          'sm:w-[340px]',
-          'rounded-2xl border border-slate-200/70 bg-white/95 backdrop-blur-xl shadow-2xl shadow-slate-900/10',
-          'dark:border-slate-700/70 dark:bg-slate-900/95 dark:shadow-black/40',
-          open ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0',
-        )}
+      <Menu
+        anchorEl={anchor}
+        open={open}
+        onClose={close}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 1, width: 320,
+              borderRadius: 2,
+              border: 1, borderColor: 'divider',
+              boxShadow: 6,
+              overflow: 'hidden',
+            },
+          },
+        }}
       >
-        <div className="relative overflow-hidden rounded-t-2xl p-4">
-          <div aria-hidden className={cn('absolute inset-0 bg-gradient-to-br opacity-90', accentGradient)} />
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.35),transparent_60%)]" />
-          <div className="relative flex items-center gap-3 text-white">
+        {/* Account hero — brand gradient panel */}
+        <Box sx={{ position: 'relative', p: 2, overflow: 'hidden' }}>
+          <Box
+            aria-hidden
+            className={accentGradient}
+            sx={{ position: 'absolute', inset: 0, opacity: 0.92 }}
+          />
+          <Box
+            aria-hidden
+            sx={{
+              position: 'absolute', inset: 0,
+              background: 'radial-gradient(ellipse at top left, rgba(255,255,255,0.35), transparent 60%)',
+            }}
+          />
+          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ position: 'relative', color: 'common.white' }}>
             <Avatar name={displayName} src={user?.avatarUrl ?? null} size="lg" status={user ? 'online' : null} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <p className="truncate font-display text-base font-semibold">{displayName}</p>
-                <Sparkles className="h-3.5 w-3.5 opacity-80" />
-              </div>
-              <p className="truncate text-xs text-white/80">{user?.email ?? '-'}</p>
-              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-white/30">
-                <Building2 className="h-3 w-3" /> Vendor workspace
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <ul className="p-1.5">
-          {LINKS.map((l, i) => (
-            <li key={`${l.to}-${i}`}>
-              <Link
-                to={l.to}
-                onClick={() => setOpen(false)}
-                className="group flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition"
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography variant="subtitle1" fontWeight={700} sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {displayName}
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.email ?? '-'}
+              </Typography>
+              <Box
+                component="span"
+                sx={{
+                  mt: 0.5,
+                  display: 'inline-flex', alignItems: 'center', gap: 0.5,
+                  bgcolor: 'rgba(255,255,255,0.2)',
+                  border: '1px solid rgba(255,255,255,0.3)',
+                  borderRadius: 999,
+                  px: 1, py: 0.25,
+                  fontSize: '0.65rem', fontWeight: 700,
+                  textTransform: 'uppercase', letterSpacing: '0.04em',
+                }}
               >
-                <span className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 ring-1 ring-slate-200/70 group-hover:bg-brand-500/10 group-hover:text-brand-600 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700/70 transition">
-                  <l.icon className="h-4 w-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {l.label}
-                  </span>
-                  {l.description && (
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">{l.description}</span>
-                  )}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                <BusinessRoundedIcon sx={{ fontSize: 12 }} /> Vendor workspace
+              </Box>
+            </Box>
+          </Stack>
+        </Box>
 
-        <div className="border-t border-slate-200/70 dark:border-slate-800/70 p-1.5">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition"
+        {/* Profile link */}
+        <Box sx={{ p: 0.75 }}>
+          <ListItemButton
+            onClick={() => { close(); nav('/profile'); }}
+            sx={{ borderRadius: 1.5, py: 1.25, px: 1.5, gap: 1.5 }}
           >
-            <span className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 ring-1 ring-slate-200/70 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700/70">
-                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </span>
-              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-              </span>
-            </span>
-            <span
-              aria-hidden
-              className={cn(
-                'relative inline-flex h-5 w-9 items-center rounded-full transition',
-                theme === 'dark' ? 'bg-brand-600' : 'bg-slate-300',
-              )}
-            >
-              <span
-                className={cn(
-                  'inline-block h-4 w-4 rounded-full bg-white shadow transition',
-                  theme === 'dark' ? 'translate-x-4' : 'translate-x-1',
-                )}
-              />
-            </span>
-          </button>
-        </div>
+            <ListItemIcon sx={{ minWidth: 36 }}>
+              <Box sx={{
+                width: 36, height: 36, borderRadius: 1.5,
+                bgcolor: 'action.hover', border: 1, borderColor: 'divider',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: 'text.secondary',
+              }}>
+                <PersonRoundedIcon sx={{ fontSize: 18 }} />
+              </Box>
+            </ListItemIcon>
+            <ListItemText
+              primary="Business profile"
+              secondary="Account, GST, payout UPI"
+              primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 600 }}
+              secondaryTypographyProps={{ fontSize: '0.75rem' }}
+            />
+          </ListItemButton>
+        </Box>
 
-        <div className="border-t border-slate-200/70 dark:border-slate-800/70 p-1.5 rounded-b-2xl">
-          <button
-            type="button"
+        <Divider />
+
+        {/* Theme toggle */}
+        <Box sx={{ p: 0.75 }}>
+          <ListItemButton onClick={toggleTheme} sx={{ borderRadius: 1.5, py: 1.25, px: 1.5, gap: 1.5 }}>
+            <ListItemIcon sx={{ minWidth: 36 }}>
+              <Box sx={{
+                width: 36, height: 36, borderRadius: 1.5,
+                bgcolor: 'action.hover', border: 1, borderColor: 'divider',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: 'text.secondary',
+              }}>
+                {theme === 'dark'
+                  ? <LightModeRoundedIcon sx={{ fontSize: 18 }} />
+                  : <DarkModeRoundedIcon sx={{ fontSize: 18 }} />}
+              </Box>
+            </ListItemIcon>
+            <ListItemText
+              primary={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 600 }}
+            />
+            <Switch size="small" checked={theme === 'dark'} onChange={toggleTheme} />
+          </ListItemButton>
+        </Box>
+
+        <Divider />
+
+        {/* Sign out */}
+        <Box sx={{ p: 0.75 }}>
+          <ListItemButton
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10 transition"
+            sx={{
+              borderRadius: 1.5, py: 1.25, px: 1.5, gap: 1.5,
+              color: 'error.main',
+              '&:hover': { bgcolor: 'error.lighter', '& .MuiTypography-root': { color: 'error.main' } },
+            }}
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10 ring-1 ring-rose-500/20">
-              <LogOut className="h-4 w-4" />
-            </span>
-            <span className="text-sm font-semibold">Sign out</span>
-          </button>
-        </div>
-      </div>
-    </div>
+            <ListItemIcon sx={{ minWidth: 36 }}>
+              <Box sx={{
+                width: 36, height: 36, borderRadius: 1.5,
+                bgcolor: 'error.lighter', color: 'error.main',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}>
+                <LogoutRoundedIcon sx={{ fontSize: 18 }} />
+              </Box>
+            </ListItemIcon>
+            <ListItemText
+              primary="Sign out"
+              primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 600, color: 'error.main' }}
+            />
+          </ListItemButton>
+        </Box>
+      </Menu>
+    </>
   );
 };
+

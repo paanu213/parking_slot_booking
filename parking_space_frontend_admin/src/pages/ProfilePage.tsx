@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowLeft, User, Mail, Phone, ShieldCheck, Save, Settings } from 'lucide-react';
+import { ArrowLeft, User, Mail, Phone, ShieldCheck, Save, Settings, ChevronRight } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  FormRow, TextField,
+  Stack, Box, Typography, Avatar,
+} from '@ps/ui/mui';
+import { InputAdornment } from '@mui/material';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 
-export const ProfilePage = () => {
+const ProfilePageBody = () => {
   const navigate = useNavigate();
   const { user, setSession } = useAuth();
 
@@ -36,99 +43,114 @@ export const ProfilePage = () => {
     (phone.trim() || '') !== (user?.phone ?? '');
 
   return (
-    <section className="mx-auto max-w-2xl space-y-5 p-6">
-      <div>
-        <button
-          onClick={() => navigate(-1)}
-          className="mb-3 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-        >
-          <ArrowLeft className="h-3 w-3" /> Back
-        </button>
-        <h1 className="text-2xl font-bold">My Profile</h1>
-        <p className="mt-1 text-sm text-slate-500">View and update your personal details.</p>
-      </div>
+    <Box sx={{ p: 3, maxWidth: 720, mx: 'auto' }}>
+      <DsButton
+        variant="text" tone="neutral" size="small"
+        startIcon={<ArrowLeft size={14} />}
+        onClick={() => navigate(-1)}
+        sx={{ mb: 1.5, ml: -1 }}
+      >
+        Back
+      </DsButton>
+
+      <PageHeader
+        title="My Profile"
+        subtitle="View and update your personal details."
+      />
 
       {/* Identity card */}
-      <div className="card flex items-center gap-4 p-5">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-100 text-lg font-bold text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">
-          {(user?.fullName?.[0] ?? 'A').toUpperCase()}
-        </div>
-        <div className="min-w-0">
-          <p className="text-lg font-bold">{user?.fullName ?? 'Admin'}</p>
-          <p className="inline-flex items-center gap-1 text-xs text-slate-500">
-            <ShieldCheck className="h-3 w-3 text-emerald-500" />
-            {user?.role?.replace('_', ' ') ?? 'Admin'}
-          </p>
-        </div>
-      </div>
+      <DsCard sx={{ mb: 2.5 }}>
+        <Stack direction="row" alignItems="center" spacing={2}>
+          <Avatar sx={{ width: 56, height: 56, bgcolor: 'primary.light', color: 'primary.dark', fontSize: 20, fontWeight: 700 }}>
+            {(user?.fullName?.[0] ?? 'A').toUpperCase()}
+          </Avatar>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="h4" fontWeight={700}>{user?.fullName ?? 'Admin'}</Typography>
+            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ color: 'text.secondary' }}>
+              <ShieldCheck size={12} color="var(--mui-palette-success-main, #16a34a)" />
+              <Typography variant="caption">{user?.role?.replace('_', ' ') ?? 'Admin'}</Typography>
+            </Stack>
+          </Box>
+        </Stack>
+      </DsCard>
 
       {/* Editable details */}
-      <div className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold">Personal Details</h2>
-        <div className="space-y-4">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500">Full Name</label>
-            <div className="relative">
-              <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                className="input w-full pl-9"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your name"
-              />
-            </div>
-          </div>
+      <DsCard title="Personal Details" sx={{ mb: 2.5 }}>
+        <Stack spacing={2}>
+          <FormRow label="Full Name">
+            <TextField
+              fullWidth
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Your name"
+              InputProps={{
+                startAdornment: <InputAdornment position="start"><User size={14} /></InputAdornment>,
+              }}
+            />
+          </FormRow>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500">Email</label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input className="input w-full pl-9 opacity-60" value={user?.email ?? ''} disabled />
-            </div>
-            <p className="mt-1 text-[11px] text-slate-400">Email can't be changed here. Contact a Super Admin if needed.</p>
-          </div>
+          <FormRow label="Email" hint="Email can't be changed here. Contact a Super Admin if needed.">
+            <TextField
+              fullWidth
+              value={user?.email ?? ''}
+              disabled
+              InputProps={{
+                startAdornment: <InputAdornment position="start"><Mail size={14} /></InputAdornment>,
+              }}
+            />
+          </FormRow>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500">Phone</label>
-            <div className="relative">
-              <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                className="input w-full pl-9"
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                placeholder="10-digit mobile"
-              />
-            </div>
-          </div>
-        </div>
+          <FormRow label="Phone">
+            <TextField
+              fullWidth
+              type="tel"
+              inputProps={{ inputMode: 'numeric', maxLength: 10 }}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              placeholder="10-digit mobile"
+              InputProps={{
+                startAdornment: <InputAdornment position="start"><Phone size={14} /></InputAdornment>,
+              }}
+            />
+          </FormRow>
 
-        <div className="mt-5 flex items-center gap-3">
-          <button
-            onClick={() => save.mutate()}
-            disabled={!dirty || save.isPending}
-            className="btn-primary inline-flex items-center gap-1.5"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {save.isPending ? 'Saving…' : 'Save Changes'}
-          </button>
-          {saved && <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">Profile updated ✓</span>}
-        </div>
-      </div>
+          <Stack direction="row" alignItems="center" spacing={1.5}>
+            <DsButton
+              startIcon={<Save size={14} />}
+              onClick={() => save.mutate()}
+              loading={save.isPending}
+              disabled={!dirty}
+            >
+              Save Changes
+            </DsButton>
+            {saved && <Typography variant="caption" color="success.main" fontWeight={600}>Profile updated</Typography>}
+          </Stack>
+        </Stack>
+      </DsCard>
 
       {/* Quick link to account settings */}
-      <button
+      <DsCard
         onClick={() => navigate('/account')}
-        className="card flex w-full items-center justify-between p-4 text-left transition hover:shadow-md"
+        sx={{ cursor: 'pointer', '&:hover': { boxShadow: 3 } }}
       >
-        <span className="inline-flex items-center gap-2 text-sm font-medium">
-          <Settings className="h-4 w-4 text-slate-400" />
-          Account Settings, change password
-        </span>
-        <ArrowLeft className="h-4 w-4 rotate-180 text-slate-400" />
-      </button>
-    </section>
+        <Stack direction="row" alignItems="center" justifyContent="space-between">
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <Settings size={16} color="var(--mui-palette-text-disabled, #94a3b8)" />
+            <Typography variant="body2" fontWeight={600}>Account Settings, change password</Typography>
+          </Stack>
+          <Box sx={{ color: 'text.disabled', display: 'flex' }}>
+            <ChevronRight size={16} />
+          </Box>
+        </Stack>
+      </DsCard>
+    </Box>
   );
 };
+
+export const ProfilePage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <ProfilePageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
+);

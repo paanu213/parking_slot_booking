@@ -4,6 +4,12 @@ import {
   Inbox, ChevronDown, ChevronUp, CheckCircle2, Clock, XCircle, Rocket,
   MapPin, Building2, Bike, Car, Truck, Hash, IndianRupee, ExternalLink, FileText,
 } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  StatusChip,
+  Stack, Box, Typography, Grid,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { CUSTOMER_URL } from '@/lib/config';
 
@@ -35,13 +41,33 @@ const groupPrice = (g: SlotGroup) =>
   [[inr(g.hourly), '/hr'], [inr(g.daily), '/day'], [inr(g.monthly), '/mo']]
     .filter(([v]) => v).map(([v, u]) => `${v}${u}`).join(' · ') || 'No price set';
 
-const STATUS_META: Record<Lead['status'], { label: string; cls: string; icon: typeof Clock; hint: string }> = {
-  PENDING:  { label: 'Under review',  cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',   icon: Clock,        hint: "Our team is reviewing your submission. We'll update this page as soon as it's decided." },
-  APPROVED: { label: 'Approved & live', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300', icon: CheckCircle2, hint: 'Your space is live. Open "Parking Spaces" on the left to manage it.' },
-  REJECTED: { label: 'Not approved',  cls: 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300',       icon: XCircle,      hint: 'This submission was not approved. You can submit a fresh request with updated details.' },
+const STATUS_META: Record<Lead['status'], { label: string; tone: 'warning' | 'success' | 'danger'; icon: typeof Clock; hint: string }> = {
+  PENDING:  { label: 'Under review',   tone: 'warning', icon: Clock,        hint: "Our team is reviewing your submission. We'll update this page as soon as it's decided." },
+  APPROVED: { label: 'Approved & live', tone: 'success', icon: CheckCircle2, hint: 'Your space is live. Open "Parking Spaces" on the left to manage it.' },
+  REJECTED: { label: 'Not approved',   tone: 'danger',  icon: XCircle,      hint: 'This submission was not approved. You can submit a fresh request with updated details.' },
 };
 
-export const MyRequestsPage = () => {
+const Detail = ({
+  icon, label, value, full,
+}: { icon: React.ReactNode; label: string; value: React.ReactNode; full?: boolean }) => (
+  <Grid item xs={12} sm={full ? 12 : 6}>
+    <Stack direction="row" alignItems="center" spacing={0.75} sx={{ color: 'text.disabled', mb: 0.25 }}>
+      {icon}
+      <Typography variant="caption">{label}</Typography>
+    </Stack>
+    <Typography variant="body2" color="text.primary" sx={{ wordBreak: 'break-word' }}>{value}</Typography>
+  </Grid>
+);
+
+const SectionLabel = ({ children }: { children: React.ReactNode }) => (
+  <Typography variant="caption" fontWeight={700} color="text.secondary"
+    sx={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}
+  >
+    {children}
+  </Typography>
+);
+
+const MyRequestsPageBody = () => {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery<{ items: Lead[] }>({
@@ -51,195 +77,275 @@ export const MyRequestsPage = () => {
 
   const leads = data?.items ?? [];
   const pending = leads.filter((l) => l.status === 'PENDING').length;
+  const submitUrl = `${CUSTOMER_URL.replace(/\/$/, '')}/list-your-space`;
 
   return (
-    <section className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">My listing requests</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Every parking space you've submitted from autosahay.com, with its review status.
-          </p>
-        </div>
-        <a
-          href={`${CUSTOMER_URL.replace(/\/$/, '')}/list-your-space`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-        >
-          Submit another space <ExternalLink className="h-3.5 w-3.5" />
-        </a>
-      </header>
+    <Box sx={{ p: 3 }}>
+      <PageHeader
+        title="My listing requests"
+        subtitle="Every parking space you've submitted from autosahay.com, with its review status."
+        actions={
+          <DsButton
+            component="a"
+            href={submitUrl}
+            {...({ target: '_blank', rel: 'noopener noreferrer' } as any)}
+            endIcon={<ExternalLink size={14} />}
+          >
+            Submit another space
+          </DsButton>
+        }
+      />
 
       {isLoading ? (
-        <div className="card p-6 text-center text-sm text-slate-400">Loading…</div>
+        <DsCard sx={{ textAlign: 'center' }}>
+          <Typography variant="body2" color="text.disabled">Loading...</Typography>
+        </DsCard>
       ) : leads.length === 0 ? (
-        <div className="card p-10 text-center">
-          <Inbox className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
-          <p className="mt-3 text-sm font-semibold">No listing requests yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
+        <DsCard sx={{ textAlign: 'center', py: 5 }}>
+          <Box sx={{ color: 'text.disabled', display: 'flex', justifyContent: 'center' }}>
+            <Inbox size={40} />
+          </Box>
+          <Typography variant="body2" fontWeight={700} sx={{ mt: 1.5 }}>No listing requests yet</Typography>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5, maxWidth: 360, mx: 'auto' }}>
             Submit your first parking space from the customer site. Once admin approves it, it will appear in "Parking Spaces".
-          </p>
-          <a
-            href={`${CUSTOMER_URL.replace(/\/$/, '')}/list-your-space`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+          </Typography>
+          <DsButton
+            component="a"
+            href={submitUrl}
+            {...({ target: '_blank', rel: 'noopener noreferrer' } as any)}
+            endIcon={<ExternalLink size={14} />}
+            sx={{ mt: 2 }}
           >
-            Go to "List your space" <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </div>
+            Go to "List your space"
+          </DsButton>
+        </DsCard>
       ) : (
-        <>
+        <Stack spacing={1.5}>
           {pending > 0 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">
-              <p className="font-semibold text-amber-800 dark:text-amber-200">
+            <DsCard sx={{ bgcolor: 'warning.lighter', borderColor: 'warning.light' }}>
+              <Typography variant="body2" fontWeight={700} color="warning.dark">
                 {pending} request{pending > 1 ? 's' : ''} under review
-              </p>
-              <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-200/80">
+              </Typography>
+              <Typography variant="caption" color="warning.dark" display="block" sx={{ mt: 0.25 }}>
                 We'll call or email once a decision is made, usually within 24 hours.
-              </p>
-            </div>
+              </Typography>
+            </DsCard>
           )}
 
-          <ul className="space-y-3">
-            {leads.map((lead) => {
-              const status = STATUS_META[lead.status];
-              const StatusIcon = status.icon;
-              const open = openId === lead.id;
-              const title = lead.spaceName || lead.businessName;
-              const totalSlots = Array.isArray(lead.slotGroups)
-                ? lead.slotGroups.reduce((s, g) => s + Number(g.count || 0), 0)
-                : lead.slotsApprox ?? 0;
+          {leads.map((lead) => {
+            const status = STATUS_META[lead.status];
+            const StatusIcon = status.icon;
+            const open = openId === lead.id;
+            const title = lead.spaceName || lead.businessName;
+            const totalSlots = Array.isArray(lead.slotGroups)
+              ? lead.slotGroups.reduce((s, g) => s + Number(g.count || 0), 0)
+              : lead.slotsApprox ?? 0;
 
-              return (
-                <li key={lead.id} className="card overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setOpenId(open ? null : lead.id)}
-                    className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-slate-50 dark:hover:bg-slate-900/40"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">{title}</span>
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.cls}`}>
-                          <StatusIcon className="h-3 w-3" /> {status.label}
-                        </span>
-                      </div>
-                      <p className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-                        <MapPin className="h-3 w-3" /> {[lead.area, lead.city, lead.state].filter(Boolean).join(', ')}
-                        <span className="text-slate-300">·</span>
-                        <Hash className="h-3 w-3" /> {totalSlots || '—'} slots
-                        <span className="text-slate-300">·</span>
-                        <Clock className="h-3 w-3" /> Submitted {fmtDate(lead.createdAt)}
-                      </p>
-                    </div>
-                    {open ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
-                  </button>
+            return (
+              <DsCard key={lead.id} disableContentPadding>
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={() => setOpenId(open ? null : lead.id)}
+                  sx={{
+                    display: 'flex', flexWrap: 'wrap', alignItems: 'center',
+                    justifyContent: 'space-between', gap: 1.5,
+                    width: '100%', textAlign: 'left',
+                    px: 2.5, py: 2, border: 'none', bgcolor: 'transparent',
+                    cursor: 'pointer',
+                    '&:hover': { bgcolor: 'action.hover' },
+                  }}
+                >
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+                      <Typography variant="body2" fontWeight={700}>{title}</Typography>
+                      <StatusChip tone={status.tone}
+                        label={
+                          <Stack component="span" direction="row" alignItems="center" spacing={0.5}>
+                            <StatusIcon size={11} />
+                            <span>{status.label}</span>
+                          </Stack>
+                        }
+                      />
+                    </Stack>
+                    <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap"
+                      sx={{ mt: 0.5, color: 'text.secondary' }}
+                    >
+                      <Stack component="span" direction="row" alignItems="center" spacing={0.25}>
+                        <MapPin size={11} />
+                        <Typography variant="caption">
+                          {[lead.area, lead.city, lead.state].filter(Boolean).join(', ')}
+                        </Typography>
+                      </Stack>
+                      {totalSlots > 0 && (
+                        <>
+                          <Typography variant="caption" color="text.disabled">·</Typography>
+                          <Stack component="span" direction="row" alignItems="center" spacing={0.25}>
+                            <Hash size={11} />
+                            <Typography variant="caption">{totalSlots} slots</Typography>
+                          </Stack>
+                        </>
+                      )}
+                      <Typography variant="caption" color="text.disabled">·</Typography>
+                      <Stack component="span" direction="row" alignItems="center" spacing={0.25}>
+                        <Clock size={11} />
+                        <Typography variant="caption">Submitted {fmtDate(lead.createdAt)}</Typography>
+                      </Stack>
+                    </Stack>
+                  </Box>
+                  {open ? <ChevronUp size={16} color="#94a3b8" /> : <ChevronDown size={16} color="#94a3b8" />}
+                </Box>
 
-                  {open && (
-                    <div className="space-y-4 border-t border-slate-100 bg-slate-50 px-5 py-4 dark:border-slate-800 dark:bg-slate-900/40">
-                      <div className={`flex items-start gap-2 rounded-lg px-3 py-2 text-xs ${status.cls}`}>
-                        <StatusIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <p>{status.hint}</p>
-                      </div>
+                {open && (
+                  <Box sx={{
+                    borderTop: '1px solid', borderColor: 'divider',
+                    bgcolor: 'action.hover', px: 2.5, py: 2,
+                  }}>
+                    <Stack spacing={2}>
+                      <Box sx={{
+                        display: 'flex', alignItems: 'flex-start', gap: 1,
+                        bgcolor: status.tone === 'warning' ? 'warning.lighter'
+                          : status.tone === 'success' ? 'success.lighter'
+                          : 'error.lighter',
+                        color: status.tone === 'warning' ? 'warning.dark'
+                          : status.tone === 'success' ? 'success.dark'
+                          : 'error.dark',
+                        px: 1.5, py: 1, borderRadius: 1,
+                      }}>
+                        <Box sx={{ mt: 0.25, flexShrink: 0 }}>
+                          <StatusIcon size={14} />
+                        </Box>
+                        <Typography variant="caption">{status.hint}</Typography>
+                      </Box>
 
                       {lead.status === 'APPROVED' && (
-                        <a href="/spaces" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
-                          <Rocket className="h-3.5 w-3.5" /> Manage this space
-                        </a>
+                        <DsButton
+                          component="a" href="/spaces" size="small"
+                          startIcon={<Rocket size={13} />}
+                          sx={{ alignSelf: 'flex-start' }}
+                        >
+                          Manage this space
+                        </DsButton>
                       )}
 
-                      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-                        <Detail icon={<Building2 className="h-3.5 w-3.5" />} label="Business" value={lead.businessName} />
+                      <Grid container columnSpacing={2} rowSpacing={1.5}>
+                        <Detail icon={<Building2 size={13} />} label="Business" value={lead.businessName} />
                         {(lead.addressLine || lead.area || lead.state || lead.pincode) && (
-                          <Detail
-                            icon={<MapPin className="h-3.5 w-3.5" />}
-                            label="Address"
+                          <Detail full icon={<MapPin size={13} />} label="Address"
                             value={[lead.addressLine, lead.area, lead.city, lead.state, lead.pincode].filter(Boolean).join(', ')}
-                            full
                           />
                         )}
                         {lead.landmark && (
-                          <Detail icon={<MapPin className="h-3.5 w-3.5" />} label="Landmark" value={lead.landmark} full />
+                          <Detail full icon={<MapPin size={13} />} label="Landmark" value={lead.landmark} />
                         )}
                         {lead.reviewedAt && (
-                          <Detail icon={<Clock className="h-3.5 w-3.5" />} label="Reviewed" value={fmtDate(lead.reviewedAt)} />
+                          <Detail icon={<Clock size={13} />} label="Reviewed" value={fmtDate(lead.reviewedAt)} />
                         )}
-                      </dl>
+                      </Grid>
 
                       {Array.isArray(lead.slotGroups) && lead.slotGroups.length > 0 && (
-                        <div>
+                        <Box>
                           <SectionLabel>Slots &amp; pricing</SectionLabel>
-                          <div className="mt-1.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                          <Grid container spacing={1} sx={{ mt: 0.5 }}>
                             {lead.slotGroups.map((g, i) => {
                               const meta = VEHICLE_META[g.vehicleType];
                               const Icon = meta?.icon ?? Car;
                               return (
-                                <div key={i} className="rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900/60">
-                                  <div className="flex items-center justify-between">
-                                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                                      <Icon className="h-3.5 w-3.5 text-brand-600" /> {meta?.label ?? g.vehicleType}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                                      <Hash className="h-3 w-3" /> {g.count}
-                                    </span>
-                                  </div>
-                                  <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
-                                    <IndianRupee className="h-3 w-3" /> {groupPrice(g)}
-                                  </p>
-                                </div>
+                                <Grid item xs={12} sm={6} lg={4} key={i}>
+                                  <Box sx={{
+                                    borderRadius: 1.5, border: '1px solid', borderColor: 'divider',
+                                    bgcolor: 'background.paper', p: 1.5,
+                                  }}>
+                                    <Stack direction="row" alignItems="center" justifyContent="space-between">
+                                      <Stack direction="row" alignItems="center" spacing={0.75}>
+                                        <Icon size={13} color="var(--mui-palette-primary-main, #6366f1)" />
+                                        <Typography variant="body2" fontWeight={700}>
+                                          {meta?.label ?? g.vehicleType}
+                                        </Typography>
+                                      </Stack>
+                                      <StatusChip tone="primary"
+                                        label={
+                                          <Stack component="span" direction="row" alignItems="center" spacing={0.25}>
+                                            <Hash size={10} />
+                                            <span>{g.count}</span>
+                                          </Stack>
+                                        }
+                                      />
+                                    </Stack>
+                                    <Stack direction="row" alignItems="center" spacing={0.25}
+                                      sx={{ mt: 0.75, color: 'text.secondary' }}
+                                    >
+                                      <IndianRupee size={11} />
+                                      <Typography variant="caption">{groupPrice(g)}</Typography>
+                                    </Stack>
+                                  </Box>
+                                </Grid>
                               );
                             })}
-                          </div>
-                        </div>
+                          </Grid>
+                        </Box>
                       )}
 
                       {Array.isArray(lead.photos) && lead.photos.length > 0 && (
-                        <div>
+                        <Box>
                           <SectionLabel>Photos ({lead.photos.length})</SectionLabel>
-                          <div className="mt-1.5 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                          <Box sx={{
+                            mt: 0.75, display: 'grid', gap: 1,
+                            gridTemplateColumns: { xs: 'repeat(3, 1fr)', sm: 'repeat(5, 1fr)' },
+                          }}>
                             {lead.photos.map((p) => (
-                              <a key={p.url} href={p.url} target="_blank" rel="noopener noreferrer" className="group block overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900/60">
-                                <img src={p.url} alt="Space" className="h-24 w-full object-cover transition group-hover:scale-105" loading="lazy" />
-                              </a>
+                              <Box key={p.url} component="a" href={p.url} target="_blank" rel="noopener noreferrer"
+                                sx={{
+                                  display: 'block', overflow: 'hidden', borderRadius: 1.5,
+                                  border: '1px solid', borderColor: 'divider',
+                                  bgcolor: 'background.paper',
+                                  '&:hover img': { transform: 'scale(1.05)' },
+                                }}
+                              >
+                                <Box component="img" src={p.url} alt="Space" loading="lazy"
+                                  sx={{
+                                    height: 96, width: '100%', objectFit: 'cover',
+                                    transition: 'transform 200ms',
+                                  }}
+                                />
+                              </Box>
                             ))}
-                          </div>
-                        </div>
+                          </Box>
+                        </Box>
                       )}
 
                       {lead.notes && (
-                        <div>
+                        <Box>
                           <SectionLabel>Your notes</SectionLabel>
-                          <p className="mt-1.5 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200">
-                            <FileText className="mr-1 inline h-3.5 w-3.5 text-slate-400" />
-                            {lead.notes}
-                          </p>
-                        </div>
+                          <Box sx={{
+                            mt: 0.75, borderRadius: 1.5, border: '1px solid', borderColor: 'divider',
+                            bgcolor: 'background.paper', p: 1.5,
+                          }}>
+                            <Typography variant="body2" color="text.primary" component="span">
+                              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', mr: 0.5, color: 'text.disabled', verticalAlign: 'middle' }}>
+                                <FileText size={13} />
+                              </Box>
+                              {lead.notes}
+                            </Typography>
+                          </Box>
+                        </Box>
                       )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </>
+                    </Stack>
+                  </Box>
+                )}
+              </DsCard>
+            );
+          })}
+        </Stack>
       )}
-    </section>
+    </Box>
   );
 };
 
-const Detail = ({
-  icon, label, value, full,
-}: { icon: React.ReactNode; label: string; value: React.ReactNode; full?: boolean }) => (
-  <div className={full ? 'sm:col-span-2' : ''}>
-    <dt className="mb-0.5 flex items-center gap-1.5 text-xs text-slate-400">{icon} {label}</dt>
-    <dd className="break-words text-slate-700 dark:text-slate-200">{value}</dd>
-  </div>
-);
-
-const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-    {children}
-  </p>
+export const MyRequestsPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <MyRequestsPageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
 );

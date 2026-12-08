@@ -2,10 +2,17 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowLeft, Lock, KeyRound, Save, CheckCircle2 } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  FormRow, TextField,
+  Stack, Box, Typography, Grid,
+} from '@ps/ui/mui';
+import { InputAdornment } from '@mui/material';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 
-export const AccountPage = () => {
+const AccountPageBody = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -30,80 +37,96 @@ export const AccountPage = () => {
 
   const submit = () => {
     setError(null);
-    if (next.length < 8)      { setError('New password must be at least 8 characters.'); return; }
-    if (next !== confirm)     { setError('New password and confirmation do not match.'); return; }
-    if (next === current)     { setError('New password must be different from the current one.'); return; }
+    if (next.length < 8)  { setError('New password must be at least 8 characters.'); return; }
+    if (next !== confirm) { setError('New password and confirmation do not match.'); return; }
+    if (next === current) { setError('New password must be different from the current one.'); return; }
     change.mutate();
   };
 
   return (
-    <section className="mx-auto max-w-2xl space-y-5 p-6">
-      <div>
-        <button
-          onClick={() => navigate(-1)}
-          className="mb-3 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-        >
-          <ArrowLeft className="h-3 w-3" /> Back
-        </button>
-        <h1 className="text-2xl font-bold">Account Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">Manage your sign-in credentials.</p>
-      </div>
+    <Box sx={{ p: 3, maxWidth: 720, mx: 'auto' }}>
+      <DsButton
+        variant="text" tone="neutral" size="small"
+        startIcon={<ArrowLeft size={14} />}
+        onClick={() => navigate(-1)}
+        sx={{ mb: 1.5, ml: -1 }}
+      >
+        Back
+      </DsButton>
+
+      <PageHeader
+        title="Account Settings"
+        subtitle="Manage your sign-in credentials."
+      />
 
       {/* Account summary */}
-      <div className="card p-5">
-        <h2 className="mb-3 text-sm font-semibold">Account</h2>
-        <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-xs text-slate-400">Name</dt>
-            <dd className="font-medium">{user?.fullName ?? '-'}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-400">Email</dt>
-            <dd className="font-medium">{user?.email ?? '-'}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-400">Role</dt>
-            <dd className="font-medium">{user?.role?.replace('_', ' ') ?? '-'}</dd>
-          </div>
-        </dl>
-      </div>
+      <DsCard title="Account" sx={{ mb: 2.5 }}>
+        <Grid container spacing={2}>
+          <Grid item xs={12} sm={6}>
+            <Typography variant="caption" color="text.disabled" display="block">Name</Typography>
+            <Typography variant="body2" fontWeight={600}>{user?.fullName ?? '-'}</Typography>
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <Typography variant="caption" color="text.disabled" display="block">Email</Typography>
+            <Typography variant="body2" fontWeight={600}>{user?.email ?? '-'}</Typography>
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <Typography variant="caption" color="text.disabled" display="block">Role</Typography>
+            <Typography variant="body2" fontWeight={600}>{user?.role?.replace('_', ' ') ?? '-'}</Typography>
+          </Grid>
+        </Grid>
+      </DsCard>
 
       {/* Change password */}
-      <div className="card p-5">
-        <h2 className="mb-4 inline-flex items-center gap-2 text-sm font-semibold">
-          <KeyRound className="h-4 w-4 text-slate-400" />
-          Change Password
-        </h2>
-
-        <div className="space-y-4">
+      <DsCard
+        title={
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <KeyRound size={16} color="var(--mui-palette-text-secondary, #64748b)" />
+            <Typography variant="subtitle2" fontWeight={700}>Change Password</Typography>
+          </Stack>
+        }
+      >
+        <Stack spacing={2}>
           <PasswordField label="Current Password" value={current} onChange={setCurrent} placeholder="Enter current password" />
           <PasswordField label="New Password"     value={next}    onChange={setNext}    placeholder="At least 8 characters" />
           <PasswordField label="Confirm New Password" value={confirm} onChange={setConfirm} placeholder="Re-enter new password" />
-        </div>
 
-        {error && (
-          <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
-            {error}
-          </p>
-        )}
-        {done && (
-          <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-300">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Password changed successfully.
-          </p>
-        )}
+          {error && (
+            <Box sx={{
+              border: '1px solid', borderColor: 'error.light',
+              bgcolor: 'rgba(225,29,72,0.08)', borderRadius: 1.5, px: 1.5, py: 1,
+            }}>
+              <Typography variant="caption" color="error.dark">{error}</Typography>
+            </Box>
+          )}
+          {done && (
+            <Stack
+              direction="row" alignItems="center" spacing={0.75}
+              sx={{
+                border: '1px solid', borderColor: 'success.light',
+                bgcolor: 'rgba(34,197,94,0.08)',
+                borderRadius: 1.5, px: 1.5, py: 1,
+                color: 'success.dark',
+              }}
+            >
+              <CheckCircle2 size={14} />
+              <Typography variant="caption" color="success.dark">Password changed successfully.</Typography>
+            </Stack>
+          )}
 
-        <div className="mt-5">
-          <button
-            onClick={submit}
-            disabled={!current || !next || !confirm || change.isPending}
-            className="btn-primary inline-flex items-center gap-1.5"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {change.isPending ? 'Updating…' : 'Update Password'}
-          </button>
-        </div>
-      </div>
-    </section>
+          <Box>
+            <DsButton
+              startIcon={<Save size={14} />}
+              onClick={submit}
+              loading={change.isPending}
+              disabled={!current || !next || !confirm}
+            >
+              Update Password
+            </DsButton>
+          </Box>
+        </Stack>
+      </DsCard>
+    </Box>
   );
 };
 
@@ -115,18 +138,29 @@ const PasswordField = ({
   onChange: (v: string) => void;
   placeholder?: string;
 }) => (
-  <div>
-    <label className="mb-1 block text-xs font-medium text-slate-500">{label}</label>
-    <div className="relative">
-      <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-      <input
-        type="password"
-        className="input w-full pl-9"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        autoComplete="off"
-      />
-    </div>
-  </div>
+  <FormRow label={label}>
+    <TextField
+      fullWidth
+      type="password"
+      autoComplete="off"
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      InputProps={{
+        startAdornment: (
+          <InputAdornment position="start">
+            <Lock size={14} />
+          </InputAdornment>
+        ),
+      }}
+    />
+  </FormRow>
+);
+
+export const AccountPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <AccountPageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
 );

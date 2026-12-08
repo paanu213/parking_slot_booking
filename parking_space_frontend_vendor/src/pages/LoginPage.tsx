@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { Eye, EyeOff } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  Box, Stack, Typography, TextField, Button,
+} from '@ps/ui/mui';
+import { Alert, IconButton, InputAdornment, Link as MuiLink, Divider } from '@mui/material';
+import VisibilityRoundedIcon from '@mui/icons-material/esm/VisibilityRounded';
+import VisibilityOffRoundedIcon from '@mui/icons-material/esm/VisibilityOffRounded';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { BRAND_NAME, LOGO_URL } from '@/lib/config';
@@ -21,12 +27,12 @@ interface Form {
 }
 
 const GoogleIcon = () => (
-  <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+  <Box component="svg" viewBox="0 0 24 24" sx={{ width: 16, height: 16 }} aria-hidden="true">
     <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.4-1.66 4.1-5.5 4.1-3.31 0-6.01-2.74-6.01-6.12s2.7-6.12 6.01-6.12c1.88 0 3.14.8 3.86 1.49l2.63-2.53C16.83 3.36 14.65 2.4 12 2.4 6.85 2.4 2.7 6.55 2.7 11.7s4.15 9.3 9.3 9.3c5.37 0 8.93-3.78 8.93-9.1 0-.62-.07-1.08-.15-1.55H12z" />
-  </svg>
+  </Box>
 );
 
-export const LoginPage = () => {
+const LoginBody = () => {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const setSession = useAuth((s) => s.setSession);
@@ -49,15 +55,10 @@ export const LoginPage = () => {
     return raw;
   })();
 
-  // Already-signed-in vendor-portal user landed on /login (browser back, manual
-  // URL, OAuth return, etc.) — bounce them straight to the destination instead
-  // of showing the form. "Vendor-portal user" = full vendor OR has a listing
-  // request pending review.
   useEffect(() => {
     if (loading || !user) return;
     const canAccess = user.canAccessVendorPortal ?? (user.role === 'VENDOR');
     if (!canAccess) return;
-    // Lead-only users land on their request status page by default.
     const dest = user.role === 'VENDOR' ? safeReturnTo : '/my-requests';
     nav(dest, { replace: true });
   }, [user, loading, safeReturnTo, nav]);
@@ -66,16 +67,15 @@ export const LoginPage = () => {
     setError(null);
     try {
       const res = await api.post('/auth/login', values);
-      const user = res.data.user;
-      const canAccess = user.canAccessVendorPortal ?? (user.role === 'VENDOR');
+      const u = res.data.user;
+      const canAccess = u.canAccessVendorPortal ?? (u.role === 'VENDOR');
       if (!canAccess) {
         setError('No listing request found for that account. Submit your parking space on autosahay.com first, then you can sign in here.');
         return;
       }
-      setSession(user);
-      nav(user.role === 'VENDOR' ? safeReturnTo : '/my-requests', { replace: true });
+      setSession(u);
+      nav(u.role === 'VENDOR' ? safeReturnTo : '/my-requests', { replace: true });
     } catch (e: any) {
-      // Surface the real cause instead of always blaming credentials.
       if (!e?.response) {
         setError('Cannot reach the server. Please check your connection and try again.');
       } else if (e.response.status === 401) {
@@ -98,87 +98,115 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 dark:bg-slate-950">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center gap-3">
-          <img
+    <Box
+      sx={{
+        minHeight: '100vh',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        bgcolor: 'background.default',
+        px: 2,
+      }}
+    >
+      <Box sx={{ width: '100%', maxWidth: 400 }}>
+        <Stack alignItems="center" spacing={1.5} sx={{ mb: 4 }}>
+          <Box
+            component="img"
             src={LOGO_URL}
             alt={BRAND_NAME}
-            className="h-12 w-auto object-contain"
+            sx={{ height: 48, width: 'auto', objectFit: 'contain' }}
             loading="eager"
-            decoding="async"
           />
-          <h1 className="text-2xl font-bold">Vendor Portal</h1>
-          <p className="text-sm text-slate-500">Sign in to manage your parking spaces</p>
-        </div>
+          <Typography variant="h5" fontWeight={700}>Vendor Portal</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Sign in to manage your parking spaces
+          </Typography>
+        </Stack>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4 p-6">
-          <div>
-            <label className="mb-1 block text-sm font-medium">Email</label>
-            <input
+        <Box
+          component="form"
+          onSubmit={handleSubmit(onSubmit)}
+          sx={{
+            p: 3,
+            bgcolor: 'background.paper',
+            border: 1, borderColor: 'divider',
+            borderRadius: 2,
+            boxShadow: 1,
+          }}
+        >
+          <Stack spacing={2}>
+            <TextField
+              label="Email"
               type="email"
-              className="input w-full"
-              autoComplete="email"
+              size="small"
+              fullWidth
               required
+              autoComplete="email"
               {...register('email')}
             />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium">Password</label>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                className="input w-full pr-10"
-                autoComplete="current-password"
-                required
-                {...register('password')}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                tabIndex={-1}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
+            <TextField
+              label="Password"
+              type={showPassword ? 'text' : 'password'}
+              size="small"
+              fullWidth
+              required
+              autoComplete="current-password"
+              {...register('password')}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      tabIndex={-1}
+                      size="small"
+                      edge="end"
+                    >
+                      {showPassword ? <VisibilityOffRoundedIcon fontSize="small" /> : <VisibilityRoundedIcon fontSize="small" />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+            />
 
-          {error && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
-              {error}
-            </p>
-          )}
+            {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
 
-          <button className="btn-primary w-full" disabled={isSubmitting}>
-            {isSubmitting ? 'Signing in…' : 'Sign in'}
-          </button>
+            <Button type="submit" fullWidth loading={isSubmitting} tone="primary" variant="solid">
+              {isSubmitting ? 'Signing in…' : 'Sign in'}
+            </Button>
 
-          <div className="relative my-2 text-center">
-            <span className="relative z-10 bg-white px-2 text-xs uppercase text-slate-400 dark:bg-slate-900">
-              or
-            </span>
-            <span className="absolute inset-x-0 top-1/2 h-px bg-slate-200 dark:bg-slate-700" />
-          </div>
+            <Divider sx={{ my: 1 }}>
+              <Typography variant="caption" color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                or
+              </Typography>
+            </Divider>
 
-          <button
-            type="button"
-            onClick={signInWithGoogle}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
-          >
-            <GoogleIcon />
-            Continue with Google
-          </button>
-        </form>
+            <Button
+              type="button"
+              onClick={signInWithGoogle}
+              fullWidth
+              tone="neutral"
+              variant="outline"
+              startIcon={<GoogleIcon />}
+            >
+              Continue with Google
+            </Button>
+          </Stack>
+        </Box>
 
-        <p className="mt-4 text-center text-sm text-slate-500">
+        <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2.5 }}>
           New vendor?{' '}
-          <Link to="/register" className="font-semibold text-brand-600 hover:underline">
+          <MuiLink component={RouterLink} to="/register" fontWeight={600} underline="hover">
             Create account
-          </Link>
-        </p>
-      </div>
-    </div>
+          </MuiLink>
+        </Typography>
+      </Box>
+    </Box>
   );
 };
+
+export const LoginPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <LoginBody />
+    </ToastProvider>
+  </DesignSystemProvider>
+);

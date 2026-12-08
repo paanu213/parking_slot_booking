@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, XCircle } from 'lucide-react';
+import {
+  Card as DsCard, Button as DsButton, StatusChip, TextField, FormRow,
+  Stack, Box, Typography,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { ChangeTable, diffObjects } from '@/components/ChangeTable';
 
@@ -8,8 +12,7 @@ import { ChangeTable, diffObjects } from '@/components/ChangeTable';
  * Current-vs-requested diff for a vendor's pending profile edits, plus inline
  * Approve / Reject Changes actions. Profile edits accumulate as a LIST of
  * requests (each a full field snapshot), so a vendor can submit several
- * modifications before an admin acts — the admin sees every one and approves or
- * rejects the whole set. Mirrors the space pending-edits flow.
+ * modifications before an admin acts.
  * Calls onDone(message) so the parent can refetch and surface a success banner.
  */
 const VENDOR_LABELS: Record<string, string> = {
@@ -33,21 +36,23 @@ const parseRequests = (pendingData: unknown): EditRequest[] => {
   try {
     const parsed = JSON.parse(pendingData);
     if (Array.isArray(parsed)) return parsed.filter((e) => e && typeof e === 'object' && e.data);
-    if (parsed && typeof parsed === 'object') return [{ data: parsed, submittedAt: '' }]; // legacy single object
+    if (parsed && typeof parsed === 'object') return [{ data: parsed, submittedAt: '' }];
   } catch { /* ignore */ }
   return [];
 };
 
-// Render the Aadhaar document field as an openable link inside the diff table.
 const fmt = (key: string, value: unknown) => {
   if (key !== 'aadharDocUrl') return undefined;
   const url = String(value ?? '').trim();
   if (!url) return '-';
   return (
-    <a href={url} target="_blank" rel="noreferrer"
-       className="text-brand-600 underline hover:text-brand-700 dark:text-brand-400">
+    <Typography
+      component="a" href={url} target="_blank" rel="noreferrer"
+      variant="body2" color="primary.main"
+      sx={{ textDecoration: 'underline', '&:hover': { color: 'primary.dark' } }}
+    >
       View document
-    </a>
+    </Typography>
   );
 };
 
@@ -79,20 +84,32 @@ export const VendorProfileChanges = ({ vendor, onDone }: { vendor: any; onDone: 
   const multiple = requests.length > 1;
 
   return (
-    <div className="card overflow-hidden">
-      {/* Summary banner — makes it obvious there are N pending updates awaiting a
-          single decision. */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs dark:border-amber-900/40 dark:bg-amber-900/10">
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 font-semibold text-white">
+    <DsCard sx={{ mb: 2.5, overflow: 'hidden' }} disableContentPadding>
+      {/* Summary banner */}
+      <Stack
+        direction="row" flexWrap="wrap" alignItems="center" spacing={1}
+        sx={{
+          borderBottom: '1px solid', borderColor: 'warning.light',
+          bgcolor: 'rgba(245,158,11,0.08)',
+          px: 2, py: 1.25,
+        }}
+      >
+        <Box sx={{
+          borderRadius: 999,
+          bgcolor: 'warning.main', color: '#fff',
+          px: 1, py: 0.25, fontSize: '0.75rem', fontWeight: 700,
+        }}>
           {requests.length} Pending Change{requests.length === 1 ? '' : 's'}
-        </span>
-        <span className="text-amber-800 dark:text-amber-200">
-          Requested by <span className="font-medium">{vendor.businessName ?? vendor.user?.fullName ?? 'this vendor'}</span>
-        </span>
-        <span className="ml-auto inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-          Awaiting review
-        </span>
-      </div>
+        </Box>
+        <Typography variant="caption" color="warning.dark">
+          Requested by <Box component="span" sx={{ fontWeight: 600 }}>
+            {vendor.businessName ?? vendor.user?.fullName ?? 'this vendor'}
+          </Box>
+        </Typography>
+        <Box sx={{ ml: 'auto' }}>
+          <StatusChip tone="warning" label="Awaiting review" />
+        </Box>
+      </Stack>
 
       {requests.map((req, i) => {
         const prev = i === 0 ? live : requests[i - 1].data;
@@ -108,50 +125,58 @@ export const VendorProfileChanges = ({ vendor, onDone }: { vendor: any; onDone: 
         );
       })}
 
-      <div className="border-t border-slate-100 p-4 dark:border-slate-800">
+      <Box sx={{ borderTop: '1px solid', borderColor: 'divider', p: 2 }}>
         {rejecting ? (
-          <div className="space-y-2">
-            <label className="block text-xs font-medium text-slate-500">
-              Reason for rejecting these changes (optional, shown to the vendor)
-            </label>
-            <textarea
-              className="input w-full text-sm"
-              rows={2}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. GST number invalid, name mismatch…"
-            />
-            <div className="flex flex-wrap gap-2">
-              <button
+          <Stack spacing={1.5}>
+            <FormRow label="Reason for rejecting these changes (optional, shown to the vendor)">
+              <TextField
+                fullWidth multiline rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. GST number invalid, name mismatch..."
+              />
+            </FormRow>
+            <Stack direction="row" spacing={1} flexWrap="wrap">
+              <DsButton
+                tone="danger"
+                size="small"
+                loading={reject.isPending}
                 onClick={() => reject.mutate()}
-                disabled={reject.isPending}
-                className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
               >
-                {reject.isPending ? 'Rejecting…' : 'Confirm Reject All'}
-              </button>
-              <button onClick={() => { setRejecting(false); setNote(''); }} className="btn-ghost text-xs">
+                Confirm Reject All
+              </DsButton>
+              <DsButton
+                variant="text"
+                tone="neutral"
+                size="small"
+                onClick={() => { setRejecting(false); setNote(''); }}
+              >
                 Cancel
-              </button>
-            </div>
-          </div>
+              </DsButton>
+            </Stack>
+          </Stack>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            <button
+          <Stack direction="row" spacing={1} flexWrap="wrap">
+            <DsButton
+              size="small"
+              startIcon={<CheckCircle2 size={14} />}
+              loading={approve.isPending}
               onClick={() => approve.mutate()}
-              disabled={approve.isPending}
-              className="btn-primary inline-flex items-center gap-1.5 text-xs"
             >
-              <CheckCircle2 className="h-3.5 w-3.5" /> {approve.isPending ? 'Approving…' : 'Approve All Changes'}
-            </button>
-            <button
+              Approve All Changes
+            </DsButton>
+            <DsButton
+              variant="outline"
+              tone="danger"
+              size="small"
+              startIcon={<XCircle size={14} />}
               onClick={() => setRejecting(true)}
-              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-800/50 dark:hover:bg-red-900/20"
             >
-              <XCircle className="h-3.5 w-3.5" /> Reject All
-            </button>
-          </div>
+              Reject All
+            </DsButton>
+          </Stack>
         )}
-      </div>
-    </div>
+      </Box>
+    </DsCard>
   );
 };

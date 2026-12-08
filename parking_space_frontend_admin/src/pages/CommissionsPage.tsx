@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Percent, CheckCircle2, Clock, Wallet } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  StatCard, StatusChip, DataTable, type ColumnDef,
+  Stack, Box, Typography, Grid, Tabs, Tab,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 
 const inr = (v: number) =>
@@ -15,14 +21,14 @@ type StatusFilter = 'ALL' | 'PENDING' | 'PAID';
 type Period = 'day' | 'month' | 'year' | 'fy' | 'custom';
 
 const PERIODS: { key: Period; label: string }[] = [
-  { key: 'day',   label: 'Today' },
-  { key: 'month', label: 'Month' },
-  { key: 'year',  label: 'Year' },
-  { key: 'fy',    label: 'FY' },
+  { key: 'day',    label: 'Today'  },
+  { key: 'month',  label: 'Month'  },
+  { key: 'year',   label: 'Year'   },
+  { key: 'fy',     label: 'FY'     },
   { key: 'custom', label: 'Custom' },
 ];
 
-export default function CommissionsPage() {
+const CommissionsPageBody = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [period, setPeriod] = useState<Period>('month');
@@ -40,7 +46,6 @@ export default function CommissionsPage() {
     queryFn: async () => (await api.get('/admin/commission/summary', { params })).data,
   });
 
-  // Individual commission records (with the status filter applied).
   const recordParams = { ...params, ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}) };
   const { data: recordsData, isLoading: recordsLoading } = useQuery({
     queryKey: ['admin-commission-records', recordParams],
@@ -61,186 +66,198 @@ export default function CommissionsPage() {
   const byVendor: any[] = data?.byVendor ?? [];
   const records: any[] = recordsData?.items ?? [];
 
-  return (
-    <section className="space-y-5 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Commissions</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Commission owed to the company by vendors, on confirmed &amp; completed bookings.
-          </p>
-        </div>
-        {data && (
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-            Rate: {data.rate}%
-          </span>
-        )}
-      </div>
+  const vendorColumns: readonly ColumnDef<any>[] = [
+    {
+      key: 'vendor', header: 'Vendor',
+      render: (v) => (
+        <Typography variant="body2" fontWeight={600} color="primary.main">{v.businessName}</Typography>
+      ),
+    },
+    { key: 'bookings', header: 'Bookings',
+      render: (v) => <Typography variant="body2" color="text.secondary">{v.bookings}</Typography> },
+    { key: 'total', header: 'Total', align: 'right',
+      render: (v) => <Typography variant="body2" fontWeight={700}>{inr(v.total)}</Typography> },
+    { key: 'paid', header: 'Collected', align: 'right',
+      render: (v) => <Typography variant="body2" color="success.dark">{inr(v.paid)}</Typography> },
+    { key: 'pending', header: 'Pending', align: 'right',
+      render: (v) => (
+        <Typography variant="body2"
+          color={v.pending > 0 ? 'error.main' : 'text.disabled'}
+          fontWeight={v.pending > 0 ? 700 : 400}
+        >
+          {inr(v.pending)}
+        </Typography>
+      ),
+    },
+  ];
 
-      {/* Filter */}
-      <div className="flex flex-col items-start gap-2">
-        <div className="flex flex-wrap gap-1">
+  const recordColumns: readonly ColumnDef<any>[] = [
+    { key: 'date', header: 'Date',
+      render: (b) => <Typography variant="caption" color="text.secondary">{fmtDate(b.createdAt)}</Typography> },
+    { key: 'ref', header: 'Reference',
+      render: (b) => <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>{b.reference}</Typography> },
+    { key: 'vendor', header: 'Vendor',
+      render: (b) => (
+        <Typography
+          component="button"
+          type="button"
+          variant="body2" fontWeight={600} color="primary.main"
+          onClick={(e) => { e.stopPropagation(); if (b.vendorId) navigate(`/vendors/${b.vendorId}`); }}
+          sx={{ background: 'none', border: 0, p: 0, cursor: 'pointer', '&:hover': { textDecoration: 'underline' } }}
+        >
+          {b.vendorName}
+        </Typography>
+      ),
+    },
+    { key: 'space', header: 'Space',
+      render: (b) => <Typography variant="body2" color="text.secondary">{b.spaceName}</Typography> },
+    { key: 'amount', header: 'Commission', align: 'right',
+      render: (b) => <Typography variant="body2" fontWeight={700}>{inr(b.commissionAmount)}</Typography> },
+    { key: 'status', header: 'Status',
+      render: (b) => (
+        <StatusChip
+          tone={b.commissionStatus === 'PAID' ? 'success' : 'warning'}
+          label={b.commissionStatus === 'PAID' ? 'Received' : 'Pending'}
+        />
+      ),
+    },
+    { key: 'actions', header: '', align: 'right',
+      render: (b) => b.commissionStatus === 'PAID' ? (
+        <DsButton
+          variant="text" tone="neutral" size="small"
+          onClick={(e) => { e.stopPropagation(); setPaid.mutate({ id: b.id, status: 'PENDING' }); }}
+          disabled={setPaid.isPending}
+        >
+          Mark Pending
+        </DsButton>
+      ) : (
+        <DsButton
+          tone="secondary" size="small"
+          startIcon={<CheckCircle2 size={12} />}
+          onClick={(e) => { e.stopPropagation(); setPaid.mutate({ id: b.id, status: 'PAID' }); }}
+          disabled={setPaid.isPending}
+        >
+          Mark Received
+        </DsButton>
+      ),
+    },
+  ];
+
+  return (
+    <Box sx={{ p: 3 }}>
+      <PageHeader
+        title="Commissions"
+        subtitle="Commission owed to the company by vendors, on confirmed and completed bookings."
+        actions={data ? <StatusChip tone="warning" label={`Rate: ${data.rate}%`} /> : undefined}
+      />
+
+      {/* Period filter */}
+      <Stack spacing={1} sx={{ mb: 2.5 }} alignItems="flex-start">
+        <Stack direction="row" spacing={0.5} flexWrap="wrap">
           {PERIODS.map(({ key, label }) => (
-            <button
+            <DsButton
               key={key}
-              type="button"
+              variant={period === key ? 'solid' : 'text'}
+              tone={period === key ? 'primary' : 'neutral'}
+              size="small"
               onClick={() => setPeriod(key)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                period === key
-                  ? 'bg-amber-500 text-white'
-                  : 'bg-white text-slate-600 hover:bg-amber-100 dark:bg-slate-800 dark:text-slate-300'
-              }`}
             >
               {label}
-            </button>
+            </DsButton>
           ))}
-        </div>
+        </Stack>
         {period === 'custom' && (
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-400">From</span>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="input w-36 text-xs sm:w-40" />
-            <span className="text-slate-400">→</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="input w-36 text-xs sm:w-40" />
-          </div>
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <Typography variant="caption" color="text.disabled">From</Typography>
+            <Box component="input" type="date" value={from} onChange={(e: any) => setFrom(e.target.value)}
+              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, px: 1, py: 0.5, fontSize: '0.75rem', width: 160 }} />
+            <Typography variant="caption" color="text.disabled">→</Typography>
+            <Box component="input" type="date" value={to} onChange={(e: any) => setTo(e.target.value)}
+              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, px: 1, py: 0.5, fontSize: '0.75rem', width: 160 }} />
+          </Stack>
         )}
-      </div>
+      </Stack>
 
-      {/* Summary */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card icon={<Percent className="h-4 w-4 text-amber-600 dark:text-amber-300" />} accent="bg-amber-100 dark:bg-amber-900/30"
-              label="Total Commission" value={inr(data?.totalCommission)} sub={`${data?.bookings ?? 0} bookings`} />
-        <Card icon={<CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />} accent="bg-emerald-100 dark:bg-emerald-900/30"
-              label="Collected" value={inr(data?.paidCommission)} />
-        <Card icon={<Clock className="h-4 w-4 text-red-600 dark:text-red-300" />} accent="bg-red-100 dark:bg-red-900/30"
-              label="Pending Collection" value={inr(data?.pendingCommission)} />
-        <Card icon={<Wallet className="h-4 w-4 text-blue-600 dark:text-blue-300" />} accent="bg-blue-100 dark:bg-blue-900/30"
-              label="Gross Revenue" value={inr(data?.grossRevenue)} />
-      </div>
+      {/* Summary tiles */}
+      <Grid container spacing={2} sx={{ mb: 2.5 }} alignItems="stretch">
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Total Commission" value={inr(data?.totalCommission)} caption={`${data?.bookings ?? 0} bookings`}
+            icon={<Percent size={16} />} iconTone="warning" />
+        </Grid>
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Collected" value={inr(data?.paidCommission)}
+            icon={<CheckCircle2 size={16} />} iconTone="secondary" />
+        </Grid>
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Pending Collection" value={inr(data?.pendingCommission)}
+            icon={<Clock size={16} />} iconTone="error" />
+        </Grid>
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Gross Revenue" value={inr(data?.grossRevenue)}
+            icon={<Wallet size={16} />} iconTone="primary" />
+        </Grid>
+      </Grid>
 
       {/* Per-vendor breakdown */}
-      <div className="card overflow-hidden">
-        <div className="border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold">By Vendor <span className="text-slate-400">({byVendor.length})</span></h2>
-        </div>
-        {isLoading ? (
-          <div className="space-y-2 p-4">{[...Array(4)].map((_, i) => <div key={i} className="skeleton h-10 rounded-lg" />)}</div>
-        ) : byVendor.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-400">No commission in this period.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr><th>Vendor</th><th>Bookings</th><th>Total</th><th>Collected</th><th>Pending</th></tr>
-              </thead>
-              <tbody>
-                {byVendor.map((v) => (
-                  <tr key={v.vendorId} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                      onClick={() => navigate(`/vendors/${v.vendorId}`)}>
-                    <td className="font-medium text-brand-600 dark:text-brand-400">{v.businessName}</td>
-                    <td className="text-sm text-slate-500">{v.bookings}</td>
-                    <td className="font-semibold">{inr(v.total)}</td>
-                    <td className="text-emerald-600 dark:text-emerald-400">{inr(v.paid)}</td>
-                    <td className={v.pending > 0 ? 'font-semibold text-red-600 dark:text-red-400' : 'text-slate-400'}>
-                      {inr(v.pending)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <DsCard
+        sx={{ mb: 2.5 }}
+        disableContentPadding
+        title={
+          <Typography variant="subtitle2" fontWeight={700}>
+            By Vendor <Typography component="span" color="text.disabled">({byVendor.length})</Typography>
+          </Typography>
+        }
+      >
+        <DataTable
+          rows={byVendor}
+          rowKey={(v) => v.vendorId}
+          columns={vendorColumns}
+          loading={isLoading}
+          emptyText="No commission in this period."
+          onRowClick={(v) => navigate(`/vendors/${v.vendorId}`)}
+          flush
+        />
+      </DsCard>
 
-      {/* Commission records — mark received, filter by status */}
-      <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold">Commission Records <span className="text-slate-400">({records.length})</span></h2>
-          <div className="flex gap-1">
-            {(['ALL', 'PENDING', 'PAID'] as StatusFilter[]).map((s) => (
-              <button
-                key={s}
-                onClick={() => setStatusFilter(s)}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
-                  statusFilter === s
-                    ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-                }`}
-              >
-                {s === 'ALL' ? 'All' : s === 'PENDING' ? 'Pending' : 'Received'}
-              </button>
-            ))}
-          </div>
-        </div>
-        {recordsLoading ? (
-          <div className="space-y-2 p-4">{[...Array(4)].map((_, i) => <div key={i} className="skeleton h-10 rounded-lg" />)}</div>
-        ) : records.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-400">No commission records for this filter.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr><th>Date</th><th>Reference</th><th>Vendor</th><th>Space</th><th>Commission</th><th>Status</th><th></th></tr>
-              </thead>
-              <tbody>
-                {records.map((b) => (
-                  <tr key={b.id}>
-                    <td className="text-xs text-slate-500">{fmtDate(b.createdAt)}</td>
-                    <td className="font-mono text-xs">{b.reference}</td>
-                    <td className="text-sm font-medium text-brand-600 dark:text-brand-400">
-                      <button onClick={() => b.vendorId && navigate(`/vendors/${b.vendorId}`)} className="hover:underline">
-                        {b.vendorName}
-                      </button>
-                    </td>
-                    <td className="text-sm text-slate-500">{b.spaceName}</td>
-                    <td className="font-semibold">{inr(b.commissionAmount)}</td>
-                    <td>
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                        b.commissionStatus === 'PAID'
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                          : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-                      }`}>
-                        {b.commissionStatus === 'PAID' ? 'Received' : 'Pending'}
-                      </span>
-                    </td>
-                    <td className="text-right">
-                      {b.commissionStatus === 'PAID' ? (
-                        <button
-                          onClick={() => setPaid.mutate({ id: b.id, status: 'PENDING' })}
-                          disabled={setPaid.isPending}
-                          className="btn-ghost text-xs"
-                        >
-                          Mark Pending
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => setPaid.mutate({ id: b.id, status: 'PAID' })}
-                          disabled={setPaid.isPending}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Mark Received
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </section>
+      {/* Commission records */}
+      <DsCard
+        disableContentPadding
+        title={
+          <Typography variant="subtitle2" fontWeight={700}>
+            Commission Records <Typography component="span" color="text.disabled">({records.length})</Typography>
+          </Typography>
+        }
+        action={
+          <Tabs
+            value={statusFilter}
+            onChange={(_, v) => setStatusFilter(v)}
+            sx={{ minHeight: 32, '& .MuiTab-root': { minHeight: 32, textTransform: 'none', fontSize: '0.75rem' } }}
+          >
+            <Tab value="ALL" label="All" />
+            <Tab value="PENDING" label="Pending" />
+            <Tab value="PAID" label="Received" />
+          </Tabs>
+        }
+      >
+        <DataTable
+          rows={records}
+          rowKey={(b) => b.id}
+          columns={recordColumns}
+          loading={recordsLoading}
+          emptyText="No commission records for this filter."
+          flush
+        />
+      </DsCard>
+    </Box>
+  );
+};
+
+export default function CommissionsPage() {
+  return (
+    <DesignSystemProvider mode="light">
+      <ToastProvider>
+        <CommissionsPageBody />
+      </ToastProvider>
+    </DesignSystemProvider>
   );
 }
-
-const Card = ({
-  icon, label, value, sub, accent,
-}: { icon: React.ReactNode; label: string; value: string | number; sub?: string; accent: string }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-    <div className="flex items-center gap-2">
-      <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${accent}`}>{icon}</span>
-      <span className="text-xs font-medium text-slate-500">{label}</span>
-    </div>
-    <div className="mt-2 text-2xl font-bold">{value}</div>
-    {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
-  </div>
-);

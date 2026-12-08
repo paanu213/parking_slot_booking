@@ -42,7 +42,13 @@ export const getStats: RequestHandler = async (req, res, next) => {
 // ── Vendors ─────────────────────────────────────────────────────────────────
 export const listVendors: RequestHandler = async (req, res, next) => {
   try {
-    res.json(await service.listVendors(req.query.status as string | undefined));
+    res.json(
+      await service.listVendors(
+        req.query.status as string | undefined,
+        req.query,
+        req.query.search as string | undefined,
+      ),
+    );
   } catch (e) {
     next(e);
   }

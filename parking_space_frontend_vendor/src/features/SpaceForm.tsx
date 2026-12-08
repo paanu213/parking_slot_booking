@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { CheckCircle2, Loader2, MapPin } from 'lucide-react';
+import {
+  Button as DsButton, FormRow, TextField, Select,
+  Stack, Box, Grid, Typography,
+} from '@ps/ui/mui';
+import { InputAdornment } from '@mui/material';
 import { api } from '@/lib/api';
 
 export interface SpaceFormValues {
@@ -40,28 +45,23 @@ export const SpaceForm = ({
   submitLabel: string;
   onCancel?: () => void;
 }) => {
-  const { register, handleSubmit, reset, setValue, watch, getValues } = useForm<SpaceFormValues>({
+  const { register, handleSubmit, reset, setValue, watch, getValues, control } = useForm<SpaceFormValues>({
     defaultValues,
   });
 
   const pincode = watch('pincode');
-  const lat     = watch('latitude');
-  const lng     = watch('longitude');
+  const lat = watch('latitude');
+  const lng = watch('longitude');
 
   const [pincodeState, setPincodeState] = useState<'idle' | 'loading' | 'found' | 'error'>('idle');
-  // Seed the area options with the already-saved area so the dropdown shows it
-  // immediately in edit mode (before/independent of the pincode lookup).
-  const [areas, setAreas]               = useState<string[]>(defaultValues?.area ? [defaultValues.area] : []);
-  const [mapsUrl, setMapsUrl]           = useState('');
-  const [mapsError, setMapsError]       = useState('');
-  const pincodeRef                      = useRef('');
+  const [areas, setAreas] = useState<string[]>(defaultValues?.area ? [defaultValues.area] : []);
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [mapsError, setMapsError] = useState('');
+  const pincodeRef = useRef('');
 
   useEffect(() => {
     const p = (pincode ?? '').replace(/\D/g, '');
     if (p.length !== 6 || p === pincodeRef.current) return;
-    // First run for an existing space (edit mode): keep the saved city/state/area
-    // as-is and only load the area options. Only a *user-initiated* pincode change
-    // should overwrite city/state and reset the chosen area.
     const isInitial = pincodeRef.current === '';
     pincodeRef.current = p;
     setPincodeState('loading');
@@ -70,21 +70,15 @@ export const SpaceForm = ({
       setValue('area', '', { shouldDirty: true });
     }
 
-    // Keep the currently-selected area available as an option even if the lookup
-    // doesn't return it, so an existing space's saved area never disappears.
     const withCurrent = (list: string[]) => {
       const current = (getValues('area') ?? '').trim();
       return current && !list.includes(current) ? [current, ...list] : list;
     };
 
-    // Backend proxy (avoids the third-party API's frequent SSL cert issues).
-    // Falls back to zippopotam.us if our proxy is unreachable.
     api.get(`/util/pincode/${p}`)
       .then(({ data }) => {
         if (!data?.state) throw new Error('not found');
         if (!isInitial) {
-          // Auto-fill District, City/Town and State from the pincode. City is a
-          // best-effort guess (postal Block) and stays editable.
           setValue('district', data.district ?? '', { shouldDirty: true });
           setValue('city',     data.city ?? '',     { shouldDirty: true });
           setValue('state',    data.state, { shouldDirty: true });
@@ -94,7 +88,6 @@ export const SpaceForm = ({
         setPincodeState('found');
       })
       .catch(() => {
-        // Fallback: zippopotam.us (used only if our backend is unreachable)
         fetch(`https://api.zippopotam.us/in/${p}`)
           .then((r) => { if (!r.ok) throw new Error('not found'); return r.json(); })
           .then((data) => {
@@ -126,175 +119,146 @@ export const SpaceForm = ({
   };
 
   return (
-    <form
+    <Box component="form"
       onSubmit={handleSubmit((v) => {
         onSubmit({ ...v, latitude: Number(v.latitude), longitude: Number(v.longitude) });
         if (!defaultValues) { reset(); setPincodeState('idle'); setAreas([]); setMapsUrl(''); }
       })}
-      className="space-y-4"
     >
-      {/* Name */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">Space / Business Name *</label>
-        <input className="input w-full" placeholder="e.g. Green Park Parking" required {...register('name')} />
-      </div>
+      <Stack spacing={2.5}>
+        <FormRow label="Space / Business Name" required>
+          <TextField fullWidth size="small" placeholder="e.g. Green Park Parking" required {...register('name')} />
+        </FormRow>
 
-      {/* Pincode → City + State (read-only) */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">Pincode *</label>
-          <div className="relative">
-            <input
-              className="input w-full pr-7"
-              placeholder="6-digit pincode"
-              maxLength={6}
-              required
-              {...register('pincode')}
-            />
-            {pincodeState === 'loading' && (
-              <Loader2 className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />
-            )}
-            {pincodeState === 'found' && (
-              <CheckCircle2 className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500" />
-            )}
-          </div>
-          {pincodeState === 'error' && (
-            <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-              Pincode not found, please fill city &amp; state below manually.
-            </p>
-          )}
-        </div>
+        <Grid container spacing={2}>
+          <Grid item xs={12} sm={4}>
+            <FormRow label="Pincode" required
+              hint={pincodeState === 'error'
+                ? 'Pincode not found, please fill city & state below manually.'
+                : undefined}
+            >
+              <TextField fullWidth size="small" placeholder="6-digit pincode"
+                inputProps={{ maxLength: 6 }}
+                required
+                InputProps={{
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      {pincodeState === 'loading' && <Loader2 size={14} className="animate-spin" />}
+                      {pincodeState === 'found' && <CheckCircle2 size={14} color="var(--mui-palette-success-main, #10b981)" />}
+                    </InputAdornment>
+                  ),
+                }}
+                {...register('pincode')}
+              />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <FormRow label="District" hint="Auto from pincode">
+              <TextField fullWidth size="small" placeholder="Enter district" {...register('district')} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <FormRow label="State" required={pincodeState !== 'found'}>
+              <TextField fullWidth size="small" placeholder="Enter state" required {...register('state')} />
+            </FormRow>
+          </Grid>
+        </Grid>
 
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">
-            District
-            <span className="ml-1 font-normal text-slate-400">(auto from pincode)</span>
-          </label>
-          <input
-            className={`input w-full ${pincodeState === 'found' ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}
-            placeholder="Enter district"
-            {...register('district')}
-          />
-        </div>
+        <FormRow label="City / Town" required hint="Auto from pincode, edit if needed">
+          <TextField fullWidth size="small" placeholder="City / town" required {...register('city')} />
+        </FormRow>
 
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">
-            State
-            {pincodeState !== 'found' && <span className="ml-1 font-normal text-slate-400">*</span>}
-          </label>
-          <input
-            className={`input w-full ${pincodeState === 'found' ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}
-            placeholder={pincodeState === 'found' ? '' : 'Enter state'}
-            required
-            {...register('state')}
-          />
-        </div>
-      </div>
-
-      {/* City / Town — auto-filled from the pincode (best-effort), still editable */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">
-          City / Town *
-          <span className="ml-1.5 font-normal text-slate-400">(auto from pincode, edit if needed)</span>
-        </label>
-        <input
-          className={`input w-full ${pincodeState === 'found' ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}
-          placeholder="City / town"
-          required
-          {...register('city')}
-        />
-      </div>
-
-      {/* Area — populated from Post Office API */}
-      {areas.length > 0 && (
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">
-            Area *
-            <span className="ml-1.5 font-normal text-slate-400">
-              ({areas.length} area{areas.length !== 1 ? 's' : ''} found for this pincode)
-            </span>
-          </label>
-          <select className="input w-full" required {...register('area')}>
-            <option value="">Select the area your space belongs to…</option>
-            {areas.map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {/* Street address */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">Street Address *</label>
-        <input className="input w-full" placeholder="Building, street…" required {...register('addressLine')} />
-      </div>
-
-      {/* Landmark */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">Landmark</label>
-        <input className="input w-full" placeholder="e.g. Near City Mall, opposite metro station" {...register('landmark')} />
-      </div>
-
-      {/* Google Maps → lat/lng */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">Google Maps Location</label>
-        <p className="mb-1.5 text-xs text-slate-400">
-          Open your location on Google Maps → copy the URL from the address bar → paste below.
-        </p>
-        <div className="flex gap-2">
-          <input
-            className="input flex-1 text-sm"
-            placeholder="https://www.google.com/maps/place/.../@lat,lng,..."
-            value={mapsUrl}
-            onChange={(e) => { setMapsUrl(e.target.value); setMapsError(''); }}
-          />
-          <button
-            type="button"
-            className="btn-ghost inline-flex shrink-0 items-center gap-1 text-sm"
-            onClick={handleExtractCoords}
+        {areas.length > 0 && (
+          <FormRow label="Area" required
+            hint={`${areas.length} area${areas.length !== 1 ? 's' : ''} found for this pincode`}
           >
-            <MapPin className="h-4 w-4" /> Extract
-          </button>
-        </div>
-        {mapsError && <p className="mt-1 text-xs text-red-500">{mapsError}</p>}
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <div>
-            <label className="mb-1 block text-xs text-slate-400">Latitude *</label>
-            <input className="input w-full text-sm" type="number" step="any" placeholder="e.g. 17.3850" required {...register('latitude')} />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-slate-400">Longitude *</label>
-            <input className="input w-full text-sm" type="number" step="any" placeholder="e.g. 78.4867" required {...register('longitude')} />
-          </div>
-        </div>
-        {lat && lng && (
-          <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
-            ✓ Coordinates set: {Number(lat).toFixed(6)}, {Number(lng).toFixed(6)}
-          </p>
+            <Controller
+              control={control}
+              name="area"
+              rules={{ required: true }}
+              render={({ field }) => (
+                <Select
+                  fullWidth
+                  size="small"
+                  value={field.value ?? ''}
+                  onChange={(v) => field.onChange(v)}
+                  placeholder="Select the area your space belongs to…"
+                  options={areas.map((name) => ({ value: name, label: name }))}
+                />
+              )}
+            />
+          </FormRow>
         )}
-      </div>
 
-      {/* Description */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">Description</label>
-        <textarea
-          className="input w-full text-sm"
-          rows={2}
-          placeholder="Parking type, amenities, instructions for drivers… (optional)"
-          {...register('description')}
-        />
-      </div>
+        <FormRow label="Street Address" required>
+          <TextField fullWidth size="small" placeholder="Building, street…" required {...register('addressLine')} />
+        </FormRow>
 
-      <div className="flex gap-2">
-        <button className="btn-primary flex-1" disabled={submitting}>
-          {submitting ? 'Saving…' : submitLabel}
-        </button>
-        {onCancel && (
-          <button type="button" className="btn-ghost" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
-      </div>
-    </form>
+        <FormRow label="Landmark">
+          <TextField fullWidth size="small" placeholder="e.g. Near City Mall, opposite metro station" {...register('landmark')} />
+        </FormRow>
+
+        <Box>
+          <FormRow label="Google Maps Location"
+            hint="Open your location on Google Maps, copy the URL from the address bar and paste it below."
+          >
+            <Stack direction="row" spacing={1}>
+              <TextField fullWidth size="small"
+                placeholder="https://www.google.com/maps/place/.../@lat,lng,..."
+                value={mapsUrl}
+                onChange={(e) => { setMapsUrl(e.target.value); setMapsError(''); }}
+              />
+              <DsButton variant="outline" tone="neutral"
+                startIcon={<MapPin size={14} />}
+                onClick={handleExtractCoords}
+              >
+                Extract
+              </DsButton>
+            </Stack>
+          </FormRow>
+          {mapsError && (
+            <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 0.5 }}>{mapsError}</Typography>
+          )}
+          <Grid container spacing={1} sx={{ mt: 1 }}>
+            <Grid item xs={6}>
+              <FormRow label="Latitude" required>
+                <TextField fullWidth size="small" type="number"
+                  inputProps={{ step: 'any' }}
+                  placeholder="e.g. 17.3850" required {...register('latitude')} />
+              </FormRow>
+            </Grid>
+            <Grid item xs={6}>
+              <FormRow label="Longitude" required>
+                <TextField fullWidth size="small" type="number"
+                  inputProps={{ step: 'any' }}
+                  placeholder="e.g. 78.4867" required {...register('longitude')} />
+              </FormRow>
+            </Grid>
+          </Grid>
+          {lat && lng && (
+            <Typography variant="caption" color="success.main" sx={{ display: 'block', mt: 0.5 }}>
+              Coordinates set: {Number(lat).toFixed(6)}, {Number(lng).toFixed(6)}
+            </Typography>
+          )}
+        </Box>
+
+        <FormRow label="Description">
+          <TextField fullWidth size="small" multiline minRows={2}
+            placeholder="Parking type, amenities, instructions for drivers… (optional)"
+            {...register('description')} />
+        </FormRow>
+
+        <Stack direction="row" spacing={1}>
+          <DsButton fullWidth type="submit" variant="solid" tone="primary" disabled={submitting}>
+            {submitting ? 'Saving…' : submitLabel}
+          </DsButton>
+          {onCancel && (
+            <DsButton variant="outline" tone="neutral" onClick={onCancel}>
+              Cancel
+            </DsButton>
+          )}
+        </Stack>
+      </Stack>
+    </Box>
   );
 };

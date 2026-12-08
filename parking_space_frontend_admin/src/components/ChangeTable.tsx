@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pencil, PlusCircle, MinusCircle } from 'lucide-react';
+import {
+  StatusChip, DataTable, type ColumnDef,
+  Stack, Box, Typography,
+} from '@ps/ui/mui';
 
 /**
  * Shared current-vs-requested change view, used for both space edits
@@ -44,6 +48,26 @@ export const diffObjects = (
       return { key: k, label: labels[k] ?? k, current: cur, requested: req, kind };
     });
 
+const KIND_META: Record<Kind, { label: string; tone: 'success' | 'danger' | 'warning'; Icon: typeof Pencil }> = {
+  added:   { label: 'Added',   tone: 'success', Icon: PlusCircle },
+  removed: { label: 'Removed', tone: 'danger',  Icon: MinusCircle },
+  updated: { label: 'Updated', tone: 'warning', Icon: Pencil },
+};
+
+const KindBadge = ({ kind }: { kind: Kind }) => {
+  const m = KIND_META[kind];
+  return (
+    <StatusChip
+      tone={m.tone}
+      label={
+        <Stack direction="row" alignItems="center" spacing={0.5} component="span">
+          <m.Icon size={10} /> {m.label}
+        </Stack>
+      }
+    />
+  );
+};
+
 export const ChangeTable = ({
   rows,
   title,
@@ -55,72 +79,82 @@ export const ChangeTable = ({
   title: string;
   submittedAt?: string | null;
   footerNote?: string;
-  /** Optional per-field display override (return undefined to fall back to default). */
   formatValue?: (key: string, value: unknown) => ReactNode | undefined;
 }) => {
-  const show = (key: string, v: unknown) => {
+  const show = (key: string, v: unknown): ReactNode => {
     const f = formatValue?.(key, v);
     if (f !== undefined) return f;
     const s = norm(v);
     return s === '' ? '-' : s;
   };
   const submitted = submittedAt
-    ? new Date(submittedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    ? new Date(submittedAt).toLocaleString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      })
     : null;
 
+  const columns: readonly ColumnDef<ChangeRow>[] = [
+    {
+      key: 'field', header: 'Field',
+      render: (r) => <Typography variant="body2" fontWeight={600}>{r.label}</Typography>,
+    },
+    {
+      key: 'current', header: 'Current value',
+      render: (r) => <Typography variant="body2" color="text.secondary">{show(r.key, r.current)}</Typography>,
+    },
+    {
+      key: 'requested', header: 'Requested value',
+      render: (r) => (
+        <Typography variant="body2" fontWeight={700} color="primary.dark">
+          {show(r.key, r.requested)}
+        </Typography>
+      ),
+    },
+    {
+      key: 'kind', header: '',
+      render: (r) => <KindBadge kind={r.kind} />,
+    },
+  ];
+
   return (
-    <div className="border-t border-blue-200 bg-blue-50/60 px-4 py-3 dark:border-blue-900/40 dark:bg-blue-900/10">
-      <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-blue-800 dark:text-blue-300">
-        <span className="inline-flex items-center gap-1.5">
-          <Pencil className="h-3.5 w-3.5" />
-          {title} ({rows.length} field{rows.length === 1 ? '' : 's'})
-        </span>
-        {submitted && <span className="font-normal text-blue-700/70 dark:text-blue-300/70">· submitted {submitted}</span>}
-      </div>
+    <Box sx={{
+      borderTop: '1px solid',
+      borderColor: 'primary.light',
+      bgcolor: 'rgba(47,102,255,0.04)',
+      px: 2, py: 1.5,
+    }}>
+      <Stack direction="row" flexWrap="wrap" alignItems="center" spacing={1} sx={{ mb: 1 }}>
+        <Stack direction="row" alignItems="center" spacing={0.75}>
+          <Pencil size={14} color="var(--mui-palette-primary-dark, #1e40af)" />
+          <Typography variant="caption" fontWeight={700} color="primary.dark">
+            {title} ({rows.length} field{rows.length === 1 ? '' : 's'})
+          </Typography>
+        </Stack>
+        {submitted && (
+          <Typography variant="caption" color="primary.dark" sx={{ opacity: 0.7 }}>
+            · submitted {submitted}
+          </Typography>
+        )}
+      </Stack>
 
       {rows.length === 0 ? (
-        <p className="text-xs text-slate-500">Resubmitted with no field changes.</p>
+        <Typography variant="caption" color="text.secondary">Resubmitted with no field changes.</Typography>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-blue-200 bg-white dark:border-blue-900/40 dark:bg-slate-900">
-          <table className="w-full min-w-[460px] text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/50">
-                <th className="px-3 py-2">Field</th>
-                <th className="px-3 py-2">Current value</th>
-                <th className="px-3 py-2">Requested value</th>
-                <th className="px-3 py-2"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.key} className="border-t border-slate-100 align-top dark:border-slate-800">
-                  <td className="px-3 py-2 font-medium text-slate-700 dark:text-slate-200">{r.label}</td>
-                  <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{show(r.key, r.current)}</td>
-                  <td className="px-3 py-2 font-semibold text-blue-700 dark:text-blue-300">{show(r.key, r.requested)}</td>
-                  <td className="px-3 py-2"><KindBadge kind={r.kind} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Box sx={{ borderRadius: 1.5, border: '1px solid', borderColor: 'primary.light', bgcolor: 'background.paper', overflow: 'hidden' }}>
+          <DataTable
+            rows={rows}
+            rowKey={(r) => r.key}
+            columns={columns}
+            flush
+          />
+        </Box>
       )}
 
-      {footerNote && <p className="mt-2 text-[11px] text-slate-400">{footerNote}</p>}
-    </div>
-  );
-};
-
-const KINDS: Record<Kind, { label: string; cls: string; Icon: typeof Pencil }> = {
-  added:   { label: 'Added',   cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', Icon: PlusCircle },
-  removed: { label: 'Removed', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300', Icon: MinusCircle },
-  updated: { label: 'Updated', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', Icon: Pencil },
-};
-
-const KindBadge = ({ kind }: { kind: Kind }) => {
-  const m = KINDS[kind];
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${m.cls}`}>
-      <m.Icon className="h-2.5 w-2.5" /> {m.label}
-    </span>
+      {footerNote && (
+        <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 1 }}>
+          {footerNote}
+        </Typography>
+      )}
+    </Box>
   );
 };

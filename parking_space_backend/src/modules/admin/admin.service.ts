@@ -165,18 +165,48 @@ export const getStats = async (startQ?: string, endQ?: string) => {
 };
 
 // ── Vendors ─────────────────────────────────────────────────────────────────
-export const listVendors = async (status?: string) => {
-  const items = await prisma.vendor.findMany({
-    where: status ? { status: status as any } : {},
-    include: {
-      user: { select: { fullName: true, email: true, phone: true, status: true } },
-      // Lightweight location data — used by admin UI for state/city filters
-      // and to show which location(s) matched an active filter.
-      locations: { select: { state: true, city: true, area: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
-  return { items };
+export const listVendors = async (
+  status: string | undefined,
+  pageArgs: PageInput,
+  search?: string,
+) => {
+  const { page, pageSize, skip, take } = readPage(pageArgs);
+  const q = (search ?? '').trim();
+
+  // Filter by status + a loose text search across business/owner fields.
+  // Text search is server-side so paginated results match what the user typed.
+  const where: any = {
+    ...(status ? { status: status as any } : {}),
+    ...(q
+      ? {
+          OR: [
+            { businessName: { contains: q } },
+            { contactPhone: { contains: q } },
+            { user: { fullName: { contains: q } } },
+            { user: { email: { contains: q } } },
+            { user: { phone: { contains: q } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.vendor.findMany({
+      where,
+      include: {
+        user: { select: { fullName: true, email: true, phone: true, status: true } },
+        // Lightweight location data — used by admin UI for state/city filters
+        // and to show which location(s) matched an active filter.
+        locations: { select: { state: true, city: true, area: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take,
+    }),
+    prisma.vendor.count({ where }),
+  ]);
+
+  return { items, ...pageMeta(total, page, pageSize) };
 };
 
 export const getVendor = async (id: string) => {

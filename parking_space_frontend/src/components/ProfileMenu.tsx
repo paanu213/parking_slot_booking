@@ -30,21 +30,24 @@ type MenuLink = {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   description?: string;
-  /** When true, render as a plain <a> (e.g. for mailto:/tel: URLs). */
-  external?: boolean;
 };
 
 const LINKS: MenuLink[] = [
-  { to: '/profile', label: 'My profile', icon: UserCircle2, description: 'Name, contact, preferences' },
-  { to: '/vehicles', label: 'My vehicles', icon: Car, description: 'Scan-to-call & emergency card' },
-  { to: '/qr-orders', label: 'QR sticker orders', icon: Package, description: 'Order & payment history' },
-  { to: '/saved', label: 'Saved spaces', icon: Heart, description: 'Spaces you bookmarked' },
-  { to: '/bookings', label: 'My bookings', icon: CalendarCheck, description: 'Upcoming and past' },
-  { to: '/transactions', label: 'Transactions', icon: Receipt, description: 'All payments, across services' },
-  { to: '/settings', label: 'Settings', icon: Settings, description: 'Appearance & security' },
-  { to: '/help', label: 'Help & support', icon: HelpCircle, description: 'FAQs and contact' },
+  { to: '/profile',      label: 'My profile',        icon: UserCircle2,   description: 'Name, contact, preferences' },
+  { to: '/vehicles',     label: 'My vehicles',       icon: Car,           description: 'Scan-to-call & emergency card' },
+  { to: '/qr-orders',    label: 'QR sticker orders', icon: Package,       description: 'Order & payment history' },
+  { to: '/saved',        label: 'Saved spaces',      icon: Heart,         description: 'Spaces you bookmarked' },
+  { to: '/bookings',     label: 'My bookings',       icon: CalendarCheck, description: 'Upcoming and past' },
+  { to: '/transactions', label: 'Transactions',      icon: Receipt,       description: 'All payments, across services' },
+  { to: '/settings',     label: 'Settings',          icon: Settings,      description: 'Appearance & security' },
+  { to: '/help',         label: 'Help & support',    icon: HelpCircle,    description: 'FAQs and contact' },
 ];
 
+/**
+ * Desktop profile dropdown. Opens as a popup anchored to the trigger.
+ * On mobile the Header surfaces `MobileNavDrawer` instead — this component is
+ * hidden under `sm:` by its parent wrapper.
+ */
 export const ProfileMenu = () => {
   const { user, logout: clearSession } = useAuth();
   const { theme, toggle: toggleTheme } = useTheme();
@@ -75,6 +78,11 @@ export const ProfileMenu = () => {
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
+  // Close on route change — useful when any menu link navigates.
+  useEffect(() => {
+    setOpen(false);
+  }, [loc.pathname]);
 
   const handleLogout = async () => {
     try {
@@ -108,11 +116,11 @@ export const ProfileMenu = () => {
         )}
       >
         <Avatar name={displayName} src={user?.avatarUrl ?? null} size="sm" status={user ? 'online' : null} />
-        <span className="hidden sm:flex flex-col items-start leading-tight">
+        <span className="flex flex-col items-start leading-tight">
           <span className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
             {user ? 'Signed in' : 'Guest'}
           </span>
-          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 max-w-[140px] truncate">
+          <span className="max-w-[140px] truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
             {user ? displayName.split(' ')[0] : 'Sign in'}
           </span>
         </span>
@@ -121,29 +129,17 @@ export const ProfileMenu = () => {
         />
       </button>
 
-      {/* Backdrop — only mobile */}
-      <div
-        onClick={() => setOpen(false)}
-        className={cn(
-          'fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-sm sm:hidden transition-opacity',
-          open ? 'opacity-100' : 'pointer-events-none opacity-0',
-        )}
-        aria-hidden
-      />
-
-      {/* Panel */}
+      {/* Dropdown panel — anchored below the trigger, right-aligned */}
       <div
         role="menu"
         className={cn(
-          'z-50 origin-top-right transition duration-150',
-          'fixed left-3 right-3 top-[62px] sm:absolute sm:right-0 sm:left-auto sm:top-[calc(100%+10px)]',
-          'sm:w-[340px]',
-          'rounded-2xl border border-slate-200/70 bg-white/95 backdrop-blur-xl shadow-2xl shadow-slate-900/10',
+          'absolute right-0 top-[calc(100%+10px)] z-50 w-[340px] origin-top-right transition duration-150',
+          'rounded-2xl border border-slate-200/70 bg-white/95 shadow-2xl shadow-slate-900/10 backdrop-blur-xl',
           'dark:border-slate-700/70 dark:bg-slate-900/95 dark:shadow-black/40',
           open ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0',
         )}
       >
-        {/* Header card */}
+        {/* Account hero */}
         <div className="relative overflow-hidden rounded-t-2xl p-4">
           <div
             aria-hidden
@@ -173,11 +169,15 @@ export const ProfileMenu = () => {
         {/* Body */}
         {user ? (
           <>
-            <ul className="p-1.5">
-              {LINKS.map((l) => {
-                const inner = (
-                  <>
-                    <span className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 ring-1 ring-slate-200/70 group-hover:bg-brand-500/10 group-hover:text-brand-600 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700/70 transition">
+            <ul className="max-h-[60vh] overflow-y-auto p-1.5">
+              {LINKS.map((l) => (
+                <li key={l.to}>
+                  <Link
+                    to={l.to}
+                    onClick={() => setOpen(false)}
+                    className="group flex items-start gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-50 dark:hover:bg-brand-500/10"
+                  >
+                    <span className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 ring-1 ring-slate-200/70 transition group-hover:bg-brand-500/10 group-hover:text-brand-600 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700/70">
                       <l.icon className="h-4 w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -190,37 +190,20 @@ export const ProfileMenu = () => {
                         </span>
                       )}
                     </span>
-                  </>
-                );
-                const className = cn(
-                  'group flex items-start gap-3 rounded-xl px-3 py-2.5',
-                  'hover:bg-brand-50 dark:hover:bg-brand-500/10 transition',
-                );
-                return (
-                  <li key={l.to}>
-                    {l.external ? (
-                      <a href={l.to} onClick={() => setOpen(false)} className={className}>
-                        {inner}
-                      </a>
-                    ) : (
-                      <Link to={l.to} onClick={() => setOpen(false)} className={className}>
-                        {inner}
-                      </Link>
-                    )}
-                  </li>
-                );
-              })}
+                  </Link>
+                </li>
+              ))}
             </ul>
 
-            <div className="border-t border-slate-200/70 dark:border-slate-800/70 p-1.5">
+            <div className="border-t border-slate-200/70 p-1.5 dark:border-slate-800/70">
               <ThemeToggleRow theme={theme} onToggle={toggleTheme} />
             </div>
 
-            <div className="border-t border-slate-200/70 dark:border-slate-800/70 p-1.5 rounded-b-2xl">
+            <div className="rounded-b-2xl border-t border-slate-200/70 p-1.5 dark:border-slate-800/70">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10 transition"
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10 ring-1 ring-rose-500/20">
                   <LogOut className="h-4 w-4" />
@@ -252,7 +235,7 @@ export const ProfileMenu = () => {
                 </Link>
               </div>
             </div>
-            <div className="border-t border-slate-200/70 dark:border-slate-800/70 p-1.5 rounded-b-2xl">
+            <div className="rounded-b-2xl border-t border-slate-200/70 p-1.5 dark:border-slate-800/70">
               <ThemeToggleRow theme={theme} onToggle={toggleTheme} compact />
             </div>
           </Fragment>
@@ -274,7 +257,7 @@ const ThemeToggleRow = ({
   <button
     type="button"
     onClick={onToggle}
-    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition"
+    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 transition hover:bg-slate-100 dark:hover:bg-slate-800/70"
   >
     <span className="flex items-center gap-3">
       <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 ring-1 ring-slate-200/70 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700/70">

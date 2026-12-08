@@ -1,6 +1,11 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
+import {
+  DesignSystemProvider, ToastProvider,
+  Box, Stack, Typography, TextField, Button,
+} from '@ps/ui/mui';
+import { Alert, Link as MuiLink } from '@mui/material';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { BRAND_NAME, LOGO_URL } from '@/lib/config';
@@ -13,10 +18,10 @@ interface Form {
   confirmPassword: string;
 }
 
-export const RegisterPage = () => {
+const RegisterBody = () => {
   const nav = useNavigate();
   const setSession = useAuth((s) => s.setSession);
-  const { register, handleSubmit, watch, formState: { isSubmitting } } = useForm<Form>();
+  const { register, handleSubmit, formState: { isSubmitting } } = useForm<Form>();
   const [error, setError] = useState<string | null>(null);
 
   const onSubmit = async (values: Form) => {
@@ -42,98 +47,113 @@ export const RegisterPage = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10 dark:bg-slate-950">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center gap-3">
-          <img
+    <Box
+      sx={{
+        minHeight: '100vh',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        bgcolor: 'background.default',
+        px: 2, py: 5,
+      }}
+    >
+      <Box sx={{ width: '100%', maxWidth: 420 }}>
+        <Stack alignItems="center" spacing={1.5} sx={{ mb: 4 }}>
+          <Box
+            component="img"
             src={LOGO_URL}
             alt={BRAND_NAME}
-            className="h-12 w-auto object-contain"
+            sx={{ height: 48, width: 'auto', objectFit: 'contain' }}
             loading="eager"
-            decoding="async"
           />
-          <h1 className="text-2xl font-bold">Create Vendor Account</h1>
-          <p className="text-center text-sm text-slate-500">
+          <Typography variant="h5" fontWeight={700}>Create Vendor Account</Typography>
+          <Typography variant="body2" color="text.secondary" align="center">
             Register to list your parking spaces on the platform
-          </p>
-        </div>
+          </Typography>
+        </Stack>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4 p-6">
-          <div>
-            <label className="mb-1 block text-sm font-medium">Full Name</label>
-            <input
-              type="text"
-              className="input w-full"
+        <Box
+          component="form"
+          onSubmit={handleSubmit(onSubmit)}
+          sx={{
+            p: 3,
+            bgcolor: 'background.paper',
+            border: 1, borderColor: 'divider',
+            borderRadius: 2,
+            boxShadow: 1,
+          }}
+        >
+          <Stack spacing={2}>
+            <TextField
+              label="Full Name"
               placeholder="Your name or business name"
+              size="small"
+              fullWidth
               required
               {...register('fullName')}
             />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium">Email</label>
-            <input
+            <TextField
+              label="Email"
               type="email"
-              className="input w-full"
-              autoComplete="email"
+              size="small"
+              fullWidth
               required
+              autoComplete="email"
               {...register('email')}
             />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium">
-              Phone <span className="text-slate-400">(optional)</span>
-            </label>
-            <input
+            <TextField
+              label="Phone"
               type="tel"
-              inputMode="numeric"
-              maxLength={10}
-              className="input w-full"
               placeholder="10-digit mobile"
+              size="small"
+              fullWidth
+              helperText="Optional"
+              inputProps={{ inputMode: 'numeric', maxLength: 10 }}
               {...register('phone', {
                 onChange: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); },
               })}
             />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium">Password</label>
-            <input
+            <TextField
+              label="Password"
               type="password"
-              className="input w-full"
+              size="small"
+              fullWidth
+              required
               autoComplete="new-password"
               placeholder="Min 8 chars, uppercase, lowercase, digit"
-              required
               {...register('password')}
             />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium">Confirm Password</label>
-            <input
+            <TextField
+              label="Confirm Password"
               type="password"
-              className="input w-full"
-              autoComplete="new-password"
+              size="small"
+              fullWidth
               required
+              autoComplete="new-password"
               {...register('confirmPassword')}
             />
-          </div>
 
-          {error && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
-              {error}
-            </p>
-          )}
+            {error && <Alert severity="error">{error}</Alert>}
 
-          <button className="btn-primary w-full" disabled={isSubmitting}>
-            {isSubmitting ? 'Creating account…' : 'Create Vendor Account'}
-          </button>
-        </form>
+            <Button type="submit" fullWidth loading={isSubmitting} tone="primary" variant="solid">
+              {isSubmitting ? 'Creating account…' : 'Create Vendor Account'}
+            </Button>
+          </Stack>
+        </Box>
 
-        <p className="mt-4 text-center text-sm text-slate-500">
+        <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2.5 }}>
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-brand-600 hover:underline">
+          <MuiLink component={RouterLink} to="/login" fontWeight={600} underline="hover">
             Sign in
-          </Link>
-        </p>
-      </div>
-    </div>
+          </MuiLink>
+        </Typography>
+      </Box>
+    </Box>
   );
 };
+
+export const RegisterPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <RegisterBody />
+    </ToastProvider>
+  </DesignSystemProvider>
+);

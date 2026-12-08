@@ -1,32 +1,27 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  XCircle,
-  Loader2,
-  MapPin,
-  Plus,
-  Trash2,
-  X,
-  Bike,
-  Car,
-  Truck,
+  ArrowLeft, ArrowRight, CheckCircle2, XCircle, Loader2, MapPin,
+  Plus, Trash2, X, Bike, Car, Truck,
 } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  StatusChip, FormRow, TextField, Select,
+  Stack, Box, Typography, Grid, Skeleton,
+} from '@ps/ui/mui';
+import { InputAdornment } from '@mui/material';
 import { api } from '@/lib/api';
 import { Dropzone, AmenityIcon } from '@ps/ui';
 import { type SpaceFormValues } from '@/features/SpaceForm';
 
-// ── Vehicle type catalogue ────────────────────────────────────────────────────
 const VEHICLE_TYPES = [
-  { value: 'TWO_WHEELER', label: '2-Wheeler', Icon: Bike, desc: 'Bike / Scooter' },
-  { value: 'FOUR_WHEELER', label: '4-Wheeler', Icon: Car,  desc: 'Car / SUV' },
-  { value: 'HEAVY',        label: 'Heavy Vehicle', Icon: Truck, desc: 'Truck / Lorry' },
+  { value: 'TWO_WHEELER',  label: '2-Wheeler',      Icon: Bike,  desc: 'Bike / Scooter' },
+  { value: 'FOUR_WHEELER', label: '4-Wheeler',      Icon: Car,   desc: 'Car / SUV' },
+  { value: 'HEAVY',        label: 'Heavy Vehicle',  Icon: Truck, desc: 'Truck / Lorry' },
 ] as const;
-
 type VehicleType = (typeof VEHICLE_TYPES)[number]['value'];
 
 interface SlotDraft {
@@ -37,66 +32,59 @@ interface SlotDraft {
   monthlyPrice?: number | null;
 }
 
-// ── Stepper indicator ─────────────────────────────────────────────────────────
+interface Amenity {
+  id: string;
+  name: string;
+  icon: string;
+  description?: string;
+}
+
 const STEP_LABELS = ['Space Details', 'Add Slots', 'Amenities', 'Review & Submit'];
 
 const StepperBar = ({ current }: { current: number }) => (
-  <div className="mb-8 flex items-start">
+  <Stack direction="row" alignItems="flex-start" sx={{ mb: 4 }}>
     {STEP_LABELS.map((label, i) => {
       const n = i + 1;
       const done = n < current;
       const active = n === current;
       return (
-        <div key={n} className="flex flex-1 flex-col items-center">
-          <div className="flex w-full items-center">
-            <div
-              className={`h-0.5 flex-1 transition-colors ${
-                i === 0
-                  ? 'invisible'
-                  : done
-                  ? 'bg-emerald-400'
-                  : 'bg-slate-200 dark:bg-slate-700'
-              }`}
-            />
-            <div
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors ${
-                done
-                  ? 'bg-emerald-500 text-white'
-                  : active
-                  ? 'bg-brand-500 text-white shadow-lg shadow-brand-200 dark:shadow-brand-900/30'
-                  : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
-              }`}
-            >
-              {done ? <CheckCircle2 className="h-4 w-4" /> : n}
-            </div>
-            <div
-              className={`h-0.5 flex-1 transition-colors ${
-                i === STEP_LABELS.length - 1
-                  ? 'invisible'
-                  : done
-                  ? 'bg-emerald-400'
-                  : 'bg-slate-200 dark:bg-slate-700'
-              }`}
-            />
-          </div>
-          <span
-            className={`mt-2 hidden text-center text-xs font-medium sm:block ${
-              active
-                ? 'text-brand-600 dark:text-brand-400'
-                : done
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-slate-400'
-            }`}
-          >
+        <Stack key={n} alignItems="center" sx={{ flex: 1 }}>
+          <Stack direction="row" alignItems="center" sx={{ width: '100%' }}>
+            <Box sx={{
+              height: 2, flex: 1,
+              bgcolor: done ? 'success.main' : 'divider',
+              visibility: i === 0 ? 'hidden' : 'visible',
+            }} />
+            <Box sx={{
+              flexShrink: 0, width: 36, height: 36,
+              borderRadius: '50%',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 14, fontWeight: 700,
+              bgcolor: done ? 'success.main' : active ? 'primary.main' : 'action.hover',
+              color: done || active ? 'white' : 'text.disabled',
+              boxShadow: active ? 4 : 0,
+            }}>
+              {done ? <CheckCircle2 size={16} /> : n}
+            </Box>
+            <Box sx={{
+              height: 2, flex: 1,
+              bgcolor: done ? 'success.main' : 'divider',
+              visibility: i === STEP_LABELS.length - 1 ? 'hidden' : 'visible',
+            }} />
+          </Stack>
+          <Typography variant="caption" fontWeight={500}
+            sx={{
+              mt: 1, display: { xs: 'none', sm: 'block' },
+              color: active ? 'primary.main' : done ? 'success.main' : 'text.disabled',
+            }}>
             {label}
-          </span>
-        </div>
+          </Typography>
+        </Stack>
       );
     })}
-  </div>
+  </Stack>
 );
 
-// ── Google Maps URL parser ────────────────────────────────────────────────────
 const parseGoogleMapsUrl = (url: string): { lat: number; lng: number } | null => {
   const at = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
   if (at) return { lat: parseFloat(at[1]), lng: parseFloat(at[2]) };
@@ -107,13 +95,8 @@ const parseGoogleMapsUrl = (url: string): { lat: number; lng: number } | null =>
   return null;
 };
 
-// ── Step 1: Space details + photos ────────────────────────────────────────────
 const Step1 = ({
-  defaultValues,
-  imagePreviews,
-  onAddImages,
-  onRemoveImage,
-  onNext,
+  defaultValues, imagePreviews, onAddImages, onRemoveImage, onNext,
 }: {
   defaultValues?: Partial<SpaceFormValues>;
   imagePreviews: string[];
@@ -121,17 +104,15 @@ const Step1 = ({
   onRemoveImage: (idx: number) => void;
   onNext: (v: SpaceFormValues) => void;
 }) => {
-  const { register, handleSubmit, setValue, watch } = useForm<SpaceFormValues>({
-    defaultValues,
-  });
+  const { register, handleSubmit, setValue, watch, control } = useForm<SpaceFormValues>({ defaultValues });
   const pincode = watch('pincode');
   const lat = watch('latitude');
   const lng = watch('longitude');
 
   const [pincodeState, setPincodeState] = useState<'idle' | 'loading' | 'found' | 'error'>('idle');
-  const [areas, setAreas]               = useState<string[]>([]);
-  const [mapsUrl, setMapsUrl]           = useState('');
-  const [mapsError, setMapsError]       = useState('');
+  const [areas, setAreas] = useState<string[]>([]);
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [mapsError, setMapsError] = useState('');
   const lastPin = useRef('');
 
   useEffect(() => {
@@ -142,12 +123,9 @@ const Step1 = ({
     setAreas([]);
     setValue('area', '', { shouldDirty: true });
 
-    // Backend proxy (avoids the third-party API's frequent SSL cert issues).
-    // Falls back to zippopotam.us if our proxy is unreachable.
     api.get(`/util/pincode/${p}`)
       .then(({ data }) => {
         if (!data?.state) throw new Error('not found');
-        // Auto-fill District, City/Town (best-effort) and State from the pincode.
         setValue('district', data.district ?? '', { shouldDirty: true });
         setValue('city',     data.city ?? '',     { shouldDirty: true });
         setValue('state',    data.state, { shouldDirty: true });
@@ -156,7 +134,6 @@ const Step1 = ({
         setPincodeState('found');
       })
       .catch(() => {
-        // Fallback: zippopotam.us (used only if our backend is unreachable)
         fetch(`https://api.zippopotam.us/in/${p}`)
           .then((r) => { if (!r.ok) throw new Error('not found'); return r.json(); })
           .then((data) => {
@@ -166,9 +143,7 @@ const Step1 = ({
               setValue('state', place['state'],      { shouldDirty: true });
               setAreas([place['place name']]);
               setPincodeState('found');
-            } else {
-              setPincodeState('error');
-            }
+            } else setPincodeState('error');
           })
           .catch(() => setPincodeState('error'));
       });
@@ -178,9 +153,7 @@ const Step1 = ({
     setMapsError('');
     const coords = parseGoogleMapsUrl(mapsUrl.trim());
     if (!coords) {
-      setMapsError(
-        'Could not find coordinates. Paste the full URL from the address bar (not a short link).',
-      );
+      setMapsError('Could not find coordinates. Paste the full URL from the address bar (not a short link).');
       return;
     }
     setValue('latitude', coords.lat, { shouldDirty: true });
@@ -188,248 +161,167 @@ const Step1 = ({
   };
 
   return (
-    <form
-      onSubmit={handleSubmit((v) =>
-        onNext({ ...v, latitude: Number(v.latitude), longitude: Number(v.longitude) }),
-      )}
-      className="space-y-5"
-    >
-      {/* Name */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">
-          Space / Business Name *
-        </label>
-        <input
-          className="input w-full"
-          placeholder="e.g. Green Park Parking"
-          required
-          {...register('name')}
-        />
-      </div>
+    <Box component="form"
+      onSubmit={handleSubmit((v) => onNext({ ...v, latitude: Number(v.latitude), longitude: Number(v.longitude) }))}>
+      <Stack spacing={2.5}>
+        <FormRow label="Space / Business Name" required>
+          <TextField fullWidth size="small" placeholder="e.g. Green Park Parking" required {...register('name')} />
+        </FormRow>
 
-      {/* Pincode → City + State (read-only) */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">Pincode *</label>
-          <div className="relative">
-            <input
-              className="input w-full pr-7"
-              placeholder="6-digit pincode"
-              maxLength={6}
-              required
-              {...register('pincode')}
-            />
-            {pincodeState === 'loading' && (
-              <Loader2 className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />
-            )}
-            {pincodeState === 'found' && (
-              <CheckCircle2 className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500" />
-            )}
-          </div>
-          {pincodeState === 'error' && (
-            <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-              Pincode not found, please fill city &amp; state below manually.
-            </p>
-          )}
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">
-            District
-            <span className="ml-1 font-normal text-slate-400">(auto)</span>
-          </label>
-          <input
-            className={`input w-full ${pincodeState === 'found' ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}
-            placeholder="Enter district"
-            {...register('district')}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">
-            State
-            {pincodeState !== 'found' && <span className="ml-1 font-normal text-slate-400">*</span>}
-          </label>
-          <input
-            className={`input w-full ${pincodeState === 'found' ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}
-            placeholder={pincodeState === 'found' ? '' : 'Enter state'}
-            required
-            {...register('state')}
-          />
-        </div>
-      </div>
+        <Grid container spacing={2}>
+          <Grid item xs={12} sm={4}>
+            <FormRow label="Pincode" required
+              hint={pincodeState === 'error' ? 'Pincode not found, please fill city & state below manually.' : undefined}
+            >
+              <TextField fullWidth size="small" placeholder="6-digit pincode" required
+                inputProps={{ maxLength: 6 }}
+                InputProps={{
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      {pincodeState === 'loading' && <Loader2 size={14} className="animate-spin" />}
+                      {pincodeState === 'found' && <CheckCircle2 size={14} color="var(--mui-palette-success-main, #10b981)" />}
+                    </InputAdornment>
+                  ),
+                }}
+                {...register('pincode')} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <FormRow label="District" hint="Auto">
+              <TextField fullWidth size="small" placeholder="Enter district" {...register('district')} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <FormRow label="State" required={pincodeState !== 'found'}>
+              <TextField fullWidth size="small" placeholder="Enter state" required {...register('state')} />
+            </FormRow>
+          </Grid>
+        </Grid>
 
-      {/* City / Town — auto-filled from the pincode (best-effort), still editable */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">
-          City / Town *
-          <span className="ml-1.5 font-normal text-slate-400">(auto from pincode, edit if needed)</span>
-        </label>
-        <input
-          className={`input w-full ${pincodeState === 'found' ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}
-          placeholder="City / town"
-          required
-          {...register('city')}
-        />
-      </div>
+        <FormRow label="City / Town" required hint="Auto from pincode, edit if needed">
+          <TextField fullWidth size="small" placeholder="City / town" required {...register('city')} />
+        </FormRow>
 
-      {/* Area — from Post Office API */}
-      {areas.length > 0 && (
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">
-            Area *
-            <span className="ml-1.5 font-normal text-slate-400">
-              ({areas.length} area{areas.length !== 1 ? 's' : ''} found for this pincode)
-            </span>
-          </label>
-          <select className="input w-full" required {...register('area')}>
-            <option value="">Select the area your space belongs to…</option>
-            {areas.map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {/* Street address */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">Street Address *</label>
-        <input
-          className="input w-full"
-          placeholder="Building, street…"
-          required
-          {...register('addressLine')}
-        />
-      </div>
-
-      {/* Landmark */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">Landmark</label>
-        <input
-          className="input w-full"
-          placeholder="e.g. Near City Mall, opposite metro station"
-          {...register('landmark')}
-        />
-      </div>
-
-      {/* Google Maps → lat/lng */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">
-          Google Maps Location
-        </label>
-        <p className="mb-1.5 text-xs text-slate-400">
-          Open your location on Google Maps → copy the URL from the address bar → paste below.
-        </p>
-        <div className="flex gap-2">
-          <input
-            className="input flex-1 text-sm"
-            placeholder="https://www.google.com/maps/place/.../@lat,lng,..."
-            value={mapsUrl}
-            onChange={(e) => {
-              setMapsUrl(e.target.value);
-              setMapsError('');
-            }}
-          />
-          <button
-            type="button"
-            className="btn-ghost inline-flex shrink-0 items-center gap-1 text-sm"
-            onClick={extractCoords}
+        {areas.length > 0 && (
+          <FormRow label="Area" required
+            hint={`${areas.length} area${areas.length !== 1 ? 's' : ''} found for this pincode`}
           >
-            <MapPin className="h-4 w-4" /> Extract
-          </button>
-        </div>
-        {mapsError && <p className="mt-1 text-xs text-red-500">{mapsError}</p>}
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <div>
-            <label className="mb-1 block text-xs text-slate-400">Latitude *</label>
-            <input
-              className="input w-full text-sm"
-              type="number"
-              step="any"
-              placeholder="e.g. 17.3850"
-              required
-              {...register('latitude')}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-slate-400">Longitude *</label>
-            <input
-              className="input w-full text-sm"
-              type="number"
-              step="any"
-              placeholder="e.g. 78.4867"
-              required
-              {...register('longitude')}
-            />
-          </div>
-        </div>
-        {lat && lng && (
-          <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
-            ✓ Coordinates set: {Number(lat).toFixed(6)}, {Number(lng).toFixed(6)}
-          </p>
+            <Controller control={control} name="area" rules={{ required: true }}
+              render={({ field }) => (
+                <Select fullWidth size="small"
+                  value={field.value ?? ''}
+                  onChange={(v) => field.onChange(v)}
+                  placeholder="Select the area your space belongs to…"
+                  options={areas.map((name) => ({ value: name, label: name }))}
+                />
+              )} />
+          </FormRow>
         )}
-      </div>
 
-      {/* Description */}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-slate-500">Description</label>
-        <textarea
-          className="input w-full text-sm"
-          rows={3}
-          placeholder="Parking type, amenities, access instructions for drivers… (optional)"
-          {...register('description')}
-        />
-      </div>
+        <FormRow label="Street Address" required>
+          <TextField fullWidth size="small" placeholder="Building, street…" required {...register('addressLine')} />
+        </FormRow>
 
-      {/* Photos */}
-      <div>
-        <p className="mb-0.5 text-sm font-semibold">Parking Space Photos</p>
-        <p className="mb-3 text-xs text-slate-400">
-          Help customers identify your space with photos. Up to 10 images. (optional)
-        </p>
-        {imagePreviews.length > 0 && (
-          <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {imagePreviews.map((url, i) => (
-              <div
-                key={i}
-                className="group relative aspect-square overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700"
-              >
-                <img src={url} alt="" className="h-full w-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => onRemoveImage(i)}
-                  className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition group-hover:opacity-100 hover:bg-rose-600"
-                  aria-label="Remove photo"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        <Dropzone
-          onFiles={onAddImages}
-          hint={`JPEG, PNG or WebP · up to 5 MB each${imagePreviews.length > 0 ? ` · ${imagePreviews.length} selected` : ''}`}
-        />
-      </div>
+        <FormRow label="Landmark">
+          <TextField fullWidth size="small" placeholder="e.g. Near City Mall, opposite metro station" {...register('landmark')} />
+        </FormRow>
 
-      <div className="pt-2">
-        <button
-          type="submit"
-          className="btn-primary w-full inline-flex items-center justify-center gap-2"
-        >
-          Next: Add Slots <ArrowRight className="h-4 w-4" />
-        </button>
-      </div>
-    </form>
+        <Box>
+          <FormRow label="Google Maps Location"
+            hint="Open your location on Google Maps, copy the URL from the address bar and paste it below."
+          >
+            <Stack direction="row" spacing={1}>
+              <TextField fullWidth size="small"
+                placeholder="https://www.google.com/maps/place/.../@lat,lng,..."
+                value={mapsUrl}
+                onChange={(e) => { setMapsUrl(e.target.value); setMapsError(''); }} />
+              <DsButton variant="outline" tone="neutral" startIcon={<MapPin size={14} />} onClick={extractCoords}>
+                Extract
+              </DsButton>
+            </Stack>
+          </FormRow>
+          {mapsError && <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 0.5 }}>{mapsError}</Typography>}
+          <Grid container spacing={1} sx={{ mt: 1 }}>
+            <Grid item xs={6}>
+              <FormRow label="Latitude" required>
+                <TextField fullWidth size="small" type="number" inputProps={{ step: 'any' }}
+                  placeholder="e.g. 17.3850" required {...register('latitude')} />
+              </FormRow>
+            </Grid>
+            <Grid item xs={6}>
+              <FormRow label="Longitude" required>
+                <TextField fullWidth size="small" type="number" inputProps={{ step: 'any' }}
+                  placeholder="e.g. 78.4867" required {...register('longitude')} />
+              </FormRow>
+            </Grid>
+          </Grid>
+          {lat && lng && (
+            <Typography variant="caption" color="success.main" sx={{ display: 'block', mt: 0.5 }}>
+              Coordinates set: {Number(lat).toFixed(6)}, {Number(lng).toFixed(6)}
+            </Typography>
+          )}
+        </Box>
+
+        <FormRow label="Description">
+          <TextField fullWidth size="small" multiline minRows={3}
+            placeholder="Parking type, amenities, access instructions for drivers… (optional)"
+            {...register('description')} />
+        </FormRow>
+
+        <Box>
+          <Typography variant="subtitle2" fontWeight={700}>Parking Space Photos</Typography>
+          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mb: 1.5 }}>
+            Help customers identify your space with photos. Up to 10 images. (optional)
+          </Typography>
+          {imagePreviews.length > 0 && (
+            <Box sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: 'repeat(3, 1fr)', sm: 'repeat(4, 1fr)' },
+              gap: 1, mb: 1.5,
+            }}>
+              {imagePreviews.map((url, i) => (
+                <Box key={i} sx={{
+                  position: 'relative', aspectRatio: '1 / 1',
+                  overflow: 'hidden', borderRadius: 1.5,
+                  border: 1, borderColor: 'divider',
+                  '&:hover .remove-btn': { opacity: 1 },
+                }}>
+                  <Box component="img" src={url} alt=""
+                    sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <Box component="button" type="button"
+                    className="remove-btn"
+                    onClick={() => onRemoveImage(i)}
+                    aria-label="Remove photo"
+                    sx={{
+                      position: 'absolute', top: 6, right: 6,
+                      width: 24, height: 24, borderRadius: '50%',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      bgcolor: 'rgba(0,0,0,0.6)', color: 'white', border: 'none',
+                      cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s',
+                      '&:hover': { bgcolor: 'error.main' },
+                    }}
+                  >
+                    <X size={12} />
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          )}
+          <Dropzone onFiles={onAddImages}
+            hint={`JPEG, PNG or WebP, up to 5 MB each${imagePreviews.length > 0 ? ` · ${imagePreviews.length} selected` : ''}`} />
+        </Box>
+
+        <DsButton fullWidth type="submit" variant="solid" tone="primary"
+          endIcon={<ArrowRight size={14} />}>
+          Next: Add Slots
+        </DsButton>
+      </Stack>
+    </Box>
   );
 };
 
-// ── Step 2: Slot builder ──────────────────────────────────────────────────────
 const Step2 = ({
-  slots,
-  onAddSlot,
-  onRemoveSlot,
-  onBack,
-  onNext,
+  slots, onAddSlot, onRemoveSlot, onBack, onNext,
 }: {
   slots: SlotDraft[];
   onAddSlot: (s: SlotDraft) => void;
@@ -438,250 +330,179 @@ const Step2 = ({
   onNext: () => void;
 }) => {
   const [vehicleType, setVehicleType] = useState<VehicleType>('FOUR_WHEELER');
-  const [code, setCode]       = useState('');
-  const [price, setPrice]     = useState('');
+  const [code, setCode] = useState('');
+  const [price, setPrice] = useState('');
   const [monthly, setMonthly] = useState('');
-  const [err, setErr]         = useState('');
+  const [err, setErr] = useState('');
 
   const addSlot = () => {
     const trimmedCode = code.trim().toUpperCase();
-    if (!trimmedCode) {
-      setErr('Slot code is required');
-      return;
-    }
-    if (!price || Number(price) <= 0) {
-      setErr('Enter a valid hourly price (must be > 0)');
-      return;
-    }
-    if (monthly && Number(monthly) < 0) {
-      setErr('Monthly price cannot be negative');
-      return;
-    }
-    if (slots.some((s) => s.code === trimmedCode)) {
-      setErr(`Slot "${trimmedCode}" already exists`);
-      return;
-    }
+    if (!trimmedCode) return setErr('Slot code is required');
+    if (!price || Number(price) <= 0) return setErr('Enter a valid hourly price (must be > 0)');
+    if (monthly && Number(monthly) < 0) return setErr('Monthly price cannot be negative');
+    if (slots.some((s) => s.code === trimmedCode)) return setErr(`Slot "${trimmedCode}" already exists`);
     onAddSlot({
-      uid:          Math.random().toString(36).slice(2),
-      vehicleType,
-      code:         trimmedCode,
-      hourlyPrice:  Number(price),
+      uid: Math.random().toString(36).slice(2),
+      vehicleType, code: trimmedCode,
+      hourlyPrice: Number(price),
       monthlyPrice: monthly ? Number(monthly) : null,
     });
-    setCode('');
-    setPrice('');
-    setMonthly('');
-    setErr('');
+    setCode(''); setPrice(''); setMonthly(''); setErr('');
   };
 
   const handleKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      addSlot();
-    }
+    if (e.key === 'Enter') { e.preventDefault(); addSlot(); }
   };
 
   return (
-    <div className="space-y-5">
-      {/* Slot builder card */}
-      <div className="space-y-4 rounded-xl border border-slate-200 p-5 dark:border-slate-700">
-        <p className="text-sm font-semibold">Add a Parking Slot</p>
+    <Stack spacing={2.5}>
+      <Box sx={{ p: 2.5, borderRadius: 2, border: 1, borderColor: 'divider' }}>
+        <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 2 }}>Add a Parking Slot</Typography>
 
-        {/* Vehicle type picker */}
-        <div>
-          <label className="mb-2 block text-xs font-medium text-slate-500">Vehicle Type *</label>
-          <div className="grid grid-cols-3 gap-2">
+        <FormRow label="Vehicle Type" required>
+          <Grid container spacing={1}>
             {VEHICLE_TYPES.map((vt) => {
               const active = vehicleType === vt.value;
               return (
-                <button
-                  key={vt.value}
-                  type="button"
-                  onClick={() => setVehicleType(vt.value)}
-                  className={`rounded-xl border-2 p-3 text-center transition ${
-                    active
-                      ? 'border-brand-500 bg-brand-50 dark:border-brand-400 dark:bg-brand-900/20'
-                      : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
-                  }`}
-                >
-                  <div className="flex justify-center">
-                    <vt.Icon
-                      className={`h-7 w-7 ${
-                        active ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 dark:text-slate-500'
-                      }`}
-                    />
-                  </div>
-                  <p
-                    className={`mt-1.5 text-xs font-semibold ${
-                      active ? 'text-brand-700 dark:text-brand-400' : 'text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {vt.label}
-                  </p>
-                  <p className="mt-0.5 text-[10px] text-slate-400">{vt.desc}</p>
-                </button>
+                <Grid item xs={4} key={vt.value}>
+                  <Box component="button" type="button" onClick={() => setVehicleType(vt.value)}
+                    sx={{
+                      width: '100%', textAlign: 'center',
+                      p: 1.5, borderRadius: 1.5,
+                      border: '2px solid',
+                      borderColor: active ? 'primary.main' : 'divider',
+                      bgcolor: active ? 'primary.lighter' : 'background.paper',
+                      cursor: 'pointer',
+                      '&:hover': { borderColor: active ? 'primary.main' : 'text.disabled' },
+                    }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'center', color: active ? 'primary.main' : 'text.disabled' }}>
+                      <vt.Icon size={26} />
+                    </Box>
+                    <Typography variant="caption" fontWeight={700}
+                      sx={{ mt: 0.75, display: 'block', color: active ? 'primary.dark' : 'text.primary' }}>
+                      {vt.label}
+                    </Typography>
+                    <Typography sx={{ fontSize: 10, color: 'text.disabled' }}>{vt.desc}</Typography>
+                  </Box>
+                </Grid>
               );
             })}
-          </div>
-        </div>
+          </Grid>
+        </FormRow>
 
-        {/* Code + prices */}
-        <div className="grid grid-cols-3 gap-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500">Slot Code *</label>
-            <input
-              className="input w-full"
-              placeholder="e.g. A1, B2"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-                setErr('');
-              }}
-              onKeyDown={handleKey}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500">
-              Hourly Rate (₹) *
-            </label>
-            <input
-              className="input w-full"
-              type="number"
-              step="any"
-              min="1"
-              placeholder="e.g. 30"
-              value={price}
-              onChange={(e) => {
-                setPrice(e.target.value);
-                setErr('');
-              }}
-              onKeyDown={handleKey}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500">
-              Monthly Pass (₹)
-            </label>
-            <input
-              className="input w-full"
-              type="number"
-              step="any"
-              min="0"
-              placeholder="Optional"
-              value={monthly}
-              onChange={(e) => {
-                setMonthly(e.target.value);
-                setErr('');
-              }}
-              onKeyDown={handleKey}
-            />
-          </div>
-        </div>
-        <p className="text-[10px] text-slate-400">
+        <Grid container spacing={1.5} sx={{ mt: 1 }}>
+          <Grid item xs={4}>
+            <FormRow label="Slot Code" required>
+              <TextField fullWidth size="small" placeholder="e.g. A1, B2"
+                value={code}
+                onChange={(e) => { setCode(e.target.value); setErr(''); }}
+                onKeyDown={handleKey} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={4}>
+            <FormRow label="Hourly Rate (₹)" required>
+              <TextField fullWidth size="small" type="number"
+                inputProps={{ step: 'any', min: 1 }} placeholder="e.g. 30"
+                value={price}
+                onChange={(e) => { setPrice(e.target.value); setErr(''); }}
+                onKeyDown={handleKey} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={4}>
+            <FormRow label="Monthly Pass (₹)">
+              <TextField fullWidth size="small" type="number"
+                inputProps={{ step: 'any', min: 0 }} placeholder="Optional"
+                value={monthly}
+                onChange={(e) => { setMonthly(e.target.value); setErr(''); }}
+                onKeyDown={handleKey} />
+            </FormRow>
+          </Grid>
+        </Grid>
+
+        <Typography sx={{ fontSize: 10, color: 'text.disabled', mt: 1.5 }}>
           Monthly Pass enables a 30-day subscription option for this slot. Leave blank for hourly-only.
-        </p>
+        </Typography>
 
-        {err && <p className="text-xs text-red-500">{err}</p>}
+        {err && <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 1 }}>{err}</Typography>}
 
-        <button
-          type="button"
-          onClick={addSlot}
-          className="btn-primary w-full inline-flex items-center justify-center gap-1.5"
-        >
-          <Plus className="h-4 w-4" /> Add Slot
-        </button>
-      </div>
+        <DsButton fullWidth variant="solid" tone="primary" startIcon={<Plus size={14} />}
+          onClick={addSlot} sx={{ mt: 2 }}>
+          Add Slot
+        </DsButton>
+      </Box>
 
-      {/* Added slots */}
       {slots.length > 0 ? (
-        <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <Box>
+          <Typography variant="caption" fontWeight={700}
+            sx={{ display: 'block', mb: 1, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'text.disabled' }}>
             {slots.length} slot{slots.length !== 1 ? 's' : ''} added
-          </p>
-          <div className="space-y-2">
+          </Typography>
+          <Stack spacing={1}>
             {slots.map((s) => {
               const vt = VEHICLE_TYPES.find((v) => v.value === s.vehicleType)!;
               return (
-                <div
-                  key={s.uid}
-                  className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-700"
-                >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-                    <vt.Icon className="h-5 w-5 text-slate-600 dark:text-slate-300" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold">{s.code}</p>
-                    <p className="text-xs text-slate-400">
+                <Stack key={s.uid} direction="row" alignItems="center" spacing={1.5}
+                  sx={{ px: 2, py: 1.5, borderRadius: 2, border: 1, borderColor: 'divider' }}>
+                  <Box sx={{
+                    width: 36, height: 36, flexShrink: 0, borderRadius: 1.5,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    bgcolor: 'action.hover', color: 'text.secondary',
+                  }}>
+                    <vt.Icon size={18} />
+                  </Box>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography variant="body2" fontWeight={700}>{s.code}</Typography>
+                    <Typography variant="caption" color="text.disabled">
                       {vt.label} · ₹{s.hourlyPrice}/hr
-                      {s.monthlyPrice != null && s.monthlyPrice > 0 && (
-                        <> · ₹{s.monthlyPrice}/mo</>
-                      )}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveSlot(s.uid)}
-                    className="shrink-0 text-slate-400 transition hover:text-red-500"
+                      {s.monthlyPrice != null && s.monthlyPrice > 0 && <> · ₹{s.monthlyPrice}/mo</>}
+                    </Typography>
+                  </Box>
+                  <Box component="button" type="button" onClick={() => onRemoveSlot(s.uid)}
                     aria-label={`Remove slot ${s.code}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                    sx={{
+                      flexShrink: 0, bgcolor: 'transparent', border: 'none',
+                      color: 'text.disabled', cursor: 'pointer',
+                      '&:hover': { color: 'error.main' },
+                    }}>
+                    <Trash2 size={16} />
+                  </Box>
+                </Stack>
               );
             })}
-          </div>
-        </div>
+          </Stack>
+        </Box>
       ) : (
-        <div className="rounded-xl border-2 border-dashed border-slate-200 px-4 py-10 text-center dark:border-slate-700">
-          <p className="text-sm font-medium text-slate-400">No slots added yet</p>
-          <p className="mt-1 text-xs text-slate-300 dark:text-slate-600">
+        <Box sx={{
+          px: 2, py: 5, textAlign: 'center',
+          borderRadius: 2, border: '2px dashed', borderColor: 'divider',
+        }}>
+          <Typography variant="body2" fontWeight={500} color="text.disabled">No slots added yet</Typography>
+          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5 }}>
             Add at least one slot to proceed.
-          </p>
-        </div>
+          </Typography>
+        </Box>
       )}
 
-      <div className="flex gap-3 pt-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="btn-ghost inline-flex items-center gap-1.5"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (slots.length === 0) {
-              setErr('Add at least one slot to continue.');
-              return;
-            }
-            onNext();
-          }}
+      <Stack direction="row" spacing={1.5}>
+        <DsButton variant="text" tone="neutral" startIcon={<ArrowLeft size={14} />} onClick={onBack}>
+          Back
+        </DsButton>
+        <DsButton fullWidth variant="solid" tone="primary"
+          endIcon={<ArrowRight size={14} />}
           disabled={slots.length === 0}
-          className="btn-primary flex-1 inline-flex items-center justify-center gap-2 disabled:opacity-50"
-        >
-          Next: Amenities <ArrowRight className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
+          onClick={() => {
+            if (slots.length === 0) { setErr('Add at least one slot to continue.'); return; }
+            onNext();
+          }}>
+          Next: Amenities
+        </DsButton>
+      </Stack>
+    </Stack>
   );
 };
 
-// ── Step 3: Amenity selection ─────────────────────────────────────────────────
-interface Amenity {
-  id: string;
-  name: string;
-  icon: string;
-  description?: string;
-}
-
-const AMENITY_ICON_SIZE = { sm: 'h-4 w-4', md: 'h-6 w-6', lg: 'h-8 w-8' } as const;
-
 const Step3 = ({
-  selectedIds,
-  onToggle,
-  onBack,
-  onNext,
+  selectedIds, onToggle, onBack, onNext,
 }: {
   selectedIds: Set<string>;
   onToggle: (id: string) => void;
@@ -691,119 +512,119 @@ const Step3 = ({
   const { data, isLoading, isError, refetch } = useQuery<{ items: Amenity[] }>({
     queryKey: ['amenities'],
     queryFn: async () => (await api.get('/vendor/amenities')).data,
-    staleTime: 60_000,
-    retry: 2,
+    staleTime: 60_000, retry: 2,
   });
-
   const amenities = data?.items ?? [];
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-sm font-semibold">What amenities does your space offer?</p>
-        <p className="mt-0.5 text-xs text-slate-400">
+    <Stack spacing={2.5}>
+      <Box>
+        <Typography variant="subtitle2" fontWeight={700}>What amenities does your space offer?</Typography>
+        <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.25 }}>
           Select all that apply. You can change these later.
-        </p>
-      </div>
+        </Typography>
+      </Box>
 
       {isLoading ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Grid container spacing={1}>
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="skeleton h-20 rounded-xl" />
+            <Grid item xs={6} sm={4} key={i}>
+              <Skeleton variant="rectangular" height={80} sx={{ borderRadius: 1.5 }} />
+            </Grid>
           ))}
-        </div>
+        </Grid>
       ) : isError ? (
-        <div className="rounded-xl border-2 border-dashed border-red-200 px-6 py-10 text-center dark:border-red-800/40">
-          <p className="text-sm font-medium text-red-500">Could not load amenities.</p>
-          <p className="mt-1 text-xs text-slate-400">Check that the server is running, then try again.</p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="mt-3 text-xs font-medium text-brand-600 underline hover:text-brand-700 dark:text-brand-400"
-          >
+        <Box sx={{
+          px: 3, py: 5, textAlign: 'center',
+          borderRadius: 2, border: '2px dashed', borderColor: 'error.light',
+        }}>
+          <Typography variant="body2" fontWeight={500} color="error.main">Could not load amenities.</Typography>
+          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5 }}>
+            Check that the server is running, then try again.
+          </Typography>
+          <DsButton variant="text" tone="primary" size="small" onClick={() => refetch()} sx={{ mt: 1.5 }}>
             Retry
-          </button>
-        </div>
+          </DsButton>
+        </Box>
       ) : amenities.length === 0 ? (
-        <div className="rounded-xl border-2 border-dashed border-slate-200 px-6 py-10 text-center dark:border-slate-700">
-          <p className="text-sm text-slate-400">No amenities have been added by the admin yet.</p>
-          <p className="mt-1 text-xs text-slate-300 dark:text-slate-600">
+        <Box sx={{
+          px: 3, py: 5, textAlign: 'center',
+          borderRadius: 2, border: '2px dashed', borderColor: 'divider',
+        }}>
+          <Typography variant="body2" color="text.disabled">No amenities have been added by the admin yet.</Typography>
+          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.5 }}>
             You can skip this step and add amenities later.
-          </p>
-        </div>
+          </Typography>
+        </Box>
       ) : (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Grid container spacing={1}>
           {amenities.map((a) => {
             const selected = selectedIds.has(a.id);
             return (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => onToggle(a.id)}
-                className={`relative rounded-xl border-2 p-3 text-left transition ${
-                  selected
-                    ? 'border-brand-500 bg-brand-50 dark:border-brand-400 dark:bg-brand-900/20'
-                    : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
-                }`}
-              >
-                {selected && (
-                  <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-brand-500 text-white">
-                    <CheckCircle2 className="h-3 w-3" />
-                  </span>
-                )}
-                <AmenityIcon icon={a.icon} className={AMENITY_ICON_SIZE.md} />
-                <p
-                  className={`mt-2 text-xs font-semibold ${
-                    selected ? 'text-brand-700 dark:text-brand-400' : 'text-slate-700 dark:text-slate-200'
-                  }`}
+              <Grid item xs={6} sm={4} key={a.id}>
+                <Box component="button" type="button" onClick={() => onToggle(a.id)}
+                  sx={{
+                    position: 'relative', width: '100%', textAlign: 'left',
+                    p: 1.5, borderRadius: 1.5,
+                    border: '2px solid',
+                    borderColor: selected ? 'primary.main' : 'divider',
+                    bgcolor: selected ? 'primary.lighter' : 'background.paper',
+                    cursor: 'pointer',
+                    '&:hover': { borderColor: selected ? 'primary.main' : 'text.disabled' },
+                  }}
                 >
-                  {a.name}
-                </p>
-                {a.description && (
-                  <p className="mt-0.5 text-[10px] leading-tight text-slate-400">{a.description}</p>
-                )}
-              </button>
+                  {selected && (
+                    <Box sx={{
+                      position: 'absolute', top: 8, right: 8,
+                      width: 16, height: 16, borderRadius: '50%',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      bgcolor: 'primary.main', color: 'white',
+                    }}>
+                      <CheckCircle2 size={12} />
+                    </Box>
+                  )}
+                  <AmenityIcon icon={a.icon} className="h-6 w-6" />
+                  <Typography variant="caption" fontWeight={700}
+                    sx={{ display: 'block', mt: 1, color: selected ? 'primary.dark' : 'text.primary' }}>
+                    {a.name}
+                  </Typography>
+                  {a.description && (
+                    <Typography sx={{ fontSize: 10, lineHeight: 1.3, color: 'text.disabled', mt: 0.25 }}>
+                      {a.description}
+                    </Typography>
+                  )}
+                </Box>
+              </Grid>
             );
           })}
-        </div>
+        </Grid>
       )}
 
       {selectedIds.size > 0 && (
-        <p className="text-xs text-brand-600 dark:text-brand-400">
-          ✓ {selectedIds.size} amenit{selectedIds.size === 1 ? 'y' : 'ies'} selected
-        </p>
+        <Typography variant="caption" color="primary.main">
+          {selectedIds.size} amenit{selectedIds.size === 1 ? 'y' : 'ies'} selected
+        </Typography>
       )}
 
-      <div className="flex gap-3 pt-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="btn-ghost inline-flex items-center gap-1.5"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back
-        </button>
-        <button
-          type="button"
-          onClick={onNext}
-          className="btn-primary flex-1 inline-flex items-center justify-center gap-2"
-        >
-          Preview & Submit <ArrowRight className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
+      <Stack direction="row" spacing={1.5}>
+        <DsButton variant="text" tone="neutral" startIcon={<ArrowLeft size={14} />} onClick={onBack}>Back</DsButton>
+        <DsButton fullWidth variant="solid" tone="primary" endIcon={<ArrowRight size={14} />} onClick={onNext}>
+          Preview & Submit
+        </DsButton>
+      </Stack>
+    </Stack>
   );
 };
 
-// ── Step 4: Preview + submit ──────────────────────────────────────────────────
+const PreviewField = ({ label, value, colSpan = 1 }: { label: string; value?: React.ReactNode; colSpan?: 1 | 2 }) => (
+  <Grid item xs={colSpan === 2 ? 12 : 6}>
+    <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mb: 0.25 }}>{label}</Typography>
+    <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>{value}</Typography>
+  </Grid>
+);
+
 const Step4 = ({
-  spaceData,
-  imagePreviews,
-  slots,
-  selectedAmenityIds,
-  submitting,
-  error,
-  onBack,
-  onSubmit,
+  spaceData, imagePreviews, slots, selectedAmenityIds, submitting, error, onBack, onSubmit,
 }: {
   spaceData: SpaceFormValues;
   imagePreviews: string[];
@@ -814,7 +635,6 @@ const Step4 = ({
   onBack: () => void;
   onSubmit: () => void;
 }) => {
-  // Fetch amenity details to show names/icons in preview
   const { data: amenityData } = useQuery<{ items: Amenity[] }>({
     queryKey: ['amenities'],
     queryFn: async () => (await api.get('/vendor/amenities')).data,
@@ -824,170 +644,117 @@ const Step4 = ({
   const chosenAmenities = allAmenities.filter((a) => selectedAmenityIds.has(a.id));
 
   return (
-  <div className="space-y-5">
-    <p className="text-sm text-slate-500">
-      Review your submission before sending it to admin for approval.
-    </p>
+    <Stack spacing={2.5}>
+      <Typography variant="body2" color="text.secondary">
+        Review your submission before sending it to admin for approval.
+      </Typography>
 
-    {/* Space details */}
-    <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-      <h3 className="mb-3 text-sm font-bold text-slate-700 dark:text-slate-200">Space Details</h3>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-        <div className="col-span-2">
-          <dt className="mb-0.5 text-xs text-slate-400">Name</dt>
-          <dd className="font-semibold">{spaceData.name}</dd>
-        </div>
-        <div>
-          <dt className="mb-0.5 text-xs text-slate-400">Pincode</dt>
-          <dd>{spaceData.pincode}</dd>
-        </div>
-        <div>
-          <dt className="mb-0.5 text-xs text-slate-400">City, State</dt>
-          <dd>
-            {spaceData.city}, {spaceData.state}
-          </dd>
-        </div>
-        {spaceData.district && (
-          <div>
-            <dt className="mb-0.5 text-xs text-slate-400">District</dt>
-            <dd>{spaceData.district}</dd>
-          </div>
-        )}
-        {spaceData.area && (
-          <div>
-            <dt className="mb-0.5 text-xs text-slate-400">Area</dt>
-            <dd>{spaceData.area}</dd>
-          </div>
-        )}
-        <div className="col-span-2">
-          <dt className="mb-0.5 text-xs text-slate-400">Street Address</dt>
-          <dd>{spaceData.addressLine}</dd>
-        </div>
-        {spaceData.landmark && (
-          <div className="col-span-2">
-            <dt className="mb-0.5 text-xs text-slate-400">Landmark</dt>
-            <dd>{spaceData.landmark}</dd>
-          </div>
-        )}
-        <div>
-          <dt className="mb-0.5 text-xs text-slate-400">Latitude</dt>
-          <dd className="font-mono text-xs">{Number(spaceData.latitude).toFixed(6)}</dd>
-        </div>
-        <div>
-          <dt className="mb-0.5 text-xs text-slate-400">Longitude</dt>
-          <dd className="font-mono text-xs">{Number(spaceData.longitude).toFixed(6)}</dd>
-        </div>
-        {spaceData.description && (
-          <div className="col-span-2">
-            <dt className="mb-0.5 text-xs text-slate-400">Description</dt>
-            <dd className="text-slate-600 dark:text-slate-300">{spaceData.description}</dd>
-          </div>
-        )}
-      </dl>
-    </div>
+      <Box sx={{ p: 2, borderRadius: 2, border: 1, borderColor: 'divider' }}>
+        <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 2 }}>Space Details</Typography>
+        <Grid container spacing={2}>
+          <PreviewField colSpan={2} label="Name" value={<Typography variant="body2" fontWeight={700}>{spaceData.name}</Typography>} />
+          <PreviewField label="Pincode" value={spaceData.pincode} />
+          <PreviewField label="City, State" value={`${spaceData.city}, ${spaceData.state}`} />
+          {spaceData.district && <PreviewField label="District" value={spaceData.district} />}
+          {spaceData.area && <PreviewField label="Area" value={spaceData.area} />}
+          <PreviewField colSpan={2} label="Street Address" value={spaceData.addressLine} />
+          {spaceData.landmark && <PreviewField colSpan={2} label="Landmark" value={spaceData.landmark} />}
+          <PreviewField label="Latitude" value={<Typography sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>{Number(spaceData.latitude).toFixed(6)}</Typography>} />
+          <PreviewField label="Longitude" value={<Typography sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>{Number(spaceData.longitude).toFixed(6)}</Typography>} />
+          {spaceData.description && (
+            <PreviewField colSpan={2} label="Description"
+              value={<Typography variant="body2" color="text.secondary">{spaceData.description}</Typography>} />
+          )}
+        </Grid>
+      </Box>
 
-    {/* Photos */}
-    {imagePreviews.length > 0 && (
-      <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-        <h3 className="mb-3 text-sm font-bold text-slate-700 dark:text-slate-200">
-          Photos ({imagePreviews.length})
-        </h3>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {imagePreviews.map((url, i) => (
-            <div
-              key={i}
-              className="aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700"
-            >
-              <img src={url} alt="" className="h-full w-full object-cover" />
-            </div>
-          ))}
-        </div>
-      </div>
-    )}
+      {imagePreviews.length > 0 && (
+        <Box sx={{ p: 2, borderRadius: 2, border: 1, borderColor: 'divider' }}>
+          <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 2 }}>
+            Photos ({imagePreviews.length})
+          </Typography>
+          <Box sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: 'repeat(3, 1fr)', sm: 'repeat(4, 1fr)' },
+            gap: 1,
+          }}>
+            {imagePreviews.map((url, i) => (
+              <Box key={i} sx={{
+                aspectRatio: '1 / 1', overflow: 'hidden', borderRadius: 1.5,
+                border: 1, borderColor: 'divider',
+              }}>
+                <Box component="img" src={url} alt=""
+                  sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </Box>
+            ))}
+          </Box>
+        </Box>
+      )}
 
-    {/* Slots */}
-    <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-      <h3 className="mb-3 text-sm font-bold text-slate-700 dark:text-slate-200">
-        Slots ({slots.length})
-      </h3>
-      <div className="divide-y divide-slate-100 dark:divide-slate-800">
-        {slots.map((s) => {
-          const vt = VEHICLE_TYPES.find((v) => v.value === s.vehicleType)!;
-          return (
-            <div key={s.uid} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-                <vt.Icon className="h-4 w-4 text-slate-600 dark:text-slate-300" />
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-semibold">{s.code}</p>
-                <p className="text-xs text-slate-400">
-                  {vt.label} · ₹{s.hourlyPrice}/hr
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+      <Box sx={{ p: 2, borderRadius: 2, border: 1, borderColor: 'divider' }}>
+        <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 2 }}>Slots ({slots.length})</Typography>
+        <Stack divider={<Box sx={{ borderBottom: 1, borderColor: 'divider' }} />}>
+          {slots.map((s) => {
+            const vt = VEHICLE_TYPES.find((v) => v.value === s.vehicleType)!;
+            return (
+              <Stack key={s.uid} direction="row" alignItems="center" spacing={1.5} sx={{ py: 1.25, '&:first-of-type': { pt: 0 }, '&:last-of-type': { pb: 0 } }}>
+                <Box sx={{
+                  width: 32, height: 32, flexShrink: 0, borderRadius: 1.5,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  bgcolor: 'action.hover', color: 'text.secondary',
+                }}>
+                  <vt.Icon size={16} />
+                </Box>
+                <Box sx={{ flex: 1 }}>
+                  <Typography variant="body2" fontWeight={700}>{s.code}</Typography>
+                  <Typography variant="caption" color="text.disabled">{vt.label} · ₹{s.hourlyPrice}/hr</Typography>
+                </Box>
+              </Stack>
+            );
+          })}
+        </Stack>
+      </Box>
 
-    {/* Amenities */}
-    {chosenAmenities.length > 0 && (
-      <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-        <h3 className="mb-3 text-sm font-bold text-slate-700 dark:text-slate-200">
-          Amenities ({chosenAmenities.length})
-        </h3>
-        <div className="flex flex-wrap gap-2">
-          {chosenAmenities.map((a) => (
-            <span
-              key={a.id}
-              className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 dark:border-brand-800/50 dark:bg-brand-900/20 dark:text-brand-300"
-            >
-              <AmenityIcon icon={a.icon} className={AMENITY_ICON_SIZE.sm} /> {a.name}
-            </span>
-          ))}
-        </div>
-      </div>
-    )}
+      {chosenAmenities.length > 0 && (
+        <Box sx={{ p: 2, borderRadius: 2, border: 1, borderColor: 'divider' }}>
+          <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 2 }}>
+            Amenities ({chosenAmenities.length})
+          </Typography>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            {chosenAmenities.map((a) => (
+              <StatusChip key={a.id} tone="primary"
+                label={<Stack component="span" direction="row" alignItems="center" spacing={0.5}><AmenityIcon icon={a.icon} className="h-3 w-3" /> {a.name}</Stack>} />
+            ))}
+          </Stack>
+        </Box>
+      )}
 
-    {error && (
-      <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
-        <XCircle className="h-4 w-4 shrink-0" />
-        {error}
-      </div>
-    )}
+      {error && (
+        <Stack direction="row" spacing={1} alignItems="center" sx={{
+          px: 2, py: 1.5, borderRadius: 1.5,
+          border: 1, borderColor: 'error.light', bgcolor: 'error.lighter',
+        }}>
+          <XCircle size={16} color="var(--mui-palette-error-main, #ef4444)" />
+          <Typography variant="body2" color="error.dark">{error}</Typography>
+        </Stack>
+      )}
 
-    <div className="flex gap-3 pt-2">
-      <button
-        type="button"
-        onClick={onBack}
-        disabled={submitting}
-        className="btn-ghost inline-flex items-center gap-1.5"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back
-      </button>
-      <button
-        type="button"
-        onClick={onSubmit}
-        disabled={submitting}
-        className="btn-primary flex-1 inline-flex items-center justify-center gap-2 disabled:opacity-60"
-      >
-        {submitting ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" /> Submitting…
-          </>
-        ) : (
-          <>
-            <CheckCircle2 className="h-4 w-4" /> Submit for Review
-          </>
-        )}
-      </button>
-    </div>
-  </div>
+      <Stack direction="row" spacing={1.5}>
+        <DsButton variant="text" tone="neutral" startIcon={<ArrowLeft size={14} />}
+          onClick={onBack} disabled={submitting}>
+          Back
+        </DsButton>
+        <DsButton fullWidth variant="solid" tone="primary"
+          startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+          onClick={onSubmit} disabled={submitting}>
+          {submitting ? 'Submitting…' : 'Submit for Review'}
+        </DsButton>
+      </Stack>
+    </Stack>
   );
 };
 
-// ── Main page ─────────────────────────────────────────────────────────────────
-export const AddParkingSpacePage = () => {
+const AddParkingSpacePageBody = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -1000,28 +767,22 @@ export const AddParkingSpacePage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Revoke all object URLs on unmount to avoid memory leaks
   const previewsRef = useRef<string[]>([]);
   previewsRef.current = imagePreviews;
-  useEffect(
-    () => () => {
-      previewsRef.current.forEach((u) => URL.revokeObjectURL(u));
-    },
-    [],
-  );
+  useEffect(() => () => {
+    previewsRef.current.forEach((u) => URL.revokeObjectURL(u));
+  }, []);
 
   const addImages = (files: File[]) => {
     const urls = files.map((f) => URL.createObjectURL(f));
     setImageFiles((prev) => [...prev, ...files]);
     setImagePreviews((prev) => [...prev, ...urls]);
   };
-
   const removeImage = (idx: number) => {
     URL.revokeObjectURL(imagePreviews[idx]);
     setImageFiles((prev) => prev.filter((_, i) => i !== idx));
     setImagePreviews((prev) => prev.filter((_, i) => i !== idx));
   };
-
   const toggleAmenity = (id: string) => {
     setSelectedAmenityIds((prev) => {
       const next = new Set(prev);
@@ -1036,11 +797,9 @@ export const AddParkingSpacePage = () => {
     setError(null);
 
     try {
-      // 1. Create the location
       const { data: loc } = await api.post('/vendor/locations', spaceData);
       const locationId: string = loc.id;
 
-      // 2. Upload images if any were selected
       if (imageFiles.length > 0) {
         const form = new FormData();
         imageFiles.forEach((f) => form.append('files', f));
@@ -1049,20 +808,16 @@ export const AddParkingSpacePage = () => {
         });
       }
 
-      // 3. Create each slot
       for (const slot of slots) {
         await api.post(`/vendor/locations/${locationId}/slots`, {
-          code:        slot.code,
+          code: slot.code,
           vehicleType: slot.vehicleType,
           hourlyPrice: slot.hourlyPrice,
-          dailyPrice:  0,
-          ...(slot.monthlyPrice && slot.monthlyPrice > 0
-              ? { monthlyPrice: slot.monthlyPrice }
-              : {}),
+          dailyPrice: 0,
+          ...(slot.monthlyPrice && slot.monthlyPrice > 0 ? { monthlyPrice: slot.monthlyPrice } : {}),
         });
       }
 
-      // 4. Set amenities (if any selected)
       if (selectedAmenityIds.size > 0) {
         await api.put(`/vendor/locations/${locationId}/amenities`, {
           amenityIds: [...selectedAmenityIds],
@@ -1072,9 +827,7 @@ export const AddParkingSpacePage = () => {
       qc.invalidateQueries({ queryKey: ['vendor-spaces'] });
       navigate('/spaces', { replace: true });
     } catch (err: any) {
-      setError(
-        err?.response?.data?.message ?? 'Submission failed. Please check your details and try again.',
-      );
+      setError(err?.response?.data?.message ?? 'Submission failed. Please check your details and try again.');
       setSubmitting(false);
     }
   };
@@ -1085,40 +838,29 @@ export const AddParkingSpacePage = () => {
   };
 
   return (
-    <section className="mx-auto max-w-2xl p-6">
-      {/* Header */}
-      <div className="mb-6 flex items-start gap-3">
-        <button
-          className="btn-ghost mt-1 inline-flex items-center gap-1 text-sm"
-          onClick={goBack}
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {step > 1 ? 'Back' : 'Cancel'}
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold">Add Parking Space</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Complete all 4 steps to submit your space for admin approval.
-          </p>
-        </div>
-      </div>
+    <Box sx={{ p: 3, maxWidth: 720, mx: 'auto' }}>
+      <PageHeader
+        title="Add Parking Space"
+        subtitle="Complete all 4 steps to submit your space for admin approval."
+        actions={
+          <DsButton variant="text" tone="neutral" startIcon={<ArrowLeft size={14} />} onClick={goBack}>
+            {step > 1 ? 'Back' : 'Cancel'}
+          </DsButton>
+        }
+      />
 
       <StepperBar current={step} />
 
-      <div className="card p-6">
+      <DsCard>
         {step === 1 && (
           <Step1
             defaultValues={spaceData ?? undefined}
             imagePreviews={imagePreviews}
             onAddImages={addImages}
             onRemoveImage={removeImage}
-            onNext={(v) => {
-              setSpaceData(v);
-              setStep(2);
-            }}
+            onNext={(v) => { setSpaceData(v); setStep(2); }}
           />
         )}
-
         {step === 2 && (
           <Step2
             slots={slots}
@@ -1128,7 +870,6 @@ export const AddParkingSpacePage = () => {
             onNext={() => setStep(3)}
           />
         )}
-
         {step === 3 && (
           <Step3
             selectedIds={selectedAmenityIds}
@@ -1137,7 +878,6 @@ export const AddParkingSpacePage = () => {
             onNext={() => setStep(4)}
           />
         )}
-
         {step === 4 && spaceData && (
           <Step4
             spaceData={spaceData}
@@ -1150,7 +890,15 @@ export const AddParkingSpacePage = () => {
             onSubmit={handleSubmit}
           />
         )}
-      </div>
-    </section>
+      </DsCard>
+    </Box>
   );
 };
+
+export const AddParkingSpacePage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <AddParkingSpacePageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
+);

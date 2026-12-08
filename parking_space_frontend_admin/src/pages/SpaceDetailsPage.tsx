@@ -4,8 +4,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, Building2, MapPin, Layers, CalendarCheck, IndianRupee,
   Percent, CheckCircle2, XCircle, Clock, Pencil, Hash, Navigation, Sparkles,
-  User, Phone, Mail, Store, ImageIcon, ExternalLink,
+  User, Phone, Mail, Store, Image as ImageIcon, ExternalLink,
 } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  Card as DsCard, Button as DsButton, StatCard, StatusChip,
+  TextField, Select, FormRow,
+  Stack, Box, Typography, Grid, Skeleton,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { PendingChanges } from '@/components/PendingChanges';
 
@@ -19,25 +25,146 @@ const fmtDateTime = (d?: string | null) =>
 
 const fmtINR = (n?: number | null) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
 
-const APPROVAL_CLS: Record<string, string> = {
-  APPROVED:       'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-  PENDING_REVIEW: 'bg-amber-100  text-amber-800  dark:bg-amber-900/30  dark:text-amber-300',
-  REJECTED:       'bg-red-100    text-red-800    dark:bg-red-900/30    dark:text-red-300',
+const approvalTone = (s: string): 'success' | 'warning' | 'danger' | 'neutral' => {
+  if (s === 'APPROVED') return 'success';
+  if (s === 'PENDING_REVIEW') return 'warning';
+  if (s === 'REJECTED') return 'danger';
+  return 'neutral';
 };
 
-const BOOKING_CLS: Record<string, string> = {
-  CONFIRMED:       'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-  PENDING_PAYMENT: 'bg-amber-100  text-amber-800  dark:bg-amber-900/30  dark:text-amber-300',
-  CANCELLED:       'bg-red-100    text-red-800    dark:bg-red-900/30    dark:text-red-300',
-  COMPLETED:       'bg-slate-100  text-slate-600  dark:bg-slate-800     dark:text-slate-400',
-  FAILED:          'bg-red-100    text-red-800    dark:bg-red-900/30    dark:text-red-300',
+const bookingTone = (s: string): 'success' | 'warning' | 'danger' | 'neutral' => {
+  if (s === 'CONFIRMED') return 'success';
+  if (s === 'PENDING_PAYMENT') return 'warning';
+  if (s === 'CANCELLED' || s === 'FAILED') return 'danger';
+  return 'neutral';
 };
 
-export default function SpaceDetailsPage() {
+const VT_LABELS: Record<string, string> = { TWO_WHEELER: '2-Wheeler', FOUR_WHEELER: '4-Wheeler', HEAVY: 'Heavy' };
+
+const DetailRow = ({
+  icon, label, value, mono, multi,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value?: React.ReactNode;
+  mono?: boolean;
+  multi?: boolean;
+}) => {
+  if (value == null || value === '') return null;
+  return (
+    <Stack direction="row" alignItems={multi ? 'flex-start' : 'center'} spacing={1}>
+      <Stack direction="row" alignItems="center" spacing={0.75}
+        sx={{ width: 128, flexShrink: 0, color: 'text.disabled' }}
+      >
+        {icon}
+        <Typography variant="caption">{label}</Typography>
+      </Stack>
+      <Box sx={{ minWidth: 0, flex: 1, wordBreak: 'break-word' }}>
+        {typeof value === 'string' ? (
+          <Typography variant="body2" color="text.primary" sx={mono ? { fontFamily: 'monospace', fontSize: '0.75rem' } : undefined}>
+            {value}
+          </Typography>
+        ) : value}
+      </Box>
+    </Stack>
+  );
+};
+
+const SlotManageRow = ({ slot, spaceId }: { slot: any; spaceId: string }) => {
+  const qc = useQueryClient();
+  const invalidate = () => qc.invalidateQueries({ queryKey: ['space-details', spaceId] });
+  const [editing, setEditing] = useState(false);
+  const [code, setCode] = useState(slot.code);
+  const [vehicleType, setVehicleType] = useState(slot.vehicleType === 'CAR' ? 'FOUR_WHEELER' : slot.vehicleType);
+  const [hourly, setHourly] = useState(String(slot.hourlyPrice));
+  const [monthly, setMonthly] = useState(slot.monthlyPrice != null ? String(slot.monthlyPrice) : '');
+
+  const save = useMutation({
+    mutationFn: () => api.patch(`/admin/slots/${slot.id}`, {
+      code: code.trim(), vehicleType,
+      hourlyPrice: Number(hourly),
+      monthlyPrice: monthly.trim() === '' ? null : Number(monthly),
+    }),
+    onSuccess: () => { invalidate(); setEditing(false); },
+  });
+  const toggle = useMutation({
+    mutationFn: () => api.patch(`/admin/slots/${slot.id}/status`, { status: slot.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }),
+    onSuccess: invalidate,
+  });
+
+  return (
+    <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between"
+        spacing={1} flexWrap="wrap" sx={{ px: 1.5, py: 1 }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          <Typography component="span" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{slot.code}</Typography>
+          <Typography component="span" variant="caption" color="text.disabled" sx={{ ml: 1 }}>
+            {VT_LABELS[slot.vehicleType] ?? slot.vehicleType} · {fmtINR(Number(slot.hourlyPrice))}/hr
+            {slot.monthlyPrice != null && Number(slot.monthlyPrice) > 0 && <> · {fmtINR(Number(slot.monthlyPrice))}/mo</>}
+          </Typography>
+        </Box>
+        <Stack direction="row" alignItems="center" spacing={1}>
+          <StatusChip tone={slot.status === 'ACTIVE' ? 'success' : 'neutral'} label={slot.status} />
+          <DsButton variant="text" tone="neutral" size="small"
+            onClick={() => toggle.mutate()} disabled={toggle.isPending}
+          >
+            {slot.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+          </DsButton>
+          <DsButton variant="text" tone="neutral" size="small"
+            startIcon={<Pencil size={12} />}
+            onClick={() => setEditing((e) => !e)}
+          >
+            Edit
+          </DsButton>
+        </Stack>
+      </Stack>
+      {editing && (
+        <Box sx={{ borderTop: '1px solid', borderColor: 'divider', bgcolor: 'action.hover', p: 1.5 }}>
+          <Grid container spacing={1}>
+            <Grid item xs={12} sm={3}>
+              <TextField size="small" fullWidth label="Code" value={code} onChange={(e) => setCode(e.target.value)} />
+            </Grid>
+            <Grid item xs={12} sm={3}>
+              <Select
+                size="small" fullWidth label="Vehicle Type" value={vehicleType}
+                onChange={(v) => setVehicleType(String(v))}
+                options={[
+                  { value: 'TWO_WHEELER', label: '2-Wheeler' },
+                  { value: 'FOUR_WHEELER', label: '4-Wheeler' },
+                  { value: 'HEAVY', label: 'Heavy' },
+                ]}
+              />
+            </Grid>
+            <Grid item xs={12} sm={3}>
+              <TextField size="small" fullWidth type="number" label="Hourly ₹" value={hourly} onChange={(e) => setHourly(e.target.value)} />
+            </Grid>
+            <Grid item xs={12} sm={3}>
+              <TextField size="small" fullWidth type="number" label="Monthly ₹ (optional)" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
+            </Grid>
+          </Grid>
+          <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+            <DsButton size="small"
+              disabled={save.isPending || !code.trim() || hourly.trim() === ''}
+              onClick={() => save.mutate()}
+            >
+              {save.isPending ? 'Saving...' : 'Save'}
+            </DsButton>
+            <DsButton variant="text" tone="neutral" size="small" onClick={() => setEditing(false)}>
+              Cancel
+            </DsButton>
+          </Stack>
+        </Box>
+      )}
+    </Box>
+  );
+};
+
+const SpaceDetailsPageBody = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-
   const qc = useQueryClient();
+
   const [rejecting, setRejecting] = useState(false);
   const [rejectNote, setRejectNote] = useState('');
 
@@ -60,7 +187,6 @@ export default function SpaceDetailsPage() {
     onSuccess: () => { invalidate(); setRejecting(false); setRejectNote(''); },
   });
 
-  // ── Pending vendor edits (approve / reject the requested changes) ──
   const [rejectingEdits, setRejectingEdits] = useState(false);
   const [editNote, setEditNote] = useState('');
   const [flash, setFlash] = useState<string | null>(null);
@@ -73,13 +199,12 @@ export default function SpaceDetailsPage() {
     onSuccess: () => { invalidate(); setRejectingEdits(false); setEditNote(''); setFlash('Vendor changes rejected, the space keeps its current values.'); },
   });
 
-  // Add a slot directly (admin action — no approval step).
   const [newSlot, setNewSlot] = useState({ code: '', vehicleType: 'FOUR_WHEELER', hourlyPrice: '', monthlyPrice: '' });
   const addSlot = useMutation({
     mutationFn: () => {
       const mp = newSlot.monthlyPrice.trim();
       return api.post(`/admin/locations/${id}/slots`, {
-        code:        newSlot.code.trim(),
+        code: newSlot.code.trim(),
         vehicleType: newSlot.vehicleType,
         hourlyPrice: Number(newSlot.hourlyPrice),
         ...(mp !== '' && Number(mp) > 0 ? { monthlyPrice: Number(mp) } : {}),
@@ -93,502 +218,475 @@ export default function SpaceDetailsPage() {
 
   if (isLoading) {
     return (
-      <section className="space-y-4 p-6">
-        <div className="skeleton h-8 w-48" />
-        <div className="skeleton h-40 w-full" />
-        <div className="skeleton h-60 w-full" />
-      </section>
+      <Box sx={{ p: 3 }}>
+        <Skeleton variant="rectangular" width={192} height={32} sx={{ mb: 2 }} />
+        <Skeleton variant="rectangular" height={160} sx={{ mb: 2 }} />
+        <Skeleton variant="rectangular" height={240} />
+      </Box>
     );
   }
 
   if (error || !data?.space) {
     return (
-      <section className="p-6">
-        <button
+      <Box sx={{ p: 3 }}>
+        <DsButton
+          variant="text" tone="neutral" size="small"
+          startIcon={<ArrowLeft size={14} />}
           onClick={() => navigate('/spaces')}
-          className="mb-4 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+          sx={{ mb: 2, ml: -1 }}
         >
-          <ArrowLeft className="h-3 w-3" /> Back to Spaces
-        </button>
-        <div className="card p-10 text-center text-sm text-red-500">Space not found.</div>
-      </section>
+          Back to Spaces
+        </DsButton>
+        <DsCard sx={{ textAlign: 'center' }}>
+          <Typography variant="body2" color="error.main">Space not found.</Typography>
+        </DsCard>
+      </Box>
     );
   }
 
-  const s: any           = data.space;
-  const stats            = data.stats ?? {};
-  const bookings: any[]  = data.bookings ?? [];
-  const vendor: any      = s.vendor ?? {};
-  const slots: any[]     = s.slots ?? [];
+  const s: any = data.space;
+  const stats = data.stats ?? {};
+  const bookings: any[] = data.bookings ?? [];
+  const vendor: any = s.vendor ?? {};
+  const slots: any[] = s.slots ?? [];
   const amenities: any[] = s.amenities ?? [];
-  const images: any[]    = s.images ?? [];
-  const statusCls        = APPROVAL_CLS[s.approvalStatus] ?? APPROVAL_CLS.PENDING_REVIEW;
+  const images: any[] = s.images ?? [];
 
   return (
-    <section className="space-y-5 p-6">
-      {/* ── Top bar ── */}
-      <div>
-        <button
-          onClick={() => navigate('/spaces')}
-          className="mb-3 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-        >
-          <ArrowLeft className="h-3 w-3" /> Back to Spaces
-        </button>
+    <Box sx={{ p: 3 }}>
+      <DsButton
+        variant="text" tone="neutral" size="small"
+        startIcon={<ArrowLeft size={14} />}
+        onClick={() => navigate('/spaces')}
+        sx={{ mb: 1.5, ml: -1 }}
+      >
+        Back to Spaces
+      </DsButton>
 
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold">{s.name}</h1>
-              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusCls}`}>
-                {s.approvalStatus === 'PENDING_REVIEW' ? 'Under Review' : s.approvalStatus}
-              </span>
-              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                s.isActive
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                  : 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
-              }`}>
-                {s.isActive ? 'Active' : 'Inactive'}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-slate-500">
-              Added {fmtDate(s.createdAt)} · Space ID <span className="font-mono">{s.id}</span>
-            </p>
-          </div>
+      <Stack
+        direction="row" alignItems="flex-start" justifyContent="space-between"
+        spacing={2} flexWrap="wrap" sx={{ mb: 2.5 }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+            <Typography variant="h3" fontWeight={700}>{s.name}</Typography>
+            <StatusChip tone={approvalTone(s.approvalStatus)}
+              label={s.approvalStatus === 'PENDING_REVIEW' ? 'Under Review' : s.approvalStatus} />
+            <StatusChip tone={s.isActive ? 'success' : 'neutral'} label={s.isActive ? 'Active' : 'Inactive'} />
+          </Stack>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            Added {fmtDate(s.createdAt)} · Space ID <Box component="span" sx={{ fontFamily: 'monospace' }}>{s.id}</Box>
+          </Typography>
+        </Box>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {s.approvalStatus === 'PENDING_REVIEW' && (
-              <>
-                <button
-                  onClick={() => approve.mutate()}
-                  disabled={approve.isPending}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> {approve.isPending ? 'Approving…' : 'Approve'}
-                </button>
-                <button
-                  onClick={() => setRejecting((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-800/50 dark:hover:bg-red-900/20"
-                >
-                  <XCircle className="h-3.5 w-3.5" /> Reject
-                </button>
-              </>
-            )}
-            <button
-              onClick={() => navigate(`/spaces/${s.id}/edit`)}
-              className="btn-ghost flex items-center gap-1.5 text-xs"
-            >
-              <Pencil className="h-3.5 w-3.5" /> Edit Space
-            </button>
-          </div>
-        </div>
+        <Stack direction="row" spacing={1} flexWrap="wrap">
+          {s.approvalStatus === 'PENDING_REVIEW' && (
+            <>
+              <DsButton tone="primary" size="small"
+                startIcon={<CheckCircle2 size={14} />}
+                onClick={() => approve.mutate()} disabled={approve.isPending}
+              >
+                {approve.isPending ? 'Approving...' : 'Approve'}
+              </DsButton>
+              <DsButton variant="outline" tone="danger" size="small"
+                startIcon={<XCircle size={14} />}
+                onClick={() => setRejecting((v) => !v)}
+              >
+                Reject
+              </DsButton>
+            </>
+          )}
+          <DsButton variant="text" tone="neutral" size="small"
+            startIcon={<Pencil size={14} />}
+            onClick={() => navigate(`/spaces/${s.id}/edit`)}
+          >
+            Edit Space
+          </DsButton>
+        </Stack>
+      </Stack>
 
-        {/* Reject reason (pending spaces) */}
-        {rejecting && (
-          <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-800/50 dark:bg-red-900/20">
-            <label className="mb-1 block text-xs font-medium text-red-700 dark:text-red-300">
-              Reason for rejection (shown to the vendor)
-            </label>
-            <textarea
-              className="input w-full text-sm"
-              rows={2}
+      {rejecting && (
+        <DsCard sx={{ mb: 2.5, borderColor: 'error.light', bgcolor: 'error.lighter' }}>
+          <FormRow label="Reason for rejection (shown to the vendor)">
+            <TextField
+              fullWidth multiline rows={2}
               value={rejectNote}
               onChange={(e) => setRejectNote(e.target.value)}
-              placeholder="e.g. Images unclear, address mismatch…"
+              placeholder="e.g. Images unclear, address mismatch..."
             />
-            <div className="mt-2 flex gap-2">
-              <button
-                onClick={() => reject.mutate()}
-                disabled={reject.isPending}
-                className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {reject.isPending ? 'Rejecting…' : 'Confirm Reject'}
-              </button>
-              <button onClick={() => { setRejecting(false); setRejectNote(''); }} className="btn-ghost text-xs">
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+          </FormRow>
+          <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+            <DsButton tone="danger" size="small"
+              onClick={() => reject.mutate()} disabled={reject.isPending}
+            >
+              {reject.isPending ? 'Rejecting...' : 'Confirm Reject'}
+            </DsButton>
+            <DsButton variant="text" tone="neutral" size="small"
+              onClick={() => { setRejecting(false); setRejectNote(''); }}
+            >
+              Cancel
+            </DsButton>
+          </Stack>
+        </DsCard>
+      )}
 
-      {/* ── Success confirmation after approving/rejecting changes ── */}
       {flash && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-300">
-          <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" /> {flash}</span>
-          <button onClick={() => setFlash(null)} className="text-xs font-medium hover:underline">Dismiss</button>
-        </div>
+        <DsCard sx={{ mb: 2.5, borderColor: 'success.light', bgcolor: 'success.lighter' }}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+            <Stack direction="row" alignItems="center" spacing={1}>
+              <CheckCircle2 size={16} />
+              <Typography variant="body2" color="success.dark">{flash}</Typography>
+            </Stack>
+            <DsButton variant="text" tone="neutral" size="small" onClick={() => setFlash(null)}>
+              Dismiss
+            </DsButton>
+          </Stack>
+        </DsCard>
       )}
 
-      {/* ── Pending vendor edits — current vs requested + approve/reject ── */}
       {s.pendingData && (
-        <div className="card overflow-hidden">
+        <DsCard sx={{ mb: 2.5 }} disableContentPadding>
           <PendingChanges space={s} requestedBy={s.vendor?.businessName ?? s.vendor?.user?.fullName} />
-          <div className="border-t border-slate-100 p-4 dark:border-slate-800">
+          <Box sx={{ borderTop: '1px solid', borderColor: 'divider', p: 2 }}>
             {rejectingEdits ? (
-              <div className="space-y-2">
-                <label className="block text-xs font-medium text-slate-500">
-                  Reason for rejecting these changes (optional, shown to the vendor)
-                </label>
-                <textarea
-                  className="input w-full text-sm"
-                  rows={2}
-                  value={editNote}
-                  onChange={(e) => setEditNote(e.target.value)}
-                  placeholder="e.g. Area mismatch, name not permitted…"
-                />
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => rejectEdits.mutate()}
-                    disabled={rejectEdits.isPending}
-                    className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
+              <Stack spacing={1}>
+                <FormRow label="Reason for rejecting these changes (optional, shown to the vendor)">
+                  <TextField
+                    fullWidth multiline rows={2}
+                    value={editNote}
+                    onChange={(e) => setEditNote(e.target.value)}
+                    placeholder="e.g. Area mismatch, name not permitted..."
+                  />
+                </FormRow>
+                <Stack direction="row" spacing={1} flexWrap="wrap">
+                  <DsButton tone="danger" size="small"
+                    onClick={() => rejectEdits.mutate()} disabled={rejectEdits.isPending}
                   >
-                    {rejectEdits.isPending ? 'Rejecting…' : 'Confirm Reject Changes'}
-                  </button>
-                  <button onClick={() => { setRejectingEdits(false); setEditNote(''); }} className="btn-ghost text-xs">
+                    {rejectEdits.isPending ? 'Rejecting...' : 'Confirm Reject Changes'}
+                  </DsButton>
+                  <DsButton variant="text" tone="neutral" size="small"
+                    onClick={() => { setRejectingEdits(false); setEditNote(''); }}
+                  >
                     Cancel
-                  </button>
-                </div>
-              </div>
+                  </DsButton>
+                </Stack>
+              </Stack>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => approveChanges.mutate()}
-                  disabled={approveChanges.isPending}
-                  className="btn-primary inline-flex items-center gap-1.5 text-xs"
+              <Stack direction="row" spacing={1} flexWrap="wrap">
+                <DsButton size="small"
+                  startIcon={<CheckCircle2 size={14} />}
+                  onClick={() => approveChanges.mutate()} disabled={approveChanges.isPending}
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> {approveChanges.isPending ? 'Approving…' : 'Approve Changes'}
-                </button>
-                <button
+                  {approveChanges.isPending ? 'Approving...' : 'Approve Changes'}
+                </DsButton>
+                <DsButton variant="outline" tone="danger" size="small"
+                  startIcon={<XCircle size={14} />}
                   onClick={() => setRejectingEdits(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-800/50 dark:hover:bg-red-900/20"
                 >
-                  <XCircle className="h-3.5 w-3.5" /> Reject Changes
-                </button>
-              </div>
+                  Reject Changes
+                </DsButton>
+              </Stack>
             )}
-          </div>
-        </div>
+          </Box>
+        </DsCard>
       )}
 
-      {/* ── Quick stats ── */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile icon={<Layers className="h-4 w-4 text-indigo-500" />} label="Slots" value={stats.slots ?? slots.length} />
-        <StatTile icon={<CalendarCheck className="h-4 w-4 text-emerald-500" />} label="Confirmed Bookings"
-                  value={stats.bookingsConfirmed ?? 0} sub={`${stats.bookingsTotal ?? 0} total`} />
-        <StatTile icon={<IndianRupee className="h-4 w-4 text-amber-500" />} label="Revenue" value={fmtINR(stats.revenue)} />
-        <StatTile icon={<Percent className="h-4 w-4 text-amber-500" />} label="Commission Owed"
-                  value={fmtINR(stats.commissionTotal)} sub={`${fmtINR(stats.commissionPending)} pending`} />
-      </div>
+      <Grid container spacing={2} sx={{ mb: 2.5 }} alignItems="stretch">
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Slots" value={stats.slots ?? slots.length}
+            icon={<Layers size={16} />} iconTone="primary" />
+        </Grid>
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Confirmed Bookings" value={stats.bookingsConfirmed ?? 0}
+            caption={`${stats.bookingsTotal ?? 0} total`}
+            icon={<CalendarCheck size={16} />} iconTone="secondary" />
+        </Grid>
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Revenue" value={fmtINR(stats.revenue)}
+            icon={<IndianRupee size={16} />} iconTone="warning" />
+        </Grid>
+        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Commission Owed" value={fmtINR(stats.commissionTotal)}
+            caption={`${fmtINR(stats.commissionPending)} pending`}
+            icon={<Percent size={16} />} iconTone="warning" />
+        </Grid>
+      </Grid>
 
-      {/* ── Commission ── */}
-      <div className="card border-amber-200 bg-amber-50/40 p-5 dark:border-amber-900/40 dark:bg-amber-900/10">
-        <div className="mb-3 flex items-center gap-2">
-          <Percent className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-          <h2 className="text-sm font-semibold">Commission on this Space</h2>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <StatTile icon={<Percent className="h-4 w-4 text-amber-500" />} label="Total Commission" value={fmtINR(stats.commissionTotal)} />
-          <StatTile icon={<CheckCircle2 className="h-4 w-4 text-emerald-500" />} label="Received" value={fmtINR(stats.commissionPaid)} />
-          <StatTile icon={<Clock className="h-4 w-4 text-red-500" />} label="Pending Collection" value={fmtINR(stats.commissionPending)} />
-        </div>
-      </div>
+      <DsCard
+        sx={{ mb: 2.5, bgcolor: 'warning.lighter', borderColor: 'warning.light' }}
+        title={
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <Percent size={16} color="var(--mui-palette-warning-dark, #b45309)" />
+            <Typography variant="subtitle2" fontWeight={700}>Commission on this Space</Typography>
+          </Stack>
+        }
+      >
+        <Grid container spacing={2} alignItems="stretch">
+          <Grid item xs={12} sm={4} sx={{ display: 'flex' }}>
+            <StatCard label="Total Commission" value={fmtINR(stats.commissionTotal)}
+              icon={<Percent size={16} />} iconTone="warning" />
+          </Grid>
+          <Grid item xs={12} sm={4} sx={{ display: 'flex' }}>
+            <StatCard label="Received" value={fmtINR(stats.commissionPaid)}
+              icon={<CheckCircle2 size={16} />} iconTone="secondary" />
+          </Grid>
+          <Grid item xs={12} sm={4} sx={{ display: 'flex' }}>
+            <StatCard label="Pending Collection" value={fmtINR(stats.commissionPending)}
+              icon={<Clock size={16} />} iconTone="error" />
+          </Grid>
+        </Grid>
+      </DsCard>
 
-      {/* ── Space + vendor details ── */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="card p-5">
-          <h2 className="mb-3 text-sm font-semibold">Space Details</h2>
-          <dl className="space-y-2 text-sm">
-            <DetailRow icon={<Building2 className="h-3.5 w-3.5" />} label="Name" value={s.name} />
-            <DetailRow icon={<MapPin className="h-3.5 w-3.5" />} label="Address" value={s.addressLine} multi />
-            <DetailRow icon={<Navigation className="h-3.5 w-3.5" />} label="Landmark" value={s.landmark} multi />
-            <DetailRow icon={<MapPin className="h-3.5 w-3.5" />} label="Area" value={s.area} />
-            <DetailRow icon={<MapPin className="h-3.5 w-3.5" />} label="City" value={s.city} />
-            <DetailRow icon={<MapPin className="h-3.5 w-3.5" />} label="District" value={s.district} />
-            <DetailRow icon={<MapPin className="h-3.5 w-3.5" />} label="State" value={s.state} />
-            <DetailRow icon={<Hash className="h-3.5 w-3.5" />} label="Pincode" value={s.pincode} mono />
-            <DetailRow
-              icon={<Navigation className="h-3.5 w-3.5" />}
-              label="Location"
-              value={
-                s.latitude != null && s.longitude != null ? (
-                  <a
+      <Grid container spacing={2} sx={{ mb: 2.5 }} alignItems="stretch">
+        <Grid item xs={12} lg={6} sx={{ display: 'flex' }}>
+          <DsCard title="Space Details" sx={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
+            <Stack spacing={1}>
+              <DetailRow icon={<Building2 size={13} />} label="Name" value={s.name} />
+              <DetailRow icon={<MapPin size={13} />} label="Address" value={s.addressLine} multi />
+              <DetailRow icon={<Navigation size={13} />} label="Landmark" value={s.landmark} multi />
+              <DetailRow icon={<MapPin size={13} />} label="Area" value={s.area} />
+              <DetailRow icon={<MapPin size={13} />} label="City" value={s.city} />
+              <DetailRow icon={<MapPin size={13} />} label="District" value={s.district} />
+              <DetailRow icon={<MapPin size={13} />} label="State" value={s.state} />
+              <DetailRow icon={<Hash size={13} />} label="Pincode" value={s.pincode} mono />
+              <DetailRow icon={<Navigation size={13} />} label="Location"
+                value={s.latitude != null && s.longitude != null ? (
+                  <Box component="a"
                     href={`https://www.google.com/maps/search/?api=1&query=${s.latitude},${s.longitude}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-brand-600 underline hover:text-brand-700 dark:text-brand-400"
+                    target="_blank" rel="noreferrer"
+                    sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: 'primary.main', textDecoration: 'underline' }}
                   >
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ExternalLink size={13} />
                     View on Google Maps
-                    <span className="ml-1 font-mono text-xs text-slate-400">
+                    <Typography component="span" variant="caption" color="text.disabled"
+                      sx={{ ml: 0.5, fontFamily: 'monospace' }}
+                    >
                       ({Number(s.latitude).toFixed(6)}, {Number(s.longitude).toFixed(6)})
-                    </span>
-                  </a>
-                ) : null
-              }
-            />
-            <DetailRow icon={<Building2 className="h-3.5 w-3.5" />} label="Description" value={s.description} multi />
-            {amenities.length > 0 && (
-              <DetailRow
-                icon={<Sparkles className="h-3.5 w-3.5" />}
-                label="Amenities"
-                value={
-                  <div className="flex flex-wrap gap-1.5">
-                    {amenities.map((a) => (
-                      <span key={a.amenity?.id ?? a.amenityId}
-                            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {a.amenity?.icon} {a.amenity?.name}
-                      </span>
-                    ))}
-                  </div>
-                }
+                    </Typography>
+                  </Box>
+                ) : null}
               />
-            )}
-          </dl>
-        </div>
+              <DetailRow icon={<Building2 size={13} />} label="Description" value={s.description} multi />
+              {amenities.length > 0 && (
+                <DetailRow icon={<Sparkles size={13} />} label="Amenities"
+                  value={
+                    <Stack direction="row" spacing={0.75} flexWrap="wrap">
+                      {amenities.map((a) => (
+                        <StatusChip key={a.amenity?.id ?? a.amenityId}
+                          tone="neutral"
+                          label={<Stack component="span" direction="row" alignItems="center" spacing={0.5}>
+                            {a.amenity?.icon}
+                            <span>{a.amenity?.name}</span>
+                          </Stack>}
+                        />
+                      ))}
+                    </Stack>
+                  }
+                />
+              )}
+            </Stack>
+          </DsCard>
+        </Grid>
 
-        <div className="card p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Vendor</h2>
-            {vendor.id && (
-              <button
+        <Grid item xs={12} lg={6} sx={{ display: 'flex' }}>
+          <DsCard
+            title="Vendor"
+            action={vendor.id ? (
+              <DsButton variant="text" tone="primary" size="small"
+                startIcon={<Store size={12} />}
                 onClick={() => navigate(`/vendors/${vendor.id}`)}
-                className="inline-flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400"
               >
-                <Store className="h-3 w-3" /> View vendor
-              </button>
-            )}
-          </div>
-          <dl className="space-y-2 text-sm">
-            <DetailRow icon={<Building2 className="h-3.5 w-3.5" />} label="Business" value={vendor.businessName} />
-            <DetailRow icon={<User className="h-3.5 w-3.5" />} label="Owner" value={vendor.user?.fullName} />
-            <DetailRow icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={vendor.user?.email} />
-            <DetailRow icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={vendor.contactPhone ?? vendor.user?.phone} />
-            <DetailRow icon={<MapPin className="h-3.5 w-3.5" />} label="Vendor address" value={vendor.address} multi />
-            <DetailRow icon={<CheckCircle2 className="h-3.5 w-3.5" />} label="Vendor status" value={vendor.status} />
-          </dl>
-        </div>
-      </div>
+                View vendor
+              </DsButton>
+            ) : undefined}
+            sx={{ width: '100%', display: 'flex', flexDirection: 'column' }}
+          >
+            <Stack spacing={1}>
+              <DetailRow icon={<Building2 size={13} />} label="Business" value={vendor.businessName} />
+              <DetailRow icon={<User size={13} />} label="Owner" value={vendor.user?.fullName} />
+              <DetailRow icon={<Mail size={13} />} label="Email" value={vendor.user?.email} />
+              <DetailRow icon={<Phone size={13} />} label="Phone" value={vendor.contactPhone ?? vendor.user?.phone} />
+              <DetailRow icon={<MapPin size={13} />} label="Vendor address" value={vendor.address} multi />
+              <DetailRow icon={<CheckCircle2 size={13} />} label="Vendor status" value={vendor.status} />
+            </Stack>
+          </DsCard>
+        </Grid>
+      </Grid>
 
-      {/* ── Images ── */}
-      <div className="card">
-        <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <ImageIcon className="h-4 w-4 text-brand-500" />
-          <h2 className="text-sm font-semibold">Photos <span className="text-slate-400">({images.length})</span></h2>
-        </div>
+      <DsCard
+        sx={{ mb: 2.5 }}
+        disableContentPadding
+        title={
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <ImageIcon size={16} color="var(--mui-palette-primary-main, #6366f1)" />
+            <Typography variant="subtitle2" fontWeight={700}>
+              Photos <Typography component="span" color="text.disabled">({images.length})</Typography>
+            </Typography>
+          </Stack>
+        }
+      >
         {images.length === 0 ? (
-          <div className="p-6 text-center text-sm text-slate-400">No photos uploaded for this space.</div>
+          <Box sx={{ p: 3, textAlign: 'center' }}>
+            <Typography variant="caption" color="text.disabled">No photos uploaded for this space.</Typography>
+          </Box>
         ) : (
-          <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4">
+          <Box sx={{ p: 2, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', lg: 'repeat(4, 1fr)' } }}>
             {images.map((img) => (
-              <a key={img.id} href={img.url} target="_blank" rel="noreferrer"
-                 className="group relative aspect-video overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
-                <img src={img.url} alt="" loading="lazy"
-                     className="h-full w-full object-cover transition group-hover:scale-105" />
-              </a>
+              <Box key={img.id} component="a" href={img.url} target="_blank" rel="noreferrer"
+                sx={{
+                  position: 'relative', aspectRatio: '16/9', overflow: 'hidden',
+                  borderRadius: 1, border: '1px solid', borderColor: 'divider',
+                }}
+              >
+                <Box component="img" src={img.url} alt="" loading="lazy"
+                  sx={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 200ms',
+                    '&:hover': { transform: 'scale(1.05)' } }}
+                />
+              </Box>
             ))}
-          </div>
+          </Box>
         )}
-      </div>
+      </DsCard>
 
-      {/* ── Slots ── */}
-      <div className="card">
-        <div className="border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold">Slots <span className="text-slate-400">({slots.length})</span></h2>
-        </div>
+      <DsCard
+        sx={{ mb: 2.5 }}
+        disableContentPadding
+        title={
+          <Typography variant="subtitle2" fontWeight={700}>
+            Slots <Typography component="span" color="text.disabled">({slots.length})</Typography>
+          </Typography>
+        }
+      >
         {slots.length === 0 ? (
-          <div className="p-6 text-center text-sm text-slate-400">No slots on this space yet.</div>
+          <Box sx={{ p: 3, textAlign: 'center' }}>
+            <Typography variant="caption" color="text.disabled">No slots on this space yet.</Typography>
+          </Box>
         ) : (
-          <div className="space-y-2 p-4">
+          <Stack spacing={1} sx={{ p: 2 }}>
             {slots.map((sl) => (
               <SlotManageRow key={sl.id} slot={sl} spaceId={String(id)} />
             ))}
-          </div>
+          </Stack>
         )}
 
-        {/* Add a slot directly (no approval needed) */}
-        <div className="border-t border-slate-100 p-4 dark:border-slate-800">
-          <p className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-400">Add New Slot</p>
-          <div className="grid gap-2 sm:grid-cols-5">
-            <input className="input text-sm" placeholder="Code (A1)" value={newSlot.code}
-                   onChange={(e) => setNewSlot((s) => ({ ...s, code: e.target.value }))} />
-            <select className="input text-sm" value={newSlot.vehicleType}
-                    onChange={(e) => setNewSlot((s) => ({ ...s, vehicleType: e.target.value }))}>
-              <option value="TWO_WHEELER">2-Wheeler</option>
-              <option value="FOUR_WHEELER">4-Wheeler</option>
-              <option value="HEAVY">Heavy</option>
-            </select>
-            <input className="input text-sm" type="number" min="0" placeholder="Hourly ₹" value={newSlot.hourlyPrice}
-                   onChange={(e) => setNewSlot((s) => ({ ...s, hourlyPrice: e.target.value }))} />
-            <input className="input text-sm" type="number" min="0" placeholder="Monthly ₹ (optional)" value={newSlot.monthlyPrice}
-                   onChange={(e) => setNewSlot((s) => ({ ...s, monthlyPrice: e.target.value }))} />
-            <button className="btn-primary text-sm"
-                    disabled={addSlot.isPending || !newSlot.code.trim() || newSlot.hourlyPrice.trim() === ''}
-                    onClick={() => addSlot.mutate()}>
-              {addSlot.isPending ? 'Adding…' : '+ Add Slot'}
-            </button>
-          </div>
-          {addSlot.isError && <p className="mt-1 text-xs text-red-500">Could not add slot. Check the code isn’t a duplicate.</p>}
-          <p className="mt-1 text-[10px] text-slate-400">
+        <Box sx={{ borderTop: '1px solid', borderColor: 'divider', p: 2 }}>
+          <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" sx={{ mb: 1 }}>
+            Add New Slot
+          </Typography>
+          <Grid container spacing={1}>
+            <Grid item xs={12} sm={6} md={2.4}>
+              <TextField size="small" fullWidth placeholder="Code (A1)" value={newSlot.code}
+                onChange={(e) => setNewSlot((s) => ({ ...s, code: e.target.value }))}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6} md={2.4}>
+              <Select
+                size="small" fullWidth value={newSlot.vehicleType}
+                onChange={(v) => setNewSlot((s) => ({ ...s, vehicleType: String(v) }))}
+                options={[
+                  { value: 'TWO_WHEELER', label: '2-Wheeler' },
+                  { value: 'FOUR_WHEELER', label: '4-Wheeler' },
+                  { value: 'HEAVY', label: 'Heavy' },
+                ]}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6} md={2.4}>
+              <TextField size="small" fullWidth type="number" placeholder="Hourly ₹"
+                value={newSlot.hourlyPrice}
+                onChange={(e) => setNewSlot((s) => ({ ...s, hourlyPrice: e.target.value }))}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6} md={2.4}>
+              <TextField size="small" fullWidth type="number" placeholder="Monthly ₹ (optional)"
+                value={newSlot.monthlyPrice}
+                onChange={(e) => setNewSlot((s) => ({ ...s, monthlyPrice: e.target.value }))}
+              />
+            </Grid>
+            <Grid item xs={12} md={2.4}>
+              <DsButton size="small" fullWidth
+                disabled={addSlot.isPending || !newSlot.code.trim() || newSlot.hourlyPrice.trim() === ''}
+                onClick={() => addSlot.mutate()}
+              >
+                {addSlot.isPending ? 'Adding...' : '+ Add Slot'}
+              </DsButton>
+            </Grid>
+          </Grid>
+          {addSlot.isError && (
+            <Typography variant="caption" color="error.main" display="block" sx={{ mt: 0.5 }}>
+              Could not add slot. Check the code isn't a duplicate.
+            </Typography>
+          )}
+          <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 0.5 }}>
             Added directly, no separate approval. Monthly = 30-day pass; leave blank to disable monthly bookings.
-          </p>
-        </div>
-      </div>
+          </Typography>
+        </Box>
+      </DsCard>
 
-      {/* ── Booking history ── */}
-      <div className="card">
-        <div className="border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold">
-            Booking History <span className="text-slate-400">({bookings.length} most recent)</span>
-          </h2>
-        </div>
+      <DsCard
+        disableContentPadding
+        title={
+          <Typography variant="subtitle2" fontWeight={700}>
+            Booking History <Typography component="span" color="text.disabled">({bookings.length} most recent)</Typography>
+          </Typography>
+        }
+      >
         {bookings.length === 0 ? (
-          <div className="p-6 text-center text-sm text-slate-400">No bookings on this space yet.</div>
+          <Box sx={{ p: 3, textAlign: 'center' }}>
+            <Typography variant="caption" color="text.disabled">No bookings on this space yet.</Typography>
+          </Box>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
+          <Box sx={{ overflowX: 'auto' }}>
+            <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+              <Box component="thead" sx={{ bgcolor: 'action.hover' }}>
                 <tr>
-                  <th>Reference</th><th>Booked On</th><th>Customer</th><th>Slot</th><th>Period</th>
-                  <th>Amount</th><th>Commission</th><th>Status</th>
+                  {['Reference', 'Booked On', 'Customer', 'Slot', 'Period', 'Amount', 'Commission', 'Status'].map((h) => (
+                    <Box key={h} component="th" sx={{ p: 1.25, textAlign: 'left', fontWeight: 600, fontSize: '0.75rem', color: 'text.secondary' }}>
+                      {h}
+                    </Box>
+                  ))}
                 </tr>
-              </thead>
-              <tbody>
+              </Box>
+              <Box component="tbody">
                 {bookings.map((b) => (
-                  <tr key={b.id}>
-                    <td className="font-mono text-xs">{b.reference}</td>
-                    <td className="whitespace-nowrap text-xs text-slate-500">{fmtDateTime(b.createdAt)}</td>
-                    <td className="text-sm">
-                      <p className="font-medium">{b.user?.fullName ?? b.guestName ?? 'Walk-in Guest'}</p>
+                  <Box component="tr" key={b.id} sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
+                    <Box component="td" sx={{ p: 1.25, fontFamily: 'monospace', fontSize: '0.75rem' }}>{b.reference}</Box>
+                    <Box component="td" sx={{ p: 1.25, whiteSpace: 'nowrap', fontSize: '0.75rem', color: 'text.secondary' }}>
+                      {fmtDateTime(b.createdAt)}
+                    </Box>
+                    <Box component="td" sx={{ p: 1.25 }}>
+                      <Typography variant="body2" fontWeight={600}>
+                        {b.user?.fullName ?? b.guestName ?? 'Walk-in Guest'}
+                      </Typography>
                       {(b.user?.phone ?? b.guestPhone) && (
-                        <p className="text-xs text-slate-400">{b.user?.phone ?? b.guestPhone}</p>
+                        <Typography variant="caption" color="text.disabled">{b.user?.phone ?? b.guestPhone}</Typography>
                       )}
-                    </td>
-                    <td className="text-sm">{b.slot?.code}</td>
-                    <td className="text-xs text-slate-500">
+                    </Box>
+                    <Box component="td" sx={{ p: 1.25 }}>{b.slot?.code}</Box>
+                    <Box component="td" sx={{ p: 1.25, fontSize: '0.75rem', color: 'text.secondary' }}>
                       {fmtDateTime(b.startAt)}<br />→ {fmtDateTime(b.endAt)}
-                    </td>
-                    <td className="font-semibold">{fmtINR(Number(b.totalAmount))}</td>
-                    <td className="text-sm">{fmtINR(Number(b.commissionAmount))}</td>
-                    <td>
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${BOOKING_CLS[b.status] ?? ''}`}>
-                        {b.status}
-                      </span>
-                    </td>
-                  </tr>
+                    </Box>
+                    <Box component="td" sx={{ p: 1.25, fontWeight: 700 }}>{fmtINR(Number(b.totalAmount))}</Box>
+                    <Box component="td" sx={{ p: 1.25 }}>{fmtINR(Number(b.commissionAmount))}</Box>
+                    <Box component="td" sx={{ p: 1.25 }}>
+                      <StatusChip tone={bookingTone(b.status)} label={b.status} />
+                    </Box>
+                  </Box>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </Box>
+            </Box>
+          </Box>
         )}
-      </div>
-    </section>
+      </DsCard>
+    </Box>
+  );
+};
+
+export default function SpaceDetailsPage() {
+  return (
+    <DesignSystemProvider mode="light">
+      <ToastProvider>
+        <SpaceDetailsPageBody />
+      </ToastProvider>
+    </DesignSystemProvider>
   );
 }
-
-const VT_LABELS: Record<string, string> = { TWO_WHEELER: '2-Wheeler', FOUR_WHEELER: '4-Wheeler', HEAVY: 'Heavy' };
-
-// Editable slot row for the space details page (edit + activate/deactivate).
-const SlotManageRow = ({ slot, spaceId }: { slot: any; spaceId: string }) => {
-  const qc = useQueryClient();
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['space-details', spaceId] });
-  const [editing, setEditing]         = useState(false);
-  const [code, setCode]               = useState(slot.code);
-  const [vehicleType, setVehicleType] = useState(slot.vehicleType === 'CAR' ? 'FOUR_WHEELER' : slot.vehicleType);
-  const [hourly, setHourly]           = useState(String(slot.hourlyPrice));
-  const [monthly, setMonthly]         = useState(slot.monthlyPrice != null ? String(slot.monthlyPrice) : '');
-
-  const save = useMutation({
-    mutationFn: () => api.patch(`/admin/slots/${slot.id}`, {
-      code: code.trim(), vehicleType,
-      hourlyPrice: Number(hourly),
-      monthlyPrice: monthly.trim() === '' ? null : Number(monthly),
-    }),
-    onSuccess: () => { invalidate(); setEditing(false); },
-  });
-  const toggle = useMutation({
-    mutationFn: () => api.patch(`/admin/slots/${slot.id}/status`, { status: slot.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }),
-    onSuccess: invalidate,
-  });
-
-  return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-700">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-        <div className="min-w-0">
-          <span className="font-mono text-sm font-semibold">{slot.code}</span>
-          <span className="ml-2 text-xs text-slate-400">
-            {VT_LABELS[slot.vehicleType] ?? slot.vehicleType} · {fmtINR(Number(slot.hourlyPrice))}/hr
-            {slot.monthlyPrice != null && Number(slot.monthlyPrice) > 0 && <> · {fmtINR(Number(slot.monthlyPrice))}/mo</>}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-            slot.status === 'ACTIVE'
-              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-              : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-          }`}>{slot.status}</span>
-          <button onClick={() => toggle.mutate()} disabled={toggle.isPending} className="btn-ghost text-xs">
-            {slot.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-          </button>
-          <button onClick={() => setEditing((e) => !e)} className="btn-ghost inline-flex items-center gap-1 text-xs">
-            <Pencil className="h-3 w-3" /> Edit
-          </button>
-        </div>
-      </div>
-      {editing && (
-        <div className="border-t border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/40">
-          <div className="grid gap-2 sm:grid-cols-4">
-            <input className="input text-sm" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Code" />
-            <select className="input text-sm" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
-              <option value="TWO_WHEELER">2-Wheeler</option>
-              <option value="FOUR_WHEELER">4-Wheeler</option>
-              <option value="HEAVY">Heavy</option>
-            </select>
-            <input className="input text-sm" type="number" min="0" value={hourly} onChange={(e) => setHourly(e.target.value)} placeholder="Hourly ₹" />
-            <input className="input text-sm" type="number" min="0" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="Monthly ₹ (optional)" />
-          </div>
-          <div className="mt-2 flex gap-2">
-            <button className="btn-primary text-xs" disabled={save.isPending || !code.trim() || hourly.trim() === ''} onClick={() => save.mutate()}>
-              {save.isPending ? 'Saving…' : 'Save'}
-            </button>
-            <button className="btn-ghost text-xs" onClick={() => setEditing(false)}>Cancel</button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-const StatTile = ({
-  icon, label, value, sub,
-}: { icon: React.ReactNode; label: string; value: number | string; sub?: string }) => (
-  <div className="card p-4">
-    <div className="flex items-center gap-2">
-      {icon}
-      <span className="text-xs font-medium text-slate-500">{label}</span>
-    </div>
-    <div className="mt-1 text-xl font-bold">{value}</div>
-    {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
-  </div>
-);
-
-const DetailRow = ({
-  icon, label, value, mono, multi,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value?: React.ReactNode;
-  mono?: boolean;
-  multi?: boolean;
-}) => {
-  if (value == null || value === '') return null;
-  return (
-    <div className={`flex ${multi ? 'items-start' : 'items-center'} gap-2`}>
-      <span className="flex w-32 shrink-0 items-center gap-1.5 text-xs text-slate-400">
-        {icon} {label}
-      </span>
-      <span className={`min-w-0 flex-1 break-words text-slate-700 dark:text-slate-200 ${mono ? 'font-mono text-xs' : ''}`}>
-        {value}
-      </span>
-    </div>
-  );
-};

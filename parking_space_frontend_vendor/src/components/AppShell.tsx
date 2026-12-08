@@ -1,143 +1,101 @@
-import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
-  Menu,
-  X,
-  LayoutDashboard,
-  MapPin,
-  CalendarCheck,
-  Building2,
-  Percent,
-  Sun,
-  Moon,
-  Inbox,
-} from 'lucide-react';
+  AppShell as DsAppShell,
+  Box, Stack, Typography, IconButton,
+  DesignSystemProvider, ToastProvider,
+  type NavItem,
+} from '@ps/ui/mui';
+import DashboardRoundedIcon from '@mui/icons-material/esm/DashboardRounded';
+import PlaceRoundedIcon from '@mui/icons-material/esm/PlaceRounded';
+import InboxRoundedIcon from '@mui/icons-material/esm/InboxRounded';
+import EventAvailableRoundedIcon from '@mui/icons-material/esm/EventAvailableRounded';
+import PercentRoundedIcon from '@mui/icons-material/esm/PercentRounded';
+import BusinessRoundedIcon from '@mui/icons-material/esm/BusinessRounded';
+import LightModeRoundedIcon from '@mui/icons-material/esm/LightModeRounded';
+import DarkModeRoundedIcon from '@mui/icons-material/esm/DarkModeRounded';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { useTheme } from '@/store/theme';
-import { cn } from '@/lib/cn';
 import { BRAND_NAME, LOGO_URL } from '@/lib/config';
 
-const NAV: { to: string; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/spaces', label: 'Parking Spaces', icon: MapPin },
-  { to: '/my-requests', label: 'My Requests', icon: Inbox },
-  { to: '/bookings', label: 'Bookings', icon: CalendarCheck },
-  { to: '/commissions', label: 'Commissions', icon: Percent },
-  { to: '/profile', label: 'Profile', icon: Building2 },
+type NavDef = { to: string; label: string; icon: React.ReactNode };
+
+const NAV: NavDef[] = [
+  { to: '/',            label: 'Dashboard',       icon: <DashboardRoundedIcon fontSize="small" /> },
+  { to: '/spaces',      label: 'Parking Spaces',  icon: <PlaceRoundedIcon fontSize="small" /> },
+  { to: '/my-requests', label: 'My Requests',     icon: <InboxRoundedIcon fontSize="small" /> },
+  { to: '/bookings',    label: 'Bookings',        icon: <EventAvailableRoundedIcon fontSize="small" /> },
+  { to: '/commissions', label: 'Commissions',     icon: <PercentRoundedIcon fontSize="small" /> },
+  { to: '/profile',     label: 'Profile',         icon: <BusinessRoundedIcon fontSize="small" /> },
 ];
 
-export const AppShell = ({ children }: { children: React.ReactNode }) => {
-  const [mobileOpen, setMobileOpen] = useState(false);
+const Brand = () => (
+  <Stack
+    component={Link}
+    to="/"
+    direction="row"
+    alignItems="center"
+    spacing={1}
+    sx={{ textDecoration: 'none', color: 'text.primary' }}
+    aria-label={`${BRAND_NAME} Vendor Portal`}
+  >
+    <Box
+      component="img"
+      src={LOGO_URL}
+      alt=""
+      sx={{ height: 32, width: 'auto', objectFit: 'contain' }}
+      loading="eager"
+    />
+    <Stack sx={{ lineHeight: 1.1 }}>
+      <Typography variant="subtitle2" fontWeight={700}>{BRAND_NAME}</Typography>
+      <Typography variant="caption" color="text.secondary">Vendor Portal</Typography>
+    </Stack>
+  </Stack>
+);
+
+const ShellBody = ({ children }: { children: React.ReactNode }) => {
+  const nav = useNavigate();
+  const loc = useLocation();
   const { theme, toggle } = useTheme();
 
-  useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [mobileOpen]);
+  const items: NavItem[] = NAV.map((n) => ({
+    key: n.to,
+    label: n.label,
+    icon: n.icon,
+    active: n.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(n.to),
+    onClick: () => nav(n.to),
+  }));
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/80">
-        <div className="flex h-14 items-center gap-3 px-3 sm:px-4">
-          {/* LEFT: menu toggle (mobile) + brand */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-label="Toggle navigation"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 md:hidden"
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-          <Link to="/" className="flex items-center gap-2" aria-label={`${BRAND_NAME} Vendor Portal`}>
-            <img
-              src={LOGO_URL}
-              alt={BRAND_NAME}
-              className="h-8 w-auto object-contain"
-              loading="eager"
-              decoding="async"
-            />
-            <span className="hidden text-sm font-semibold text-slate-500 sm:inline">Vendor</span>
-          </Link>
-          <div className="flex-1" />
-          {/* RIGHT: theme + profile */}
-          <button
-            type="button"
+    <DsAppShell
+      brand={<Brand />}
+      nav={items}
+      sidebarWidth={248}
+      headerRight={
+        <Stack direction="row" alignItems="center" spacing={1}>
+          <IconButton
             onClick={toggle}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition"
+            size="small"
           >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+            {theme === 'dark' ? <LightModeRoundedIcon fontSize="small" /> : <DarkModeRoundedIcon fontSize="small" />}
+          </IconButton>
           <ProfileMenu />
-        </div>
-      </header>
-
-      <div className="flex flex-1">
-        <aside className="hidden w-60 shrink-0 border-r border-slate-200/70 p-4 dark:border-slate-800/70 md:block">
-          <SidebarNav onNavigate={() => {}} />
-        </aside>
-
-        <div
-          className={cn('fixed inset-0 z-40 md:hidden transition', mobileOpen ? 'visible' : 'invisible')}
-          aria-hidden={!mobileOpen}
-        >
-          <div
-            onClick={() => setMobileOpen(false)}
-            className={cn(
-              'absolute inset-0 bg-slate-950/40 backdrop-blur-sm transition-opacity',
-              mobileOpen ? 'opacity-100' : 'opacity-0',
-            )}
-          />
-          <aside
-            className={cn(
-              'absolute left-0 top-0 h-full w-72 max-w-[85%] border-r border-slate-200/70 bg-white p-4 shadow-2xl transition-transform dark:border-slate-800/70 dark:bg-slate-950',
-              mobileOpen ? 'translate-x-0' : '-translate-x-full',
-            )}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <span className="font-display text-lg font-bold">Menu</span>
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close navigation"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <SidebarNav onNavigate={() => setMobileOpen(false)} />
-          </aside>
-        </div>
-
-        <main className="flex-1 overflow-auto">{children}</main>
-      </div>
-    </div>
+        </Stack>
+      }
+    >
+      {children}
+    </DsAppShell>
   );
 };
 
-const SidebarNav = ({ onNavigate }: { onNavigate: () => void }) => (
-  <nav className="space-y-1 text-sm">
-    {NAV.map(({ to, label, icon: Icon }) => (
-      <NavLink
-        key={to}
-        to={to}
-        end
-        onClick={onNavigate}
-        className={({ isActive }) =>
-          cn(
-            'flex items-center gap-3 rounded-xl px-3 py-2 transition',
-            'hover:bg-slate-100 dark:hover:bg-slate-800/70',
-            isActive &&
-              'bg-gradient-to-r from-brand-500/10 to-transparent font-semibold text-brand-700 dark:text-brand-300',
-          )
-        }
-      >
-        <Icon className="h-4 w-4" />
-        {label}
-      </NavLink>
-    ))}
-  </nav>
+/**
+ * Wraps the authenticated vendor portal: MUI AppShell (sidebar + header) with
+ * the vendor nav, brand block, theme toggle and profile menu in the header.
+ */
+export const AppShell = ({ children }: { children: React.ReactNode }) => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <ShellBody>{children}</ShellBody>
+    </ToastProvider>
+  </DesignSystemProvider>
 );

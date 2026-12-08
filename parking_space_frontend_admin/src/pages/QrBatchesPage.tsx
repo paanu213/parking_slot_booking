@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, Copy, Download, FileText, Layers, Plus, Printer, QrCode, Search, Unlink, X } from 'lucide-react';
+import {
+  Ban, Check, Copy, Download, FileText, Layers, Plus, Printer, QrCode, Unlink,
+} from 'lucide-react';
 import QRCodeLib from 'qrcode';
 import JSZip from 'jszip';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  StatusChip, TextField, Select, FormRow, Modal,
+  DataTable, type ColumnDef,
+  Stack, Box, Typography, Grid,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { statusCls, fmtDateTime, errMsg } from '@/lib/qrCallingFormat';
@@ -22,282 +31,6 @@ interface StickerRow {
 
 const STICKER_STATUS = ['UNCLAIMED', 'CLAIMED', 'DISABLED'] as const;
 
-/**
- * Print-run generation + individual sticker lookup/lifecycle (disable,
- * unbind). Separate from Sticker Orders (fulfilment) and Registrations
- * (order funnel) — this page is about the physical inventory itself.
- */
-export default function QrBatchesPage() {
-  const qc = useQueryClient();
-  const [label, setLabel] = useState('');
-  const [quantity, setQuantity] = useState(100);
-  const [note, setNote] = useState('');
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState('');
-  const [qrBatch, setQrBatch] = useState<{ id: string; label: string } | null>(null);
-
-  const batches = useQuery<{ items: BatchRow[] }>({
-    queryKey: ['admin-qr-batches'],
-    queryFn: async () => (await api.get('/admin/qr/batches')).data,
-  });
-
-  const stickers = useQuery<{ items: StickerRow[] }>({
-    queryKey: ['admin-qr-stickers', q, status],
-    queryFn: async () => (await api.get('/admin/qr/stickers', { params: { q: q || undefined, status: status || undefined } })).data,
-    enabled: q.trim().length > 0 || status !== '',
-  });
-
-  const generate = useMutation({
-    mutationFn: () => api.post('/admin/qr/batches', { label: label.trim(), quantity, note: note.trim() || undefined }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin-qr-batches'] });
-      setLabel(''); setNote(''); setQuantity(100);
-    },
-  });
-
-  const markPrinted = useMutation({
-    mutationFn: ({ id, printed }: { id: string; printed: boolean }) =>
-      api.patch(`/admin/qr/batches/${id}`, { markPrinted: printed }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-qr-batches'] }),
-  });
-
-  const unbind = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason?: string }) => api.post(`/admin/qr/stickers/${id}/unbind`, { reason }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-qr-stickers'] }),
-    onError: (e) => alert(errMsg(e, 'Could not unbind this sticker')),
-  });
-
-  const toggleDisabled = useMutation({
-    mutationFn: ({ id, disabled, reason }: { id: string; disabled: boolean; reason?: string }) =>
-      api.patch(`/admin/qr/stickers/${id}/disable`, { disabled, reason }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-qr-stickers'] }),
-    // e.g. re-enabling a replaced code while the car already has a live one
-    onError: (e) => alert(errMsg(e, 'Could not change this sticker')),
-  });
-
-  const exportCsv = async (id: string, batchLabel: string) => {
-    const res = await api.get(`/admin/qr/batches/${id}/export`, { responseType: 'blob' });
-    const url = URL.createObjectURL(res.data as Blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `qr-batch-${batchLabel.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
-  const downloadStickerPdf = async (id: string, batchLabel: string) => {
-    setPdfBusyId(id);
-    try {
-      const res = await api.get(`/admin/qr/batches/${id}/sticker-pdf`, { responseType: 'blob' });
-      const url = URL.createObjectURL(res.data as Blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `qr-stickers-${batchLabel.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } finally {
-      setPdfBusyId(null);
-    }
-  };
-
-  return (
-    <section className="space-y-5 p-6">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800">
-          <Layers className="h-5 w-5 text-slate-600 dark:text-slate-300" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold">QR Batches</h1>
-          <p className="mt-1 text-sm text-slate-500">Print runs and individual sticker lookup/lifecycle.</p>
-        </div>
-      </div>
-
-      {/* Generate a batch */}
-      <div className="card p-4">
-        <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-200">Generate a print run</h2>
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500">Label</label>
-            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Pilot Sept 2026" className="input w-56" />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500">Quantity</label>
-            <input
-              type="number" min={1} max={2000}
-              value={quantity}
-              onChange={(e) => setQuantity(Math.max(1, Math.min(2000, Number(e.target.value) || 0)))}
-              className="input w-28"
-            />
-          </div>
-          <div className="min-w-[180px] flex-1">
-            <label className="mb-1 block text-xs font-medium text-slate-500">Note (optional)</label>
-            <input value={note} onChange={(e) => setNote(e.target.value)} className="input w-full" />
-          </div>
-          <button
-            type="button"
-            onClick={() => generate.mutate()}
-            disabled={!label.trim() || generate.isPending}
-            className="btn-primary gap-1.5"
-          >
-            <Plus className="h-4 w-4" /> {generate.isPending ? 'Generating…' : 'Generate'}
-          </button>
-        </div>
-        {generate.isError && <p className="mt-2 text-xs text-rose-600">{errMsg(generate.error, 'Could not generate the batch.')}</p>}
-      </div>
-
-      {/* Batches */}
-      <div className="card overflow-x-auto">
-        <table className="table">
-          <thead>
-            <tr><th>Label</th><th>Qty</th><th>Unclaimed</th><th>Claimed</th><th>Disabled</th><th>Created</th><th>Printed</th><th /></tr>
-          </thead>
-          <tbody>
-            {batches.isLoading ? (
-              <tr><td colSpan={8} className="py-6 text-center text-slate-400">Loading…</td></tr>
-            ) : (batches.data?.items ?? []).length === 0 ? (
-              <tr><td colSpan={8} className="py-6 text-center text-slate-400">No batches yet.</td></tr>
-            ) : (
-              batches.data!.items.map((b) => (
-                <tr key={b.id}>
-                  <td className="font-medium">{b.label}{b.note && <span className="block text-xs text-slate-400">{b.note}</span>}</td>
-                  <td>{b.quantity}</td>
-                  <td>{b.unclaimed}</td>
-                  <td>{b.claimed}</td>
-                  <td>{b.disabled}</td>
-                  <td className="text-xs text-slate-400">{fmtDateTime(b.createdAt)}</td>
-                  <td className="text-xs">
-                    {b.printedAt
-                      ? <span className="text-emerald-600">{fmtDateTime(b.printedAt)}</span>
-                      : <span className="text-slate-400">-</span>}
-                  </td>
-                  <td className="text-right">
-                    <div className="flex justify-end gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setQrBatch({ id: b.id, label: b.label })}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline"
-                      >
-                        <QrCode className="h-3 w-3" /> QR codes
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => exportCsv(b.id, b.label)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:underline"
-                      >
-                        <Download className="h-3 w-3" /> CSV
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => downloadStickerPdf(b.id, b.label)}
-                        disabled={pdfBusyId === b.id}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:underline disabled:opacity-50"
-                      >
-                        <FileText className="h-3 w-3" /> {pdfBusyId === b.id ? 'Generating…' : 'Sticker PDF'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => markPrinted.mutate({ id: b.id, printed: !b.printedAt })}
-                        disabled={markPrinted.isPending}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:underline disabled:opacity-50"
-                      >
-                        <Printer className="h-3 w-3" /> {b.printedAt ? 'Unmark' : 'Mark printed'}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Sticker lookup */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Find a sticker</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Token or plate number" className="input w-72 pl-9" />
-          </div>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="input w-40">
-            <option value="">Any status</option>
-            {STICKER_STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
-
-        {(q.trim() || status) && (
-          <div className="card overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr><th>Token</th><th>Batch</th><th>Status</th><th>Bound to</th><th>Claimed</th><th /></tr>
-              </thead>
-              <tbody>
-                {stickers.isLoading ? (
-                  <tr><td colSpan={6} className="py-6 text-center text-slate-400">Loading…</td></tr>
-                ) : (stickers.data?.items ?? []).length === 0 ? (
-                  <tr><td colSpan={6} className="py-6 text-center text-slate-400">No stickers match.</td></tr>
-                ) : (
-                  stickers.data!.items.map((s) => (
-                    <tr key={s.id}>
-                      <td className="font-mono text-xs">{s.token}</td>
-                      <td className="text-xs text-slate-500">{s.batchLabel}</td>
-                      <td>
-                        <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(s.status))}>{s.status}</span>
-                        {s.status === 'DISABLED' && s.disabledReason && <span className="mt-0.5 block max-w-[220px] text-[11px] text-slate-400">{s.disabledReason}</span>}
-                      </td>
-                      <td>
-                        {s.plate
-                          ? <><span className="font-mono">{s.plate}</span><span className="block text-xs text-slate-400">{s.ownerEmail}</span></>
-                          : <span className="text-slate-400">-</span>}
-                      </td>
-                      <td className="text-xs text-slate-400">{s.claimedAt ? fmtDateTime(s.claimedAt) : '-'}</td>
-                      <td className="text-right">
-                        <div className="flex justify-end gap-3">
-                          {s.status === 'CLAIMED' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const reason = prompt(`Unbind ${s.token} from ${s.plate}? Scans stop reaching this car until it's set up again (only by the customer of its order). Reason:`);
-                                if (reason !== null) unbind.mutate({ id: s.id, reason: reason.trim() || undefined });
-                              }}
-                              disabled={unbind.isPending}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 hover:underline disabled:opacity-50"
-                            >
-                              <Unlink className="h-3 w-3" /> Unbind
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (s.status === 'DISABLED') { toggleDisabled.mutate({ id: s.id, disabled: false }); return; }
-                              const reason = prompt(s.status === 'CLAIMED'
-                                ? `Disable ${s.token}? ${s.plate} stops answering scans of this code. Reason:`
-                                : `Disable ${s.token}? It can't be set up while disabled. Reason:`);
-                              if (reason !== null) toggleDisabled.mutate({ id: s.id, disabled: true, reason: reason.trim() || undefined });
-                            }}
-                            disabled={toggleDisabled.isPending}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline disabled:opacity-50"
-                          >
-                            <Ban className="h-3 w-3" /> {s.status === 'DISABLED' ? 'Enable' : 'Disable'}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {qrBatch && <BatchQrModal batch={qrBatch} onClose={() => setQrBatch(null)} />}
-    </section>
-  );
-}
-
-// ── QR code viewer / downloader for a batch ─────────────────────────────────
 const slug = (s: string) => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-+|-+$/g, '');
 const PREVIEW_LIMIT = 120;
 
@@ -312,11 +45,11 @@ interface BatchToken {
   vehicle: { plate: string; type: 'CAR' | 'BIKE' } | null;
 }
 
-const USAGE_META: Record<Usage, { label: string; cls: string }> = {
-  USED:       { label: 'Used',       cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' },
-  DISPATCHED: { label: 'Dispatched', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300' },
-  UNUSED:     { label: 'Unused',     cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
-  DISABLED:   { label: 'Disabled',   cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' },
+const USAGE_META: Record<Usage, { label: string; tone: 'success' | 'warning' | 'neutral' | 'danger' }> = {
+  USED:       { label: 'Used',       tone: 'success' },
+  DISPATCHED: { label: 'Dispatched', tone: 'warning' },
+  UNUSED:     { label: 'Unused',     tone: 'neutral' },
+  DISABLED:   { label: 'Disabled',   tone: 'danger'  },
 };
 const USAGE_FILTERS: ('ALL' | Usage)[] = ['ALL', 'USED', 'DISPATCHED', 'UNUSED', 'DISABLED'];
 
@@ -390,117 +123,428 @@ const BatchQrModal = ({ batch, onClose }: { batch: { id: string; label: string }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-          <div>
-            <h2 className="text-sm font-bold">QR codes, {batch.label}</h2>
-            <p className="text-xs text-slate-400">
-              {isLoading ? 'Loading…' : `${items.length} codes`}
-              {!isLoading && !allReady && items.length > 0 && ` · rendering ${rendered}/${items.length}`}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={downloadZip}
-              disabled={!allReady || busy === 'zip'}
-              className="btn-primary gap-1.5 text-xs disabled:opacity-50"
+    <Modal
+      open onClose={onClose}
+      maxWidth="md"
+      title={
+        <Box>
+          <Typography variant="subtitle2" fontWeight={700}>QR codes, {batch.label}</Typography>
+          <Typography variant="caption" color="text.disabled">
+            {isLoading ? 'Loading...' : `${items.length} codes`}
+            {!isLoading && !allReady && items.length > 0 && ` · rendering ${rendered}/${items.length}`}
+          </Typography>
+        </Box>
+      }
+      footer={
+        <Stack direction="row" spacing={1} justifyContent="flex-end" width="100%">
+          <DsButton
+            size="small"
+            startIcon={<Download size={14} />}
+            disabled={!allReady || busy === 'zip'}
+            onClick={downloadZip}
+          >
+            {busy === 'zip' ? 'Zipping...' : 'Download all (PNG ZIP)'}
+          </DsButton>
+          <DsButton
+            variant="outline" tone="neutral" size="small"
+            startIcon={<Printer size={14} />}
+            disabled={!allReady}
+            onClick={printSheet}
+          >
+            Print sheet
+          </DsButton>
+        </Stack>
+      }
+    >
+      <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ mb: 2 }}>
+        {USAGE_FILTERS.map((f) => {
+          const n = f === 'ALL' ? items.length : counts[f] ?? 0;
+          const active = usageFilter === f;
+          return (
+            <DsButton
+              key={f}
+              size="small"
+              variant={active ? 'solid' : 'outline'}
+              tone={active ? 'primary' : 'neutral'}
+              onClick={() => setUsageFilter(f)}
             >
-              <Download className="h-3.5 w-3.5" /> {busy === 'zip' ? 'Zipping…' : 'Download all (PNG ZIP)'}
-            </button>
-            <button
-              type="button"
-              onClick={printSheet}
-              disabled={!allReady}
-              className="btn-ghost gap-1.5 text-xs disabled:opacity-50"
+              {f === 'ALL' ? 'All' : USAGE_META[f].label} · {n}
+            </DsButton>
+          );
+        })}
+      </Stack>
+
+      {shownItems.length === 0 && !isLoading && (
+        <Typography variant="body2" color="text.disabled" align="center" sx={{ py: 4 }}>
+          No codes in this group.
+        </Typography>
+      )}
+
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(4, 1fr)' } }}>
+        {shownItems.slice(0, PREVIEW_LIMIT).map((it) => {
+          const png = pngByToken.get(it.token);
+          return (
+            <Box key={it.token}
+              sx={{
+                borderRadius: 1.5, p: 1, textAlign: 'center',
+                border: '1px solid',
+                borderColor: it.usage === 'USED' ? 'success.light' : 'divider',
+              }}
             >
-              <Printer className="h-3.5 w-3.5" /> Print sheet
-            </button>
-            <button onClick={onClose} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5 border-b border-slate-200 px-5 py-2.5 dark:border-slate-800">
-          {USAGE_FILTERS.map((f) => {
-            const n = f === 'ALL' ? items.length : counts[f] ?? 0;
-            return (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setUsageFilter(f)}
-                className={cn(
-                  'rounded-full px-3 py-1 text-xs font-semibold transition',
-                  usageFilter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300',
-                )}
-              >
-                {f === 'ALL' ? 'All' : USAGE_META[f].label} · {n}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="overflow-y-auto p-5">
-          {shownItems.length === 0 && !isLoading && <p className="py-8 text-center text-sm text-slate-400">No codes in this group.</p>}
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-            {shownItems.slice(0, PREVIEW_LIMIT).map((it) => {
-              const png = pngByToken.get(it.token);
-              return (
-                <div key={it.token} className={cn('rounded-xl border p-2 text-center', it.usage === 'USED' ? 'border-emerald-200 dark:border-emerald-500/30' : 'border-slate-200 dark:border-slate-700')}>
-                  <span className={cn('mb-1.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', USAGE_META[it.usage].cls)}>
-                    {USAGE_META[it.usage].label}
-                  </span>
-                  {png
-                    ? <img src={png} alt={it.token} className="mx-auto aspect-square w-full max-w-[150px]" />
-                    : <div className="mx-auto aspect-square w-full max-w-[150px] animate-pulse rounded bg-slate-100 dark:bg-slate-800" />}
-                  <div className="mt-1 flex items-center justify-center gap-1">
-                    <p className="break-all font-mono text-[10px] text-slate-400">{it.token}</p>
-                    <button
-                      type="button"
-                      onClick={() => copyToken(it.token)}
-                      title="Copy QR code ID"
-                      className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-300"
-                    >
-                      {copiedToken === it.token ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                    </button>
-                  </div>
-                  {it.customer && (
-                    <div className="mt-1.5 rounded-lg bg-slate-50 px-2 py-1.5 text-left text-[11px] leading-snug dark:bg-slate-800/60">
-                      {it.vehicle && (
-                        <p className="font-mono font-semibold text-slate-800 dark:text-slate-100">
-                          {it.vehicle.plate} <span className="font-sans font-normal text-slate-400">· {it.vehicle.type === 'BIKE' ? 'Bike' : 'Car'}</span>
-                        </p>
-                      )}
-                      <p className="truncate text-slate-600 dark:text-slate-300" title={it.customer.email}>{it.customer.email}</p>
-                      <p className="text-slate-600 dark:text-slate-300">{it.customer.mobile}</p>
-                      <p className="mt-0.5 text-slate-400">
-                        {it.usage === 'USED' ? `Linked ${it.linkedAt ? fmtDateTime(it.linkedAt) : ''}` : `Dispatched ${it.dispatchedAt ? fmtDateTime(it.dispatchedAt) : ''}, not set up yet`}
-                      </p>
-                    </div>
+              <StatusChip tone={USAGE_META[it.usage].tone} label={USAGE_META[it.usage].label} />
+              {png
+                ? <Box component="img" src={png} alt={it.token} sx={{ display: 'block', mx: 'auto', mt: 1, aspectRatio: '1', width: '100%', maxWidth: 150 }} />
+                : <Box sx={{ mx: 'auto', mt: 1, aspectRatio: '1', width: '100%', maxWidth: 150, bgcolor: 'action.hover', borderRadius: 0.5 }} />
+              }
+              <Stack direction="row" alignItems="center" justifyContent="center" spacing={0.5} sx={{ mt: 0.5 }}>
+                <Typography variant="caption" sx={{ fontFamily: 'monospace', fontSize: '0.625rem', color: 'text.disabled', wordBreak: 'break-all' }}>
+                  {it.token}
+                </Typography>
+                <DsButton variant="text" tone="neutral" size="small"
+                  onClick={() => copyToken(it.token)}
+                  title="Copy QR code ID"
+                  sx={{ minWidth: 0, p: 0.25 }}
+                >
+                  {copiedToken === it.token
+                    ? <Check size={12} color="var(--mui-palette-success-main, #10b981)" />
+                    : <Copy size={12} />}
+                </DsButton>
+              </Stack>
+              {it.customer && (
+                <Box sx={{ mt: 1, bgcolor: 'action.hover', px: 1, py: 0.75, borderRadius: 1, textAlign: 'left' }}>
+                  {it.vehicle && (
+                    <Typography variant="caption" sx={{ fontFamily: 'monospace', fontWeight: 700, display: 'block' }}>
+                      {it.vehicle.plate}{' '}
+                      <Typography component="span" variant="caption" color="text.disabled">
+                        · {it.vehicle.type === 'BIKE' ? 'Bike' : 'Car'}
+                      </Typography>
+                    </Typography>
                   )}
-                  {png && (
-                    <a
-                      href={png}
-                      download={`${it.token}.png`}
-                      className="mt-0.5 inline-block text-[11px] font-semibold text-brand-600 hover:underline"
-                    >
-                      PNG
-                    </a>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {shownItems.length > PREVIEW_LIMIT && (
-            <p className="mt-4 text-center text-xs text-slate-400">
-              Showing the first {PREVIEW_LIMIT} of {shownItems.length}. Use “Download all” or “Print sheet” for the complete set.
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
+                  <Typography variant="caption" color="text.secondary" display="block" noWrap title={it.customer.email}>
+                    {it.customer.email}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" display="block">{it.customer.mobile}</Typography>
+                  <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 0.25 }}>
+                    {it.usage === 'USED'
+                      ? `Linked ${it.linkedAt ? fmtDateTime(it.linkedAt) : ''}`
+                      : `Dispatched ${it.dispatchedAt ? fmtDateTime(it.dispatchedAt) : ''}, not set up yet`}
+                  </Typography>
+                </Box>
+              )}
+              {png && (
+                <Box component="a" href={png} download={`${it.token}.png`}
+                  sx={{ display: 'inline-block', mt: 0.25, color: 'primary.main', fontSize: '0.6875rem', fontWeight: 700, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+                >
+                  PNG
+                </Box>
+              )}
+            </Box>
+          );
+        })}
+      </Box>
+      {shownItems.length > PREVIEW_LIMIT && (
+        <Typography variant="caption" color="text.disabled" align="center" display="block" sx={{ mt: 2 }}>
+          Showing the first {PREVIEW_LIMIT} of {shownItems.length}. Use "Download all" or "Print sheet" for the complete set.
+        </Typography>
+      )}
+    </Modal>
   );
 };
+
+const QrBatchesPageBody = () => {
+  const qc = useQueryClient();
+  const [label, setLabel] = useState('');
+  const [quantity, setQuantity] = useState(100);
+  const [note, setNote] = useState('');
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState('');
+  const [qrBatch, setQrBatch] = useState<{ id: string; label: string } | null>(null);
+
+  const batches = useQuery<{ items: BatchRow[] }>({
+    queryKey: ['admin-qr-batches'],
+    queryFn: async () => (await api.get('/admin/qr/batches')).data,
+  });
+
+  const stickers = useQuery<{ items: StickerRow[] }>({
+    queryKey: ['admin-qr-stickers', q, status],
+    queryFn: async () => (await api.get('/admin/qr/stickers', { params: { q: q || undefined, status: status || undefined } })).data,
+    enabled: q.trim().length > 0 || status !== '',
+  });
+
+  const generate = useMutation({
+    mutationFn: () => api.post('/admin/qr/batches', { label: label.trim(), quantity, note: note.trim() || undefined }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-qr-batches'] });
+      setLabel(''); setNote(''); setQuantity(100);
+    },
+  });
+
+  const markPrinted = useMutation({
+    mutationFn: ({ id, printed }: { id: string; printed: boolean }) =>
+      api.patch(`/admin/qr/batches/${id}`, { markPrinted: printed }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-qr-batches'] }),
+  });
+
+  const unbind = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) => api.post(`/admin/qr/stickers/${id}/unbind`, { reason }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-qr-stickers'] }),
+    onError: (e) => alert(errMsg(e, 'Could not unbind this sticker')),
+  });
+
+  const toggleDisabled = useMutation({
+    mutationFn: ({ id, disabled, reason }: { id: string; disabled: boolean; reason?: string }) =>
+      api.patch(`/admin/qr/stickers/${id}/disable`, { disabled, reason }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-qr-stickers'] }),
+    onError: (e) => alert(errMsg(e, 'Could not change this sticker')),
+  });
+
+  const exportCsv = async (id: string, batchLabel: string) => {
+    const res = await api.get(`/admin/qr/batches/${id}/export`, { responseType: 'blob' });
+    const url = URL.createObjectURL(res.data as Blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qr-batch-${batchLabel.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
+  const downloadStickerPdf = async (id: string, batchLabel: string) => {
+    setPdfBusyId(id);
+    try {
+      const res = await api.get(`/admin/qr/batches/${id}/sticker-pdf`, { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data as Blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `qr-stickers-${batchLabel.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setPdfBusyId(null);
+    }
+  };
+
+  const batchColumns: ColumnDef<BatchRow>[] = [
+    { key: 'label', header: 'Label',
+      render: (b) => (
+        <Box>
+          <Typography variant="body2" fontWeight={600}>{b.label}</Typography>
+          {b.note && <Typography variant="caption" color="text.disabled" display="block">{b.note}</Typography>}
+        </Box>
+      ),
+    },
+    { key: 'qty', header: 'Qty', render: (b) => b.quantity },
+    { key: 'unclaimed', header: 'Unclaimed', render: (b) => b.unclaimed },
+    { key: 'claimed', header: 'Claimed', render: (b) => b.claimed },
+    { key: 'disabled', header: 'Disabled', render: (b) => b.disabled },
+    { key: 'created', header: 'Created', render: (b) => <Typography variant="caption" color="text.disabled">{fmtDateTime(b.createdAt)}</Typography> },
+    { key: 'printed', header: 'Printed',
+      render: (b) => b.printedAt
+        ? <Typography variant="caption" color="success.main">{fmtDateTime(b.printedAt)}</Typography>
+        : <Typography variant="caption" color="text.disabled">-</Typography>,
+    },
+    { key: 'actions', header: '', align: 'right',
+      render: (b) => (
+        <Stack direction="row" spacing={1} justifyContent="flex-end" flexWrap="wrap">
+          <DsButton variant="text" tone="primary" size="small"
+            startIcon={<QrCode size={12} />}
+            onClick={() => setQrBatch({ id: b.id, label: b.label })}
+          >
+            QR codes
+          </DsButton>
+          <DsButton variant="text" tone="neutral" size="small"
+            startIcon={<Download size={12} />}
+            onClick={() => exportCsv(b.id, b.label)}
+          >
+            CSV
+          </DsButton>
+          <DsButton variant="text" tone="neutral" size="small"
+            startIcon={<FileText size={12} />}
+            disabled={pdfBusyId === b.id}
+            onClick={() => downloadStickerPdf(b.id, b.label)}
+          >
+            {pdfBusyId === b.id ? 'Generating...' : 'Sticker PDF'}
+          </DsButton>
+          <DsButton variant="text" tone="neutral" size="small"
+            startIcon={<Printer size={12} />}
+            disabled={markPrinted.isPending}
+            onClick={() => markPrinted.mutate({ id: b.id, printed: !b.printedAt })}
+          >
+            {b.printedAt ? 'Unmark' : 'Mark printed'}
+          </DsButton>
+        </Stack>
+      ),
+    },
+  ];
+
+  const stickerColumns: ColumnDef<StickerRow>[] = [
+    { key: 'token', header: 'Token', render: (s) => <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>{s.token}</Typography> },
+    { key: 'batch', header: 'Batch', render: (s) => <Typography variant="caption" color="text.secondary">{s.batchLabel}</Typography> },
+    { key: 'status', header: 'Status',
+      render: (s) => (
+        <Box>
+          <Box component="span" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(s.status))}>{s.status}</Box>
+          {s.status === 'DISABLED' && s.disabledReason && (
+            <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 0.25, maxWidth: 220 }}>
+              {s.disabledReason}
+            </Typography>
+          )}
+        </Box>
+      ),
+    },
+    { key: 'bound', header: 'Bound to',
+      render: (s) => s.plate
+        ? <Box>
+            <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>{s.plate}</Typography>
+            <Typography variant="caption" color="text.disabled" display="block">{s.ownerEmail}</Typography>
+          </Box>
+        : <Typography color="text.disabled">-</Typography>,
+    },
+    { key: 'claimed', header: 'Claimed',
+      render: (s) => <Typography variant="caption" color="text.disabled">{s.claimedAt ? fmtDateTime(s.claimedAt) : '-'}</Typography>,
+    },
+    { key: 'actions', header: '', align: 'right',
+      render: (s) => (
+        <Stack direction="row" spacing={1} justifyContent="flex-end">
+          {s.status === 'CLAIMED' && (
+            <DsButton variant="text" tone="danger" size="small"
+              startIcon={<Unlink size={12} />}
+              disabled={unbind.isPending}
+              onClick={() => {
+                const reason = prompt(`Unbind ${s.token} from ${s.plate}? Scans stop reaching this car until it's set up again (only by the customer of its order). Reason:`);
+                if (reason !== null) unbind.mutate({ id: s.id, reason: reason.trim() || undefined });
+              }}
+            >
+              Unbind
+            </DsButton>
+          )}
+          <DsButton variant="text" tone="danger" size="small"
+            startIcon={<Ban size={12} />}
+            disabled={toggleDisabled.isPending}
+            onClick={() => {
+              if (s.status === 'DISABLED') { toggleDisabled.mutate({ id: s.id, disabled: false }); return; }
+              const reason = prompt(s.status === 'CLAIMED'
+                ? `Disable ${s.token}? ${s.plate} stops answering scans of this code. Reason:`
+                : `Disable ${s.token}? It can't be set up while disabled. Reason:`);
+              if (reason !== null) toggleDisabled.mutate({ id: s.id, disabled: true, reason: reason.trim() || undefined });
+            }}
+          >
+            {s.status === 'DISABLED' ? 'Enable' : 'Disable'}
+          </DsButton>
+        </Stack>
+      ),
+    },
+  ];
+
+  return (
+    <Box sx={{ p: 3 }}>
+      <PageHeader
+        title={
+          <Stack direction="row" alignItems="center" spacing={1.5}>
+            <Box sx={{
+              width: 40, height: 40, borderRadius: 1.5, bgcolor: 'action.hover',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <Layers size={20} />
+            </Box>
+            <span>QR Batches</span>
+          </Stack>
+        }
+        subtitle="Print runs and individual sticker lookup/lifecycle."
+      />
+
+      <DsCard sx={{ mb: 2.5 }} title="Generate a print run">
+        <Grid container spacing={2} alignItems="flex-end">
+          <Grid item xs={12} sm={4}>
+            <FormRow label="Label">
+              <TextField fullWidth size="small" value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="e.g. Pilot Sept 2026"
+              />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={2}>
+            <FormRow label="Quantity">
+              <TextField fullWidth size="small" type="number"
+                inputProps={{ min: 1, max: 2000 }}
+                value={quantity}
+                onChange={(e) => setQuantity(Math.max(1, Math.min(2000, Number(e.target.value) || 0)))}
+              />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <FormRow label="Note (optional)">
+              <TextField fullWidth size="small" value={note} onChange={(e) => setNote(e.target.value)} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={2}>
+            <DsButton fullWidth
+              startIcon={<Plus size={14} />}
+              disabled={!label.trim() || generate.isPending}
+              onClick={() => generate.mutate()}
+            >
+              {generate.isPending ? 'Generating...' : 'Generate'}
+            </DsButton>
+          </Grid>
+        </Grid>
+        {generate.isError && (
+          <Typography variant="caption" color="error.main" display="block" sx={{ mt: 1 }}>
+            {errMsg(generate.error, 'Could not generate the batch.')}
+          </Typography>
+        )}
+      </DsCard>
+
+      <DsCard sx={{ mb: 2.5 }} disableContentPadding>
+        <DataTable
+          rows={batches.data?.items ?? []}
+          rowKey={(b) => b.id}
+          columns={batchColumns}
+          loading={batches.isLoading}
+          emptyText="No batches yet."
+          flush
+        />
+      </DsCard>
+
+      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Find a sticker</Typography>
+      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ mb: 2 }}>
+        <TextField size="small" value={q} onChange={(e) => setQ(e.target.value)}
+          placeholder="Token or plate number" sx={{ width: 288 }}
+        />
+        <Select
+          size="small" value={status}
+          onChange={(v) => setStatus(String(v))}
+          options={[
+            { value: '', label: 'Any status' },
+            ...STICKER_STATUS.map((s) => ({ value: s, label: s })),
+          ]}
+          sx={{ width: 160 }}
+        />
+      </Stack>
+
+      {(q.trim() || status) && (
+        <DsCard disableContentPadding>
+          <DataTable
+            rows={stickers.data?.items ?? []}
+            rowKey={(s) => s.id}
+            columns={stickerColumns}
+            loading={stickers.isLoading}
+            emptyText="No stickers match."
+            flush
+          />
+        </DsCard>
+      )}
+
+      {qrBatch && <BatchQrModal batch={qrBatch} onClose={() => setQrBatch(null)} />}
+    </Box>
+  );
+};
+
+export default function QrBatchesPage() {
+  return (
+    <DesignSystemProvider mode="light">
+      <ToastProvider>
+        <QrBatchesPageBody />
+      </ToastProvider>
+    </DesignSystemProvider>
+  );
+}

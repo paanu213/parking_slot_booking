@@ -2,6 +2,12 @@ import { useEffect, Suspense } from 'react';
 import { BrowserRouter, Route, Routes, Link, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Clock, CheckCircle2, Layers, CalendarCheck, CircleDot, Wallet, TrendingUp, ArrowRight, Percent } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  StatCard as DsStatCard, StatusChip, DataTable, type ColumnDef,
+  Stack, Box, Typography, Grid, Skeleton,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { AppShell } from '@/components/AppShell';
@@ -35,15 +41,14 @@ const HydrateSession = () => {
 const fmtDate = (d: string) =>
   new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-const BOOKING_STATUS_CLS: Record<string, string> = {
-  CONFIRMED:       'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-  PENDING:         'bg-amber-100   text-amber-800   dark:bg-amber-900/30   dark:text-amber-300',
-  PENDING_PAYMENT: 'bg-amber-100   text-amber-800   dark:bg-amber-900/30   dark:text-amber-300',
-  CANCELLED:       'bg-red-100     text-red-800     dark:bg-red-900/30     dark:text-red-300',
-  COMPLETED:       'bg-slate-100   text-slate-600   dark:bg-slate-800      dark:text-slate-400',
+const bookingTone = (s: string): 'success' | 'warning' | 'danger' | 'neutral' => {
+  if (s === 'CONFIRMED') return 'success';
+  if (s === 'PENDING' || s === 'PENDING_PAYMENT') return 'warning';
+  if (s === 'CANCELLED') return 'danger';
+  return 'neutral';
 };
 
-const Dashboard = () => {
+const DashboardBody = () => {
   const { data: locData, isLoading: locLoading } = useQuery({
     queryKey: ['vendor-spaces'],
     queryFn: async () => (await api.get('/vendor/locations')).data,
@@ -110,244 +115,217 @@ const Dashboard = () => {
 
   const loading = locLoading || bookingLoading;
 
+  const StatTile = ({
+    icon, label, value, caption, iconTone, linkTo,
+  }: {
+    icon: React.ReactNode;
+    label: string;
+    value: number | string;
+    caption?: string;
+    iconTone?: any;
+    linkTo?: string;
+  }) => {
+    if (loading) {
+      return (
+        <Box sx={{ width: '100%', p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+          <Skeleton width="50%" />
+          <Skeleton width="33%" height={28} />
+          <Skeleton width="66%" />
+        </Box>
+      );
+    }
+    const card = <DsStatCard label={label} value={value} caption={caption} icon={icon} iconTone={iconTone} />;
+    return linkTo ? <Box component={Link} to={linkTo} sx={{ textDecoration: 'none', width: '100%', display: 'flex' }}>{card}</Box> : card;
+  };
+
+  const recentColumns: ColumnDef<any>[] = [
+    { key: 'customer', header: 'Guest / Customer',
+      render: (b) => (
+        <Box>
+          <Typography variant="body2" fontWeight={500}>
+            {b.isDirectBooking ? (b.guestName ?? 'Walk-in Guest') : (b.user?.fullName ?? '-')}
+          </Typography>
+          <Typography variant="caption" color="text.disabled">
+            {b.isDirectBooking ? (b.guestPhone ?? 'Direct') : (b.user?.email ?? '')}
+          </Typography>
+        </Box>
+      ),
+    },
+    { key: 'slot', header: 'Space · Slot',
+      render: (b) => (
+        <Typography variant="body2">
+          {b.slot?.location?.name ?? '-'}
+          <Typography component="span" variant="caption" color="text.disabled" sx={{ ml: 0.5, fontFamily: 'monospace' }}>
+            · {b.slot?.code}
+          </Typography>
+        </Typography>
+      ),
+    },
+    { key: 'date', header: 'Date',
+      render: (b) => <Typography variant="caption" color="text.secondary">{fmtDate(b.startAt)}</Typography>,
+    },
+    { key: 'amount', header: 'Amount', align: 'right',
+      render: (b) => <Typography variant="body2" fontWeight={700}>₹{Number(b.totalAmount).toLocaleString('en-IN')}</Typography>,
+    },
+    { key: 'status', header: 'Status',
+      render: (b) => <StatusChip tone={bookingTone(b.status)} label={b.status} />,
+    },
+  ];
+
   return (
-    <section className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Dashboard</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-        </p>
-      </div>
+    <Box sx={{ p: 3 }}>
+      <PageHeader
+        title="Dashboard"
+        subtitle={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+      />
 
-      {/* Submissions & slots */}
-      <div>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Parking Spaces</h2>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            loading={loading}
-            icon={<Clock className="h-4 w-4 text-amber-500" />}
-            label="Pending Approval"
-            value={pendingSubmissions}
-            sub="awaiting admin review"
-            accent="amber"
-            linkTo="/spaces"
+      <Typography variant="caption" fontWeight={700} color="text.disabled" display="block"
+        sx={{ textTransform: 'uppercase', letterSpacing: '0.04em', mb: 1 }}
+      >
+        Parking Spaces
+      </Typography>
+      <Grid container spacing={2} sx={{ mb: 3 }} alignItems="stretch">
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatTile icon={<Clock size={16} />} iconTone="warning"
+            label="Pending Approval" value={pendingSubmissions}
+            caption="awaiting admin review" linkTo="/spaces"
           />
-          <StatCard
-            loading={loading}
-            icon={<Layers className="h-4 w-4 text-brand-500" />}
-            label="Active Slots"
-            value={totalActive}
-            sub={`across ${approvedLocations.length} approved location${approvedLocations.length !== 1 ? 's' : ''}`}
-            accent="brand"
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatTile icon={<Layers size={16} />} iconTone="primary"
+            label="Active Slots" value={totalActive}
+            caption={`across ${approvedLocations.length} approved location${approvedLocations.length !== 1 ? 's' : ''}`}
           />
-          <StatCard
-            loading={loading}
-            icon={<CircleDot className="h-4 w-4 text-red-500" />}
-            label="Currently Reserved"
-            value={totalReserved}
-            sub="slots occupied right now"
-            accent="red"
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatTile icon={<CircleDot size={16} />} iconTone="error"
+            label="Currently Reserved" value={totalReserved}
+            caption="slots occupied right now"
           />
-          <StatCard
-            loading={loading}
-            icon={<CheckCircle2 className="h-4 w-4 text-emerald-500" />}
-            label="Currently Free"
-            value={totalFree}
-            sub="slots available right now"
-            accent="emerald"
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatTile icon={<CheckCircle2 size={16} />} iconTone="secondary"
+            label="Currently Free" value={totalFree}
+            caption="slots available right now"
           />
-        </div>
-      </div>
+        </Grid>
+      </Grid>
 
-      {/* Booking revenue */}
-      <div>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Bookings</h2>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            loading={loading}
-            icon={<CalendarCheck className="h-4 w-4 text-emerald-500" />}
-            label="Confirmed Bookings"
-            value={confirmedBookings.length}
-            sub="all time"
-            accent="emerald"
-            linkTo="/bookings"
+      <Typography variant="caption" fontWeight={700} color="text.disabled" display="block"
+        sx={{ textTransform: 'uppercase', letterSpacing: '0.04em', mb: 1 }}
+      >
+        Bookings
+      </Typography>
+      <Grid container spacing={2} sx={{ mb: 3 }} alignItems="stretch">
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatTile icon={<CalendarCheck size={16} />} iconTone="secondary"
+            label="Confirmed Bookings" value={confirmedBookings.length}
+            caption="all time" linkTo="/bookings"
           />
-          <StatCard
-            loading={loading}
-            icon={<Clock className="h-4 w-4 text-amber-500" />}
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatTile icon={<Clock size={16} />} iconTone="warning"
             label="Pending Payment"
             value={bookings.filter((b) => b.status === 'PENDING_PAYMENT').length}
-            sub="awaiting payment"
-            accent="amber"
+            caption="awaiting payment"
           />
-          <StatCard
-            loading={loading}
-            icon={<Wallet className="h-4 w-4 text-brand-500" />}
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatTile icon={<Wallet size={16} />} iconTone="primary"
             label="Total Revenue"
             value={`₹${revenue.toLocaleString('en-IN')}`}
-            sub="from confirmed bookings"
-            accent="brand"
+            caption="from confirmed bookings"
           />
-          <StatCard
-            loading={loading}
-            icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatTile icon={<TrendingUp size={16} />} iconTone="secondary"
             label="Today's Earnings"
             value={`₹${todayRevenue.toLocaleString('en-IN')}`}
-            sub={`${todayBookings.length} booking${todayBookings.length !== 1 ? 's' : ''} today`}
-            accent="emerald"
+            caption={`${todayBookings.length} booking${todayBookings.length !== 1 ? 's' : ''} today`}
           />
-        </div>
-      </div>
+        </Grid>
+      </Grid>
 
-      {/* Commission (this month) */}
-      <div>
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Commission Payable · This Month</h2>
-          <Link to="/commissions" className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400">
-            View details <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <StatCard
-            loading={loading}
-            icon={<Percent className="h-4 w-4 text-amber-500" />}
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
+        <Typography variant="caption" fontWeight={700} color="text.disabled"
+          sx={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}
+        >
+          Commission Payable · This Month
+        </Typography>
+        <DsButton component={Link} to="/commissions" variant="text" tone="primary" size="small"
+          endIcon={<ArrowRight size={12} />}
+        >
+          View details
+        </DsButton>
+      </Stack>
+      <Grid container spacing={2} sx={{ mb: 3 }} alignItems="stretch">
+        <Grid item xs={12} sm={6} lg={4} sx={{ display: 'flex' }}>
+          <StatTile icon={<Percent size={16} />} iconTone="warning"
             label="Total Commission"
             value={`₹${Number(commission?.totalCommission ?? 0).toLocaleString('en-IN')}`}
-            sub={`at ${commission?.rate ?? '-'}% rate`}
-            accent="amber"
+            caption={`at ${commission?.rate ?? '-'}% rate`}
             linkTo="/commissions"
           />
-          <StatCard
-            loading={loading}
-            icon={<CheckCircle2 className="h-4 w-4 text-emerald-500" />}
+        </Grid>
+        <Grid item xs={12} sm={6} lg={4} sx={{ display: 'flex' }}>
+          <StatTile icon={<CheckCircle2 size={16} />} iconTone="secondary"
             label="Paid"
             value={`₹${Number(commission?.paidCommission ?? 0).toLocaleString('en-IN')}`}
-            sub="settled with company"
-            accent="emerald"
+            caption="settled with company"
           />
-          <StatCard
-            loading={loading}
-            icon={<Clock className="h-4 w-4 text-red-500" />}
+        </Grid>
+        <Grid item xs={12} sm={6} lg={4} sx={{ display: 'flex' }}>
+          <StatTile icon={<Clock size={16} />} iconTone="error"
             label="Pending"
             value={`₹${Number(commission?.pendingCommission ?? 0).toLocaleString('en-IN')}`}
-            sub="to be paid"
-            accent="red"
+            caption="to be paid"
           />
-        </div>
-      </div>
+        </Grid>
+      </Grid>
 
-      {/* Recent bookings */}
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <CalendarCheck className="h-4 w-4 text-brand-500" />
-            <p className="text-sm font-semibold">Recent Bookings</p>
-          </div>
-          <Link to="/bookings" className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400">
-            View all <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
-        {loading ? (
-          <div className="space-y-2 p-4">
-            {[...Array(3)].map((_, i) => <div key={i} className="skeleton h-10 rounded-lg" />)}
-          </div>
-        ) : recentBookings.length === 0 ? (
-          <div className="px-4 py-8 text-center text-sm text-slate-400">No bookings yet.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Guest / Customer</th>
-                  <th>Space · Slot</th>
-                  <th>Date</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentBookings.map((b: any) => (
-                  <tr key={b.id}>
-                    <td>
-                      <p className="text-sm font-medium">
-                        {b.isDirectBooking ? (b.guestName ?? 'Walk-in Guest') : (b.user?.fullName ?? '-')}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        {b.isDirectBooking ? (b.guestPhone ?? 'Direct') : (b.user?.email ?? '')}
-                      </p>
-                    </td>
-                    <td className="text-sm">
-                      {b.slot?.location?.name ?? '-'}
-                      <span className="ml-1 font-mono text-xs text-slate-400">· {b.slot?.code}</span>
-                    </td>
-                    <td className="text-xs text-slate-500">{fmtDate(b.startAt)}</td>
-                    <td className="font-semibold">₹{Number(b.totalAmount).toLocaleString('en-IN')}</td>
-                    <td>
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${BOOKING_STATUS_CLS[b.status] ?? 'bg-slate-100 text-slate-600'}`}>
-                        {b.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </section>
+      <DsCard
+        disableContentPadding
+        title={
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <CalendarCheck size={16} color="var(--mui-palette-primary-main, #6366f1)" />
+            <Typography variant="subtitle2" fontWeight={700}>Recent Bookings</Typography>
+          </Stack>
+        }
+        action={
+          <DsButton component={Link} to="/bookings" variant="text" tone="primary" size="small"
+            endIcon={<ArrowRight size={12} />}
+          >
+            View all
+          </DsButton>
+        }
+      >
+        <DataTable
+          rows={recentBookings}
+          rowKey={(b) => b.id}
+          columns={recentColumns}
+          loading={loading}
+          emptyText="No bookings yet."
+          flush
+        />
+      </DsCard>
+    </Box>
   );
 };
 
-const StatCard = ({
-  loading,
-  icon,
-  label,
-  value,
-  sub,
-  accent,
-  linkTo,
-}: {
-  loading: boolean;
-  icon: React.ReactNode;
-  label: string;
-  value: number | string;
-  sub: string;
-  accent: string;
-  linkTo?: string;
-}) => {
-  const content = (
-    <div className={`card p-4 transition ${linkTo ? 'hover:shadow-md cursor-pointer' : ''}`}>
-      {loading ? (
-        <div className="space-y-2">
-          <div className="skeleton h-4 w-1/2" />
-          <div className="skeleton h-7 w-1/3" />
-          <div className="skeleton h-3 w-2/3" />
-        </div>
-      ) : (
-        <>
-          <div className="flex items-center gap-2">
-            {icon}
-            <span className="text-xs font-medium text-slate-500">{label}</span>
-          </div>
-          <div className="mt-2 text-2xl font-bold">{value}</div>
-          <div className="mt-0.5 text-xs text-slate-400">{sub}</div>
-        </>
-      )}
-    </div>
-  );
-  return linkTo ? <Link to={linkTo}>{content}</Link> : content;
-};
+const Dashboard = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <DashboardBody />
+    </ToastProvider>
+  </DesignSystemProvider>
+);
 
 const AuthGuard = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
   const loc = useLocation();
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-500 border-t-transparent" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   // Preserve the page the user was trying to reach so the login flow can

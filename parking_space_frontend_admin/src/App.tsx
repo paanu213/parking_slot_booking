@@ -46,6 +46,11 @@ const StickerOrdersPage = lazyPage(() => import('@/pages/StickerOrdersPage'));
 const NewStickerOrderPage = lazyPage(() => import('@/pages/NewStickerOrderPage'));
 const QrBatchesPage = lazyPage(() => import('@/pages/QrBatchesPage'));
 const QrSettingsPage = lazyPage(() => import('@/pages/QrSettingsPage'));
+const DesignSystemPage = lazyPage(() =>
+  import('@ps/ui/mui/Demo').then((m) => ({ default: m.DesignSystemDemo })),
+);
+const OverviewPage = lazyPage(() => import('@/pages/OverviewPage'));
+const VendorsPage = lazyPage(() => import('@/pages/VendorsPage'));
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'SUB_ADMIN'];
 
@@ -1905,6 +1910,7 @@ export default function App() {
         <HydrateSession />
         <Suspense fallback={<PageLoader />}>
 <Routes>
+          <Route path="/design-system" element={<DesignSystemPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route
             path="/*"
@@ -1913,8 +1919,8 @@ export default function App() {
                 <AppShell>
                   <Suspense fallback={<PageLoader />}>
 <Routes>
-                    <Route path="/" element={<Overview />} />
-                    <Route path="/vendors" element={<Vendors />} />
+                    <Route path="/" element={<OverviewPage />} />
+                    <Route path="/vendors" element={<VendorsPage />} />
                     <Route path="/requests" element={<RequestsPage />} />
                     <Route path="/vendors/add" element={<AddVendorPage />} />
                     <Route path="/vendors/:id" element={<VendorDetailsPage />} />

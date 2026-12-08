@@ -1,20 +1,27 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Percent, CheckCircle2, Clock, Wallet } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  StatCard, StatusChip, DataTable, type ColumnDef,
+  TextField,
+  Stack, Box, Typography, Grid,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { formatINR } from '@/lib/pricing';
 
 type Period = 'day' | 'month' | 'year' | 'fy' | 'custom';
 
 const PERIODS: { key: Period; label: string }[] = [
-  { key: 'day',   label: 'Today' },
-  { key: 'month', label: 'Month' },
-  { key: 'year',  label: 'Year' },
-  { key: 'fy',    label: 'FY' },
+  { key: 'day',    label: 'Today' },
+  { key: 'month',  label: 'Month' },
+  { key: 'year',   label: 'Year' },
+  { key: 'fy',     label: 'FY' },
   { key: 'custom', label: 'Custom' },
 ];
 
-export const CommissionsPage = () => {
+const CommissionsPageBody = () => {
   const [period, setPeriod] = useState<Period>('month');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -31,107 +38,107 @@ export const CommissionsPage = () => {
 
   const spaces: any[] = data?.spaces ?? [];
 
+  const columns: ColumnDef<any>[] = [
+    { key: 'name', header: 'Space', render: (s) => <Typography variant="body2" fontWeight={600}>{s.name}</Typography> },
+    { key: 'bookings', header: 'Bookings', render: (s) => <Typography variant="body2" color="text.secondary">{s.bookings}</Typography> },
+    { key: 'total', header: 'Total', render: (s) => <Typography variant="body2" fontWeight={700}>{formatINR(s.total)}</Typography> },
+    { key: 'paid', header: 'Paid', render: (s) => <Typography variant="body2" color="success.main">{formatINR(s.paid)}</Typography> },
+    { key: 'pending', header: 'Pending',
+      render: (s) => (
+        <Typography variant="body2"
+          fontWeight={s.pending > 0 ? 700 : 400}
+          color={s.pending > 0 ? 'error.main' : 'text.disabled'}
+        >
+          {formatINR(s.pending)}
+        </Typography>
+      ),
+    },
+  ];
+
   return (
-    <section className="space-y-5 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Commissions</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Commission payable to the company on your confirmed &amp; completed bookings.
-          </p>
-        </div>
-        {data && (
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-            Rate: {data.rate}%
-          </span>
-        )}
-      </div>
+    <Box sx={{ p: 3 }}>
+      <PageHeader
+        title="Commissions"
+        subtitle="Commission payable to the company on your confirmed and completed bookings."
+        actions={data ? <StatusChip tone="warning" label={`Rate: ${data.rate}%`} /> : undefined}
+      />
 
-      {/* Filter */}
-      <div className="flex flex-col items-start gap-2">
-        <div className="flex flex-wrap gap-1">
-          {PERIODS.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setPeriod(key)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                period === key
-                  ? 'bg-amber-500 text-white'
-                  : 'bg-white text-slate-600 hover:bg-amber-100 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <Stack alignItems="flex-start" spacing={1} sx={{ mb: 2.5 }}>
+        <Stack direction="row" spacing={0.75} flexWrap="wrap">
+          {PERIODS.map(({ key, label }) => {
+            const active = period === key;
+            return (
+              <DsButton key={key}
+                size="small"
+                variant={active ? 'solid' : 'outline'}
+                tone={active ? 'primary' : 'neutral'}
+                onClick={() => setPeriod(key)}
+              >
+                {label}
+              </DsButton>
+            );
+          })}
+        </Stack>
         {period === 'custom' && (
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-400">From</span>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="input w-36 text-xs sm:w-40" />
-            <span className="text-slate-400">→</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="input w-36 text-xs sm:w-40" />
-          </div>
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <Typography variant="caption" color="text.disabled">From</Typography>
+            <TextField size="small" type="date" value={from}
+              onChange={(e) => setFrom(e.target.value)} sx={{ width: 160 }}
+            />
+            <Typography variant="caption" color="text.disabled">→</Typography>
+            <TextField size="small" type="date" value={to}
+              onChange={(e) => setTo(e.target.value)} sx={{ width: 160 }}
+            />
+          </Stack>
         )}
-      </div>
+      </Stack>
 
-      {/* Summary */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card icon={<Percent className="h-4 w-4 text-amber-600 dark:text-amber-300" />} accent="bg-amber-100 dark:bg-amber-900/30"
-              label="Total Commission" value={formatINR(data?.totalCommission ?? 0)} sub={`${data?.bookings ?? 0} bookings`} />
-        <Card icon={<CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />} accent="bg-emerald-100 dark:bg-emerald-900/30"
-              label="Paid" value={formatINR(data?.paidCommission ?? 0)} />
-        <Card icon={<Clock className="h-4 w-4 text-red-600 dark:text-red-300" />} accent="bg-red-100 dark:bg-red-900/30"
-              label="Pending" value={formatINR(data?.pendingCommission ?? 0)} />
-        <Card icon={<Wallet className="h-4 w-4 text-brand-600 dark:text-brand-300" />} accent="bg-brand-100 dark:bg-brand-900/30"
-              label="Gross Revenue" value={formatINR(data?.grossRevenue ?? data?.totalRevenue ?? 0)} />
-      </div>
+      <Grid container spacing={2} sx={{ mb: 2.5 }} alignItems="stretch">
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Total Commission"
+            value={formatINR(data?.totalCommission ?? 0)}
+            caption={`${data?.bookings ?? 0} bookings`}
+            icon={<Percent size={16} />} iconTone="warning"
+          />
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Paid"
+            value={formatINR(data?.paidCommission ?? 0)}
+            icon={<CheckCircle2 size={16} />} iconTone="secondary"
+          />
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Pending"
+            value={formatINR(data?.pendingCommission ?? 0)}
+            icon={<Clock size={16} />} iconTone="error"
+          />
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <StatCard label="Gross Revenue"
+            value={formatINR(data?.grossRevenue ?? data?.totalRevenue ?? 0)}
+            icon={<Wallet size={16} />} iconTone="primary"
+          />
+        </Grid>
+      </Grid>
 
-      {/* Per-space breakdown */}
-      <div className="card overflow-hidden">
-        <div className="border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold">By Space</h2>
-        </div>
-        {isLoading ? (
-          <div className="space-y-2 p-4">{[...Array(3)].map((_, i) => <div key={i} className="skeleton h-10 rounded-lg" />)}</div>
-        ) : spaces.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-400">No commission in this period.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr><th>Space</th><th>Bookings</th><th>Total</th><th>Paid</th><th>Pending</th></tr>
-              </thead>
-              <tbody>
-                {spaces.map((s) => (
-                  <tr key={s.id}>
-                    <td className="font-medium">{s.name}</td>
-                    <td className="text-sm text-slate-500">{s.bookings}</td>
-                    <td className="font-semibold">{formatINR(s.total)}</td>
-                    <td className="text-emerald-600 dark:text-emerald-400">{formatINR(s.paid)}</td>
-                    <td className={s.pending > 0 ? 'font-semibold text-red-600 dark:text-red-400' : 'text-slate-400'}>
-                      {formatINR(s.pending)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </section>
+      <DsCard title="By Space" disableContentPadding>
+        <DataTable
+          rows={spaces}
+          rowKey={(s) => s.id}
+          columns={columns}
+          loading={isLoading}
+          emptyText="No commission in this period."
+          flush
+        />
+      </DsCard>
+    </Box>
   );
 };
 
-const Card = ({
-  icon, label, value, sub, accent,
-}: { icon: React.ReactNode; label: string; value: string | number; sub?: string; accent: string }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-    <div className="flex items-center gap-2">
-      <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${accent}`}>{icon}</span>
-      <span className="text-xs font-medium text-slate-500">{label}</span>
-    </div>
-    <div className="mt-2 text-2xl font-bold">{value}</div>
-    {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
-  </div>
+export const CommissionsPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <CommissionsPageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
 );

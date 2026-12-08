@@ -6,10 +6,15 @@ import {
   Bike, Car, Truck, ChevronDown, ChevronUp, Pencil, ToggleLeft, ToggleRight,
   ArrowLeft, Building2, CalendarCheck,
 } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  StatusChip, FormRow, TextField,
+  Stack, Box, Typography, Tabs, Tab, Skeleton,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { KebabMenu, MenuItem } from '@/components/KebabMenu';
 
-// ── Types ─────────────────────────────────────────────────────────────────────
 type ApprovalStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
 type SlotStatus = 'ACTIVE' | 'INACTIVE';
 
@@ -37,31 +42,11 @@ interface Space {
   vendor: { businessName: string; user: { fullName: string; email: string } };
 }
 
-// ── Constants ─────────────────────────────────────────────────────────────────
-const STATUS_META: Record<ApprovalStatus, { label: string; cls: string; icon: React.ReactNode }> = {
-  PENDING_REVIEW: {
-    label: 'Pending Review',
-    cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
-    icon: <Clock className="h-3 w-3" />,
-  },
-  APPROVED: {
-    label: 'Approved',
-    cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-    icon: <CheckCircle2 className="h-3 w-3" />,
-  },
-  REJECTED: {
-    label: 'Rejected',
-    cls: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
-    icon: <XCircle className="h-3 w-3" />,
-  },
+const STATUS_TONE: Record<ApprovalStatus, { tone: 'warning' | 'success' | 'danger'; Icon: typeof Clock; label: string }> = {
+  PENDING_REVIEW: { tone: 'warning', Icon: Clock,         label: 'Pending Review' },
+  APPROVED:       { tone: 'success', Icon: CheckCircle2,  label: 'Approved' },
+  REJECTED:       { tone: 'danger',  Icon: XCircle,       label: 'Rejected' },
 };
-
-const TABS: { value: ApprovalStatus | 'ALL'; label: string }[] = [
-  { value: 'ALL',            label: 'All' },
-  { value: 'PENDING_REVIEW', label: 'Pending Review' },
-  { value: 'APPROVED',       label: 'Approved' },
-  { value: 'REJECTED',       label: 'Rejected' },
-];
 
 const VT_MAP: Record<string, { Icon: typeof Car; label: string }> = {
   TWO_WHEELER:  { Icon: Bike,  label: '2-Wheeler' },
@@ -70,7 +55,6 @@ const VT_MAP: Record<string, { Icon: typeof Car; label: string }> = {
   CAR:          { Icon: Car,   label: '4-Wheeler' },
 };
 
-// Editable vehicle types — legacy 'CAR' rows get saved as 'FOUR_WHEELER'.
 const VT_OPTIONS = [
   { value: 'TWO_WHEELER',  label: '2-Wheeler', Icon: Bike  },
   { value: 'FOUR_WHEELER', label: '4-Wheeler', Icon: Car   },
@@ -79,16 +63,9 @@ const VT_OPTIONS = [
 
 const normalizeVT = (v: string) => (v === 'CAR' ? 'FOUR_WHEELER' : v);
 
-// KebabMenu is imported from @/components/KebabMenu — portal-based, always on top.
-
 // ── Slot management row ───────────────────────────────────────────────────────
 const SlotRow = ({
-  slot,
-  onToggleStatus,
-  onSaveEdit,
-  onViewBookings,
-  isToggling,
-  isSaving,
+  slot, onToggleStatus, onSaveEdit, onViewBookings, isToggling, isSaving,
 }: {
   slot: Slot;
   onToggleStatus: () => void;
@@ -104,156 +81,108 @@ const SlotRow = ({
   const [vehicleType, setVehicleType] = useState(normalizeVT(slot.vehicleType));
   const vt = VT_MAP[slot.vehicleType] ?? { Icon: Car, label: slot.vehicleType };
 
-  const handleSave = () => {
-    onSaveEdit(code.trim(), price, monthly, vehicleType);
-    setEditing(false);
-  };
-
+  const handleSave = () => { onSaveEdit(code.trim(), price, monthly, vehicleType); setEditing(false); };
   const handleCancel = () => {
-    setCode(slot.code);
-    setPrice(String(slot.hourlyPrice));
+    setCode(slot.code); setPrice(String(slot.hourlyPrice));
     setMonthly(slot.monthlyPrice != null ? String(slot.monthlyPrice) : '');
-    setVehicleType(normalizeVT(slot.vehicleType));
-    setEditing(false);
+    setVehicleType(normalizeVT(slot.vehicleType)); setEditing(false);
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-      <div className="flex items-center gap-3 px-3 py-2.5">
-        {/* Vehicle icon badge */}
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-          <vt.Icon className="h-4 w-4 text-slate-600 dark:text-slate-300" />
-        </div>
+    <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
+      <Stack direction="row" alignItems="center" spacing={1.5} sx={{ px: 1.5, py: 1.25 }}>
+        <Box sx={{
+          width: 32, height: 32, borderRadius: 1.5, flexShrink: 0,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          bgcolor: 'action.hover', color: 'text.secondary',
+        }}>
+          <vt.Icon size={16} />
+        </Box>
 
-        {/* Code + price */}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold font-mono">{slot.code}</p>
-          <p className="text-xs text-slate-400">
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="body2" fontWeight={700} sx={{ fontFamily: 'monospace' }}>{slot.code}</Typography>
+          <Typography variant="caption" color="text.disabled">
             {vt.label} · ₹{Number(slot.hourlyPrice).toLocaleString('en-IN')}/hr
             {slot.monthlyPrice != null && Number(slot.monthlyPrice) > 0 && (
               <> · ₹{Number(slot.monthlyPrice).toLocaleString('en-IN')}/mo</>
             )}
-          </p>
-        </div>
+          </Typography>
+        </Box>
 
-        {/* Status badge */}
-        <span className={`shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-          slot.status === 'ACTIVE'
-            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
-            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-        }`}>
-          {slot.status}
-        </span>
+        <StatusChip
+          tone={slot.status === 'ACTIVE' ? 'success' : 'neutral'}
+          label={slot.status}
+        />
 
-        {/* Actions */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            title="View slot bookings"
+        <Stack direction="row" alignItems="center" spacing={0.5}>
+          <DsButton
+            size="small" variant="text" tone="neutral"
+            startIcon={<CalendarCheck size={14} />}
             onClick={onViewBookings}
-            className="flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-300"
           >
-            <CalendarCheck className="h-3.5 w-3.5" />
             Bookings
-          </button>
-          <button
-            title="Edit slot"
-            onClick={() => setEditing((e) => !e)}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-300 transition"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            title={slot.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+          </DsButton>
+          <DsButton size="small" variant="text" tone="neutral" onClick={() => setEditing((e) => !e)}>
+            <Pencil size={14} />
+          </DsButton>
+          <DsButton
+            size="small" variant="text" tone="neutral"
             disabled={isToggling}
             onClick={onToggleStatus}
-            className="flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium transition hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
           >
             {slot.status === 'ACTIVE'
-              ? <ToggleRight className="h-4 w-4 text-emerald-500" />
-              : <ToggleLeft  className="h-4 w-4 text-slate-400" />}
-          </button>
-        </div>
-      </div>
+              ? <ToggleRight size={16} color="var(--mui-palette-success-main, #16a34a)" />
+              : <ToggleLeft size={16} />}
+          </DsButton>
+        </Stack>
+      </Stack>
 
-      {/* Inline edit form */}
       {editing && (
-        <div className="border-t border-slate-100 bg-slate-50 px-3 py-3 dark:border-slate-800 dark:bg-slate-900/40">
-          {/* Vehicle type picker (segmented) */}
-          <label className="mb-1 block text-xs text-slate-500">Vehicle Type</label>
-          <div className="mb-3 inline-flex gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
-            {VT_OPTIONS.map((opt) => {
-              const active = vehicleType === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setVehicleType(opt.value)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                    active
-                      ? 'bg-brand-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <opt.Icon className="h-3.5 w-3.5" />
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+        <Box sx={{ borderTop: '1px solid', borderColor: 'divider', bgcolor: 'action.hover', px: 1.5, py: 1.5 }}>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.75 }}>Vehicle Type</Typography>
+          <Stack direction="row" spacing={0.5} sx={{ mb: 1.5 }}>
+            {VT_OPTIONS.map((opt) => (
+              <DsButton
+                key={opt.value}
+                size="small"
+                variant={vehicleType === opt.value ? 'solid' : 'outline'}
+                tone={vehicleType === opt.value ? 'primary' : 'neutral'}
+                startIcon={<opt.Icon size={14} />}
+                onClick={() => setVehicleType(opt.value)}
+              >
+                {opt.label}
+              </DsButton>
+            ))}
+          </Stack>
 
-          {/* Code + prices + actions */}
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-[160px] flex-1">
-              <label className="mb-1 block text-xs text-slate-500">Slot Code</label>
-              <input
-                className="input w-full text-sm"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </div>
-            <div className="w-28">
-              <label className="mb-1 block text-xs text-slate-500">Price / hr (₹)</label>
-              <input
-                type="number"
-                min="0"
-                className="input w-full text-sm"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-              />
-            </div>
-            <div className="w-32">
-              <label className="mb-1 block text-xs text-slate-500">Monthly (₹)</label>
-              <input
-                type="number"
-                min="0"
-                placeholder="Optional"
-                className="input w-full text-sm"
-                value={monthly}
-                onChange={(e) => setMonthly(e.target.value)}
-              />
-            </div>
-            <button
-              className="btn-primary text-xs disabled:opacity-50"
-              disabled={isSaving}
-              onClick={handleSave}
-            >
-              {isSaving ? 'Saving…' : 'Save'}
-            </button>
-            <button className="btn-ghost text-xs" onClick={handleCancel}>
-              Cancel
-            </button>
-          </div>
-          <p className="mt-1 text-[10px] text-slate-400">
+          <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="flex-end">
+            <Box sx={{ minWidth: 160, flex: 1 }}>
+              <FormRow label="Slot Code">
+                <TextField fullWidth size="small" value={code} onChange={(e) => setCode(e.target.value)} />
+              </FormRow>
+            </Box>
+            <Box sx={{ width: 120 }}>
+              <FormRow label="Price / hr (₹)">
+                <TextField size="small" type="number" inputProps={{ min: 0 }} value={price} onChange={(e) => setPrice(e.target.value)} />
+              </FormRow>
+            </Box>
+            <Box sx={{ width: 140 }}>
+              <FormRow label="Monthly (₹)">
+                <TextField size="small" type="number" inputProps={{ min: 0 }} placeholder="Optional" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
+              </FormRow>
+            </Box>
+            <DsButton size="small" loading={isSaving} onClick={handleSave}>Save</DsButton>
+            <DsButton size="small" variant="text" tone="neutral" onClick={handleCancel}>Cancel</DsButton>
+          </Stack>
+          <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 0.75 }}>
             Monthly = 30-day subscription pass. Leave blank to disable monthly bookings for this slot.
-          </p>
-        </div>
+          </Typography>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 };
 
-// ── Main page ─────────────────────────────────────────────────────────────────
-// Inline "add a slot" form for the slot panel (mirrors the vendor panel).
 const AddSlotForm = ({
   submitting, onAdd,
 }: {
@@ -272,30 +201,45 @@ const AddSlotForm = ({
   };
 
   return (
-    <div className="mt-3 rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-700">
-      <p className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-400">Add New Slot</p>
-      <div className="grid gap-2 sm:grid-cols-5">
-        <input className="input text-sm" placeholder="Code (A1)" value={code}
-               onChange={(e) => setCode(e.target.value)} />
-        <select className="input text-sm" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
+    <Box sx={{ mt: 2, border: '1px dashed', borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
+      <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" sx={{ mb: 1 }}>
+        Add New Slot
+      </Typography>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
+        <TextField size="small" placeholder="Code (A1)" value={code}
+          onChange={(e) => setCode(e.target.value)} sx={{ flex: 1 }} />
+        <TextField
+          size="small" select SelectProps={{ native: true }}
+          value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}
+          sx={{ width: { xs: '100%', sm: 140 } }}
+        >
           {VT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        <input className="input text-sm" type="number" min="0" placeholder="Hourly ₹" value={hourlyPrice}
-               onChange={(e) => setHourlyPrice(e.target.value)} />
-        <input className="input text-sm" type="number" min="0" placeholder="Monthly ₹ (optional)" value={monthlyPrice}
-               onChange={(e) => setMonthlyPrice(e.target.value)} />
-        <button className="btn-primary text-sm" disabled={submitting || !code.trim() || hourlyPrice.trim() === ''} onClick={submit}>
-          {submitting ? 'Adding…' : '+ Add Slot'}
-        </button>
-      </div>
-      <p className="mt-1 text-[10px] text-slate-400">
+        </TextField>
+        <TextField size="small" type="number" inputProps={{ min: 0 }} placeholder="Hourly ₹"
+          value={hourlyPrice} onChange={(e) => setHourlyPrice(e.target.value)}
+          sx={{ width: { xs: '100%', sm: 140 } }} />
+        <TextField size="small" type="number" inputProps={{ min: 0 }} placeholder="Monthly ₹ (optional)"
+          value={monthlyPrice} onChange={(e) => setMonthlyPrice(e.target.value)}
+          sx={{ width: { xs: '100%', sm: 160 } }} />
+        <DsButton
+          size="small"
+          loading={submitting}
+          disabled={!code.trim() || hourlyPrice.trim() === ''}
+          onClick={submit}
+          startIcon={<Plus size={14} />}
+        >
+          Add Slot
+        </DsButton>
+      </Stack>
+      <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 0.75 }}>
         Monthly = 30-day pass. Leave blank to disable monthly bookings for this slot.
-      </p>
-    </div>
+      </Typography>
+    </Box>
   );
 };
 
-export const SpacesPage = () => {
+// ── Main page body ────────────────────────────────────────────────────────────
+const SpacesPageBody = () => {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -309,7 +253,6 @@ export const SpacesPage = () => {
   const [rejectMode, setRejectMode]   = useState<'space' | 'edits'>('space');
   const [expandedSlotsId, setExpandedSlotsId] = useState<string | null>(null);
 
-  // ── Queries & mutations ─────────────────────────────────────────────────────
   const { data, isLoading } = useQuery({
     queryKey: ['admin-spaces', tab, vendorId],
     queryFn: async () => {
@@ -374,212 +317,175 @@ export const SpacesPage = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-spaces'] }),
   });
 
-  // ── Helpers ─────────────────────────────────────────────────────────────────
   const openReject = (id: string, mode: 'space' | 'edits') => {
     setRejectingId(id); setRejectMode(mode); setRejectNote('');
   };
 
-  const anyPending =
-    approve.isPending || reject.isPending || rejectEdits.isPending ||
-    toggleActive.isPending;
+  const anyPending = approve.isPending || reject.isPending || rejectEdits.isPending || toggleActive.isPending;
 
   const spaces: Space[] = data?.items ?? [];
 
-  // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <section className="p-6">
-      {/* Page header */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          {isVendorScoped && (
-            <button
-              onClick={() => navigate('/vendors')}
-              className="mb-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              Back to Vendors
-            </button>
-          )}
-          <h1 className="text-2xl font-bold">
-            {isVendorScoped ? 'Vendor Spaces' : 'Parking Spaces'}
-          </h1>
-          {isVendorScoped ? (
-            <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-slate-500">
-              <Building2 className="h-4 w-4 text-brand-500" />
-              Showing spaces for{' '}
-              <span className="font-medium text-slate-700 dark:text-slate-200">
-                {vendorName ?? 'this vendor'}
-              </span>
-            </p>
-          ) : (
-            <p className="mt-1 text-sm text-slate-500">
-              Review, approve, and manage all parking locations and their slots.
-            </p>
-          )}
-        </div>
-        <button
-          onClick={() =>
-            navigate(
-              isVendorScoped
-                ? `/spaces/add?vendorId=${vendorId}&vendorName=${encodeURIComponent(vendorName ?? '')}`
-                : '/spaces/add',
-            )
-          }
-          className="btn-primary flex shrink-0 items-center gap-2"
+    <Box sx={{ p: 3 }}>
+      {isVendorScoped && (
+        <DsButton
+          variant="text" tone="neutral" size="small"
+          startIcon={<ArrowLeft size={14} />}
+          onClick={() => navigate('/vendors')}
+          sx={{ mb: 1.5, ml: -1 }}
         >
-          <Plus className="h-4 w-4" />
-          Add Parking Space
-        </button>
-      </div>
+          Back to Vendors
+        </DsButton>
+      )}
 
-      {/* Filter tabs */}
-      <div className="mt-4 flex w-fit gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            onClick={() => setTab(t.value)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              tab === t.value
-                ? 'bg-white shadow text-slate-900 dark:bg-slate-800 dark:text-slate-100'
-                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-            }`}
+      <PageHeader
+        title={isVendorScoped ? 'Vendor Spaces' : 'Parking Spaces'}
+        subtitle={
+          isVendorScoped ? (
+            <Stack direction="row" alignItems="center" spacing={0.75}>
+              <Box sx={{ color: 'primary.main', display: 'flex' }}><Building2 size={14} /></Box>
+              <Box component="span">Showing spaces for{' '}
+                <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>{vendorName ?? 'this vendor'}</Box>
+              </Box>
+            </Stack>
+          ) : 'Review, approve, and manage all parking locations and their slots.'
+        }
+        actions={
+          <DsButton
+            startIcon={<Plus size={14} />}
+            size="small"
+            onClick={() =>
+              navigate(
+                isVendorScoped
+                  ? `/spaces/add?vendorId=${vendorId}&vendorName=${encodeURIComponent(vendorName ?? '')}`
+                  : '/spaces/add',
+              )
+            }
           >
-            {t.label}
-          </button>
-        ))}
-      </div>
+            Add Parking Space
+          </DsButton>
+        }
+      />
 
-      <div className="mt-4 space-y-3">
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        sx={{ mb: 2.5, minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none' } }}
+      >
+        <Tab value="ALL"            label="All" />
+        <Tab value="PENDING_REVIEW" label="Pending Review" />
+        <Tab value="APPROVED"       label="Approved" />
+        <Tab value="REJECTED"       label="Rejected" />
+      </Tabs>
+
+      <Stack spacing={1.5}>
         {isLoading ? (
-          <>
-            <div className="skeleton h-24 w-full" />
-            <div className="skeleton h-24 w-full" />
-            <div className="skeleton h-24 w-full" />
-          </>
+          [1, 2, 3].map((i) => <Skeleton key={i} variant="rectangular" height={96} />)
         ) : spaces.length === 0 ? (
-          <div className="card p-10 text-center text-slate-500">
-            No spaces found for this filter.
-          </div>
+          <DsCard sx={{ textAlign: 'center' }}>
+            <Typography color="text.secondary">No spaces found for this filter.</Typography>
+          </DsCard>
         ) : (
           spaces.map((space) => {
-            const meta            = STATUS_META[space.approvalStatus];
+            const meta            = STATUS_TONE[space.approvalStatus];
             const isRejecting     = rejectingId === space.id;
             const isApproved      = space.approvalStatus === 'APPROVED';
             const hasPendingEdits = Boolean(space.pendingData);
             const slotsExpanded   = expandedSlotsId === space.id;
 
             return (
-              <div key={space.id} className="card">
-                {/* ── Main row ── */}
-                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+              <DsCard key={space.id} disableContentPadding>
+                <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'flex-start' }}
+                  justifyContent="space-between" spacing={1.5} sx={{ p: 2 }}
+                >
                   {/* Left info */}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-semibold">{space.name}</h3>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" sx={{ mb: 0.5 }}>
+                      <Typography variant="subtitle1" fontWeight={700}>{space.name}</Typography>
+                      <StatusChip
+                        tone={meta.tone}
+                        label={<Stack component="span" direction="row" alignItems="center" spacing={0.5}>
+                          <meta.Icon size={11} /> {meta.label}
+                        </Stack>}
+                      />
+                      {isApproved && !space.isActive && <StatusChip tone="neutral" label="Inactive" />}
+                      {hasPendingEdits && <StatusChip tone="info" label="Has pending edits" />}
+                    </Stack>
 
-                      {/* Approval status badge */}
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${meta.cls}`}>
-                        {meta.icon} {meta.label}
-                      </span>
+                    <Stack direction="row" spacing={2} flexWrap="wrap" sx={{ color: 'text.disabled', mb: 0.25 }}>
+                      <Stack direction="row" alignItems="center" spacing={0.5}>
+                        <MapPin size={11} />
+                        <Typography variant="caption">
+                          {space.addressLine}, {space.city}, {space.state}
+                        </Typography>
+                      </Stack>
+                      <Stack direction="row" alignItems="center" spacing={0.5}>
+                        <Layers size={11} />
+                        <Typography variant="caption">
+                          {space.slots.length} slot{space.slots.length !== 1 ? 's' : ''}
+                        </Typography>
+                      </Stack>
+                    </Stack>
 
-                      {/* Active / Inactive badge (only relevant when approved) */}
-                      {isApproved && !space.isActive && (
-                        <span className="inline-flex items-center rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                          Inactive
-                        </span>
-                      )}
-
-                      {/* Pending edits badge */}
-                      {hasPendingEdits && (
-                        <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
-                          Has pending edits
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-slate-500">
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3 w-3" />
-                        {space.addressLine}, {space.city}, {space.state}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Layers className="h-3 w-3" />
-                        {space.slots.length} slot{space.slots.length !== 1 ? 's' : ''}
-                      </span>
-                    </div>
-
-                    <div className="text-xs text-slate-500">
+                    <Typography variant="caption" color="text.disabled">
                       Vendor:{' '}
-                      <span className="font-medium text-slate-700 dark:text-slate-300">
+                      <Box component="span" sx={{ fontWeight: 600, color: 'text.secondary' }}>
                         {space.vendor?.businessName}
-                      </span>{' '}
-                      &mdash; {space.vendor?.user?.email}
-                    </div>
+                      </Box>
+                      {' — '}{space.vendor?.user?.email}
+                    </Typography>
 
-                    {/* Rejection note */}
                     {space.approvalStatus === 'REJECTED' && space.approvalNote && (
-                      <div className="mt-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
-                        <span className="font-medium">Rejection note: </span>
-                        {space.approvalNote}
-                      </div>
+                      <Box sx={{
+                        mt: 1, borderRadius: 1.5, border: '1px solid', borderColor: 'error.light',
+                        bgcolor: 'rgba(225,29,72,0.08)', px: 1.5, py: 1,
+                      }}>
+                        <Typography variant="caption" color="error.dark">
+                          <Box component="span" sx={{ fontWeight: 600 }}>Rejection note: </Box>
+                          {space.approvalNote}
+                        </Typography>
+                      </Box>
                     )}
-                  </div>
+                  </Box>
 
-                  {/* Right: actions */}
-                  <div className="flex shrink-0 items-center gap-2">
-                    {/* View Details — always available, outside the kebab */}
-                    <button
-                      className="btn-ghost text-xs"
-                      onClick={() => navigate(`/spaces/${space.id}`)}
-                    >
+                  {/* Right actions */}
+                  <Stack direction="row" alignItems="center" spacing={1} flexShrink={0}>
+                    <DsButton variant="text" tone="neutral" size="small"
+                      onClick={() => navigate(`/spaces/${space.id}`)}>
                       View Details
-                    </button>
+                    </DsButton>
 
-                    {/* Approve + Reject — only when PENDING_REVIEW */}
                     {space.approvalStatus === 'PENDING_REVIEW' && (
                       <>
-                        <button
-                          className="btn-primary text-xs"
-                          disabled={approve.isPending}
-                          onClick={() => approve.mutate(space.id)}
-                        >
-                          {approve.isPending && approve.variables === space.id ? 'Approving…' : 'Approve'}
-                        </button>
-                        <button
-                          className="btn-ghost text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
-                          onClick={() => openReject(space.id, 'space')}
-                        >
+                        <DsButton size="small" loading={approve.isPending && approve.variables === space.id}
+                          onClick={() => approve.mutate(space.id)}>
+                          Approve
+                        </DsButton>
+                        <DsButton size="small" variant="outline" tone="danger"
+                          onClick={() => openReject(space.id, 'space')}>
                           Reject
-                        </button>
+                        </DsButton>
                       </>
                     )}
 
-                    {/* Approve Changes — APPROVED with pending edits */}
                     {isApproved && hasPendingEdits && (
-                      <button
-                        className="btn-primary text-xs"
-                        disabled={approve.isPending}
-                        onClick={() => approve.mutate(space.id)}
-                      >
-                        {approve.isPending && approve.variables === space.id ? 'Approving…' : 'Approve Changes'}
-                      </button>
+                      <DsButton size="small" loading={approve.isPending && approve.variables === space.id}
+                        onClick={() => approve.mutate(space.id)}>
+                        Approve Changes
+                      </DsButton>
                     )}
 
-                    {/* Manage Slots toggle button */}
                     {space.slots.length > 0 && (
-                      <button
+                      <DsButton
+                        size="small" variant="text" tone="neutral"
+                        startIcon={<Layers size={14} />}
+                        endIcon={slotsExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         onClick={() => setExpandedSlotsId(slotsExpanded ? null : space.id)}
-                        className="btn-ghost flex items-center gap-1 text-xs"
                       >
-                        <Layers className="h-3.5 w-3.5" />
                         Slots
-                        {slotsExpanded
-                          ? <ChevronUp className="h-3.5 w-3.5" />
-                          : <ChevronDown className="h-3.5 w-3.5" />}
-                      </button>
+                      </DsButton>
                     )}
 
-                    {/* 3-dot kebab — portal-based, always above table */}
                     <KebabMenu>
                       <MenuItem onClick={() => navigate(`/spaces/${space.id}/edit`)}>
                         Edit Space
@@ -587,24 +493,22 @@ export const SpacesPage = () => {
                       {isApproved && (
                         <MenuItem
                           disabled={anyPending}
-                          onClick={() =>
-                            toggleActive.mutate({ id: space.id, isActive: !space.isActive })
-                          }
+                          onClick={() => toggleActive.mutate({ id: space.id, isActive: !space.isActive })}
                         >
                           {space.isActive ? 'Deactivate Space' : 'Activate Space'}
                         </MenuItem>
                       )}
                     </KebabMenu>
-                  </div>
-                </div>
+                  </Stack>
+                </Stack>
 
-                {/* ── Slot management panel ── */}
+                {/* Slots panel */}
                 {slotsExpanded && (
-                  <div className="border-t border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/40">
-                    <p className="mb-3 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <Box sx={{ borderTop: '1px solid', borderColor: 'divider', bgcolor: 'action.hover', p: 2 }}>
+                    <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" sx={{ mb: 1.5 }}>
                       Slots ({space.slots.length})
-                    </p>
-                    <div className="space-y-2">
+                    </Typography>
+                    <Stack spacing={1}>
                       {space.slots.map((slot) => (
                         <SlotRow
                           key={slot.id}
@@ -623,8 +527,7 @@ export const SpacesPage = () => {
                           onSaveEdit={(code, hourlyPrice, monthlyPrice, vehicleType) => {
                             const mp = monthlyPrice.trim();
                             updateSlot.mutate({
-                              id: slot.id,
-                              code,
+                              id: slot.id, code,
                               hourlyPrice: Number(hourlyPrice),
                               monthlyPrice: mp === '' ? null : Number(mp),
                               vehicleType,
@@ -632,71 +535,72 @@ export const SpacesPage = () => {
                           }}
                         />
                       ))}
-                    </div>
+                    </Stack>
 
-                    {/* Add a new slot (same as the vendor panel) */}
                     <AddSlotForm
                       submitting={addSlot.isPending}
                       onAdd={(code, hourlyPrice, monthlyPrice, vehicleType) =>
                         addSlot.mutate({
-                          locationId: space.id,
-                          code,
+                          locationId: space.id, code,
                           hourlyPrice: Number(hourlyPrice),
                           monthlyPrice: monthlyPrice.trim() === '' ? null : Number(monthlyPrice),
                           vehicleType,
                         })
                       }
                     />
-                  </div>
+                  </Box>
                 )}
 
-                {/* ── Reject / Reject-edits panel ── */}
+                {/* Reject panel */}
                 {isRejecting && (
-                  <div className="border-t border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
-                    <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-400">
-                      {rejectMode === 'edits'
-                        ? 'Reason for rejecting vendor changes:'
-                        : 'Rejection reason (shown to vendor):'}
-                    </p>
-                    <textarea
-                      className="input w-full text-sm"
-                      rows={2}
-                      placeholder={
-                        rejectMode === 'edits'
-                          ? 'Explain why the changes are not approved…'
-                          : 'Explain why this space is being rejected…'
-                      }
-                      value={rejectNote}
-                      onChange={(e) => setRejectNote(e.target.value)}
-                    />
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        className="btn-primary text-xs bg-red-600 hover:bg-red-700"
-                        disabled={reject.isPending || rejectEdits.isPending}
+                  <Box sx={{ borderTop: '1px solid', borderColor: 'divider', bgcolor: 'action.hover', p: 2 }}>
+                    <FormRow
+                      label={rejectMode === 'edits'
+                        ? 'Reason for rejecting vendor changes'
+                        : 'Rejection reason (shown to vendor)'}
+                    >
+                      <TextField
+                        fullWidth multiline rows={2}
+                        placeholder={rejectMode === 'edits'
+                          ? 'Explain why the changes are not approved...'
+                          : 'Explain why this space is being rejected...'}
+                        value={rejectNote}
+                        onChange={(e) => setRejectNote(e.target.value)}
+                      />
+                    </FormRow>
+                    <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                      <DsButton
+                        tone="danger" size="small"
+                        loading={reject.isPending || rejectEdits.isPending}
                         onClick={() =>
                           rejectMode === 'edits'
                             ? rejectEdits.mutate({ id: space.id, note: rejectNote })
                             : reject.mutate({ id: space.id, note: rejectNote })
                         }
                       >
-                        {reject.isPending || rejectEdits.isPending
-                          ? 'Rejecting…'
-                          : rejectMode === 'edits' ? 'Confirm Reject Changes' : 'Confirm Reject'}
-                      </button>
-                      <button
-                        className="btn-ghost text-xs"
+                        {rejectMode === 'edits' ? 'Confirm Reject Changes' : 'Confirm Reject'}
+                      </DsButton>
+                      <DsButton variant="text" tone="neutral" size="small"
                         onClick={() => { setRejectingId(null); setRejectNote(''); }}
                       >
                         Cancel
-                      </button>
-                    </div>
-                  </div>
+                      </DsButton>
+                    </Stack>
+                  </Box>
                 )}
-              </div>
+              </DsCard>
             );
           })
         )}
-      </div>
-    </section>
+      </Stack>
+    </Box>
   );
 };
+
+export const SpacesPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <SpacesPageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
+);
