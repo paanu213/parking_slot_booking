@@ -1,25 +1,24 @@
 import { PrismaClient } from '@prisma/client';
-import { withAccelerate } from '@prisma/extension-accelerate';
 import { env } from '../config/env.js';
 
-const base = new PrismaClient({
+/**
+ * Direct Prisma client. `DATABASE_URL` is a plain `mysql://` connection
+ * string, not a Prisma Accelerate `prisma://` URL — Accelerate was retired
+ * for external databases on 2026-12-08, which took production down until
+ * the env-var was swapped (see memory: hostinger-prisma-engine).
+ *
+ * Hostinger CloudLinux has historically killed long-idle processes and
+ * thrown the Prisma query engine's "timer has gone away" panic. Mitigations
+ * that keep that at bay with a direct connection:
+ *   - append `?connection_limit=5&pool_timeout=10&connect_timeout=10` to
+ *     DATABASE_URL (small pool, fail-fast on exhausted / stuck connections)
+ *   - keep the Node process warm with an external pinger on /health so
+ *     Hostinger's idle-process killer never fires.
+ */
+export const prisma = new PrismaClient({
   log: env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
 });
 
-/**
- * When DATABASE_URL is a Prisma Accelerate URL (prisma://…), queries run through
- * Accelerate's edge (connection pool + query engine in Prisma's cloud), so NO
- * local query engine runs at runtime — which permanently avoids the Hostinger
- * CloudLinux "timer has gone away" engine crash.
- *
- * With a direct mysql:// URL (e.g. local dev), the extension is a no-op and the
- * normal local engine is used.
- */
-// Apply the Accelerate extension at runtime, but keep the plain PrismaClient type:
-// we don't use Accelerate's `cacheStrategy` API, and casting to the base type
-// preserves all existing query-result inference across the codebase.
-export const prisma = base.$extends(withAccelerate()) as unknown as typeof base;
-
 process.on('beforeExit', async () => {
-  await base.$disconnect();
+  await prisma.$disconnect();
 });
