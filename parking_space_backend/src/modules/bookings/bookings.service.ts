@@ -4,6 +4,7 @@
  */
 import { nanoid } from 'nanoid';
 import { prisma } from '../../lib/prisma.js';
+import { DISPLAY_ID_PREFIX, nextDisplayId } from '../../lib/displayId.js';
 import { BadRequest, Conflict, NotFound } from '../../lib/http.js';
 import { calculateBookingAmount } from '../../lib/pricing.js';
 import { getCommissionRate, commissionFor } from '../../lib/commission.js';
@@ -47,6 +48,7 @@ export const createBooking = async (userId: string, input: CreateBookingInput) =
 
     return tx.booking.create({
       data: {
+        displayId:        await nextDisplayId(DISPLAY_ID_PREFIX.BOOKING, tx),
         reference:        `PS-${nanoid(10).toUpperCase()}`,
         userId,
         slotId,

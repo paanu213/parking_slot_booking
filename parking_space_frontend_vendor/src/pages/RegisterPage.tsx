@@ -1,10 +1,11 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import {
-  DesignSystemProvider, ToastProvider,
+  ToastProvider,
   Box, Stack, Typography, TextField, Button,
 } from '@ps/ui/mui';
+import { DesignSystemProvider } from '@/lib/ds';
 import { Alert, Link as MuiLink } from '@mui/material';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';

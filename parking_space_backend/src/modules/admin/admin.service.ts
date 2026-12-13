@@ -10,6 +10,8 @@ import { normalizePlate } from '@ps/types';
 import { prisma } from '../../lib/prisma.js';
 import { env } from '../../config/env.js';
 import { BadRequest, Conflict, NotFound } from '../../lib/http.js';
+import { DISPLAY_ID_PREFIX, nextDisplayId, userDisplayPrefix } from '../../lib/displayId.js';
+import { nextSlotCode } from '../../lib/slotCode.js';
 import { hashPassword } from '../../lib/password.js';
 import { calculateBookingAmount } from '../../lib/pricing.js';
 import { getCommissionRate, setCommissionRate } from '../../lib/commission.js';
@@ -30,6 +32,7 @@ import { Prisma } from '@prisma/client';
 import type {
   UpdateVendorInput,
   VendorLeadStatusInput,
+  EditVendorLeadInput,
   CreateVendorInput,
   UpdateSpaceInput,
   CreateLocationInput,
@@ -227,7 +230,10 @@ export const getVendor = async (id: string) => {
           slots:  {
             select: {
               id: true, code: true, vehicleType: true,
-              hourlyPrice: true, monthlyPrice: true, status: true,
+              // All three tiers so the admin's slot cards can display + edit
+              // them without a separate fetch.
+              hourlyPrice: true, dailyPrice: true, monthlyPrice: true,
+              status: true,
             },
           },
           amenities: { include: { amenity: true } },
@@ -530,21 +536,105 @@ export const listVendorLeads = async (status?: string, type?: string) => {
  * can be approved to live. For old leads where these fields are missing, admin
  * must create the Vendor + Space manually through the existing pages.
  */
-export const updateVendorLead = async (id: string, actorId: string, status: VendorLeadStatusInput['status']) => {
+export const updateVendorLead = async (
+  id: string,
+  actorId: string,
+  status: VendorLeadStatusInput['status'],
+  rejectionNote?: string,
+) => {
   if (status === 'APPROVED') return approveLeadToLive(id, actorId);
 
   const lead = await prisma.vendorLead.update({
     where: { id },
     data: {
       status,
-      reviewedAt:   status === 'PENDING' ? null : new Date(),
-      reviewedById: status === 'PENDING' ? null : actorId,
+      reviewedAt:    status === 'PENDING' ? null : new Date(),
+      reviewedById:  status === 'PENDING' ? null : actorId,
+      // Record the reason on reject; clear it when flipping back to pending so
+      // an old note doesn't haunt the vendor's My Requests page.
+      rejectionNote: status === 'REJECTED' ? (rejectionNote?.trim() ?? null) : null,
     },
   });
   await prisma.auditLog.create({
-    data: { actorId, action: `VENDOR_LEAD_${status}`, entity: 'VendorLead', entityId: lead.id },
+    data: {
+      actorId,
+      action:   `VENDOR_LEAD_${status}`,
+      entity:   'VendorLead',
+      entityId: lead.id,
+      metadata: status === 'REJECTED' && rejectionNote ? JSON.stringify({ rejectionNote }) : undefined,
+    },
   });
   return lead;
+};
+
+/**
+ * Admin edits an in-review (PENDING or REJECTED) vendor lead to fix typos,
+ * tweak pricing, add missing KYC, correct the address, etc. Every field is
+ * optional; only present keys are written. `null` on a nullable column clears
+ * it. Approved leads are locked (their live listing exists; edits there would
+ * silently diverge from the live Vendor/Space data).
+ *
+ * Nested arrays (photos, slotGroups, amenityIds) are full replacements — if
+ * the client sends them, that becomes the new list. Omit to leave untouched.
+ */
+export const editVendorLead = async (
+  id: string,
+  actorId: string,
+  body: EditVendorLeadInput,
+) => {
+  const lead = await prisma.vendorLead.findUnique({ where: { id } });
+  if (!lead) throw NotFound('Lead not found');
+  if (lead.status === 'APPROVED') {
+    throw BadRequest('This lead is already approved; manage the live listing from Vendors / Spaces instead.');
+  }
+
+  const data: Record<string, unknown> = {};
+  const scalars: (keyof EditVendorLeadInput)[] = [
+    'businessName', 'businessPhone', 'businessAddress',
+    'aadharNumber', 'aadharDocUrl',
+    'spaceName', 'city', 'pincode', 'state', 'district', 'area', 'addressLine',
+    'landmark', 'description', 'mapsUrl', 'latitude', 'longitude', 'notes',
+  ];
+  for (const k of scalars) {
+    if (k in body) data[k] = body[k] ?? null;
+  }
+  if ('photos'      in body) data.photos      = body.photos      ?? [];
+  if ('amenityIds'  in body) data.amenityIds  = body.amenityIds  ?? [];
+  if ('slotGroups'  in body) data.slotGroups  = body.slotGroups  ?? [];
+
+  if (Object.keys(data).length === 0) return lead;
+
+  const updated = await prisma.vendorLead.update({ where: { id }, data });
+
+  // Mirror KYC changes onto UserKyc too so the vendor's profile reflects the
+  // edit, and reset verifiedAt because the data changed.
+  if (lead.userId && ('aadharNumber' in body || 'aadharDocUrl' in body)) {
+    await prisma.userKyc.upsert({
+      where:  { userId: lead.userId },
+      update: {
+        aadharNumber: body.aadharNumber ?? null,
+        aadharDocUrl: body.aadharDocUrl ?? null,
+        verifiedAt:   null,
+      },
+      create: {
+        userId:       lead.userId,
+        aadharNumber: body.aadharNumber ?? null,
+        aadharDocUrl: body.aadharDocUrl ?? null,
+      },
+    });
+  }
+
+  await prisma.auditLog.create({
+    data: {
+      actorId,
+      action:   'VENDOR_LEAD_EDIT',
+      entity:   'VendorLead',
+      entityId: updated.id,
+      metadata: JSON.stringify({ fields: Object.keys(data) }),
+    },
+  });
+
+  return updated;
 };
 
 type SlotGroupJson = { vehicleType: 'TWO_WHEELER' | 'FOUR_WHEELER' | 'HEAVY'; count: number; hourly?: number; daily?: number; monthly?: number };
@@ -597,6 +687,7 @@ export const approveLeadToLive = async (id: string, actorId: string) => {
     if (!vendor) {
       vendor = await tx.vendor.create({
         data: {
+          displayId:    await nextDisplayId(DISPLAY_ID_PREFIX.VENDOR, tx),
           userId:       lead.userId!,
           businessName: lead.businessName,
           contactPhone: lead.businessPhone!,
@@ -677,6 +768,22 @@ export const approveLeadToLive = async (id: string, actorId: string) => {
       where: { id: lead.id },
       data:  { status: 'APPROVED', reviewedAt: now, reviewedById: actorId },
     });
+
+    // 6a. Approving a lead that carries KYC also counts as KYC verification.
+    // This keeps UserKyc in sync so the vendor's Profile → KYC section flips
+    // to "Verified" and future submissions don't re-prompt for aadhaar.
+    if (lead.aadharDocUrl || lead.aadharNumber) {
+      await tx.userKyc.upsert({
+        where:  { userId: lead.userId! },
+        update: { verifiedAt: now, aadharNumber: lead.aadharNumber ?? null, aadharDocUrl: lead.aadharDocUrl ?? null },
+        create: { userId: lead.userId!, aadharNumber: lead.aadharNumber ?? null, aadharDocUrl: lead.aadharDocUrl ?? null, verifiedAt: now },
+      });
+      // Also stamp the Vendor row's aadharVerifiedAt so admin's Vendor detail stays consistent.
+      await tx.vendor.update({
+        where: { id: vendor.id },
+        data:  { aadharVerifiedAt: now, aadharVerifiedById: actorId },
+      });
+    }
     await tx.auditLog.create({
       data: {
         actorId, action: 'VENDOR_LEAD_APPROVED_LIVE', entity: 'VendorLead', entityId: lead.id,
@@ -689,8 +796,11 @@ export const approveLeadToLive = async (id: string, actorId: string) => {
 
 export const createVendor = async (actorId: string, body: CreateVendorInput) => {
   const { email, fullName, phone, businessName, contactPhone, address, aadharNumber, aadharDocUrl, tempPassword } = body;
+  const userDisplayId   = await nextDisplayId(userDisplayPrefix('VENDOR'));
+  const vendorDisplayId = await nextDisplayId(DISPLAY_ID_PREFIX.VENDOR);
   return prisma.user.create({
     data: {
+      displayId: userDisplayId,
       email,
       fullName,
       phone,
@@ -698,6 +808,7 @@ export const createVendor = async (actorId: string, body: CreateVendorInput) => 
       passwordHash: await hashPassword(tempPassword),
       vendor: {
         create: {
+          displayId: vendorDisplayId,
           businessName, contactPhone, address,
           aadharNumber: aadharNumber ?? null,
           aadharDocUrl: aadharDocUrl ?? null,
@@ -892,6 +1003,8 @@ export const approveSpace = async (id: string, actorId: string) => {
       approvalStatus: 'APPROVED',
       approvalNote: null,
       pendingData: null,
+      lastEditRejectionNote: null,
+      lastEditRejectedAt: null,
       isActive: true,
       approvedAt: new Date(),
       approvedById: actorId,
@@ -935,7 +1048,11 @@ export const rejectSpaceEdits = async (id: string, actorId: string, note?: strin
   const requests = parsePendingEdits(space.pendingData as string | null);
   const updated = await prisma.parkingLocation.update({
     where: { id },
-    data: { pendingData: null, approvalNote: note ?? null },
+    data: {
+      pendingData: null,
+      lastEditRejectionNote: note ?? null,
+      lastEditRejectedAt: new Date(),
+    },
   });
   await prisma.auditLog.create({
     data: {
@@ -968,6 +1085,7 @@ export const createLocation = async (actorId: string, body: CreateLocationInput)
   const { vendorId, ...locationData } = body;
   const loc = await prisma.parkingLocation.create({
     data: {
+      displayId: await nextDisplayId(DISPLAY_ID_PREFIX.SPACE),
       ...locationData,
       vendorId,
       approvalStatus: 'APPROVED',
@@ -1016,8 +1134,14 @@ export const setLocationAmenities = async (locationId: string, amenityIds: strin
 };
 
 export const createSlot = async (locationId: string, body: AdminSlotInput) => {
+  // Daily tariff is stored but optional. If the admin leaves it blank, default
+  // to 0 — the slot still works for hourly/monthly bookings.
+  const code = body.code?.trim() || (await nextSlotCode(locationId));
   return prisma.slot.create({
-    data: { locationId, ...body, dailyPrice: 0 },
+    data: {
+      displayId: await nextDisplayId(DISPLAY_ID_PREFIX.SLOT),
+      locationId, ...body, code, dailyPrice: body.dailyPrice ?? 0,
+    },
   });
 };
 
@@ -1041,7 +1165,14 @@ export const setSlotStatus = async (id: string, statusRaw: unknown) => {
 };
 
 export const updateSlot = async (id: string, body: UpdateSlotInput) => {
-  return prisma.slot.update({ where: { id }, data: body });
+  // `dailyPrice` column is non-null in the DB. Clearing it from the UI (null)
+  // is treated as "0" — display paths hide zero prices. Strip the nullable
+  // field out and re-add as a non-null number to satisfy Prisma's types.
+  const { dailyPrice, ...rest } = body;
+  const data = dailyPrice === undefined
+    ? rest
+    : { ...rest, dailyPrice: dailyPrice ?? 0 };
+  return prisma.slot.update({ where: { id }, data });
 };
 
 export const getSlotBookings = async (id: string) => {
@@ -1747,7 +1878,10 @@ export const listAdmins = async () => {
 export const createAdmin = async (body: CreateAdminInput) => {
   const { email, fullName, password, role } = body;
   return prisma.user.create({
-    data: { email, fullName, role, passwordHash: await hashPassword(password) },
+    data: {
+      displayId: await nextDisplayId(userDisplayPrefix(role)),
+      email, fullName, role, passwordHash: await hashPassword(password),
+    },
     select: { id: true, email: true, fullName: true, role: true, status: true, createdAt: true },
   });
 };
@@ -2944,6 +3078,7 @@ export const adminCreateQrOrder = async (actorId: string, input: AdminCreateQrOr
     const phoneTaken = input.customer.phone ? await prisma.user.findUnique({ where: { phone: input.customer.phone } }) : null;
     user = await prisma.user.create({
       data: {
+        displayId: await nextDisplayId(DISPLAY_ID_PREFIX.CUSTOMER),
         email:    input.customer.email,
         fullName: input.customer.fullName,
         phone:    phoneTaken ? null : input.customer.phone ?? null,
@@ -2978,6 +3113,7 @@ export const adminCreateQrOrder = async (actorId: string, input: AdminCreateQrOr
         ? `paid ₹${p.amount} offline (${p.method.toLowerCase().replace('_', ' ')})`
         : 'customer pays online';
   const paidAt = p.mode === 'OFFLINE' && p.paidOn ? p.paidOn : now;
+  const paymentDisplayId = p.mode === 'OFFLINE' ? await nextDisplayId(DISPLAY_ID_PREFIX.PAYMENT) : null;
 
   await prisma.$transaction([
     prisma.qrOrder.update({
@@ -3002,6 +3138,7 @@ export const adminCreateQrOrder = async (actorId: string, input: AdminCreateQrOr
     ...(p.mode === 'OFFLINE'
       ? [prisma.payment.create({
           data: {
+            displayId:         paymentDisplayId!,
             qrOrderId:         order.id,
             provider:          'offline',
             providerPaymentId: p.reference || null,
@@ -3196,7 +3333,10 @@ export const sendQrOrderReplacement = async (
     if (!fresh) {
       // No stock sticker given: mint a new code in the replacements batch, ready to print.
       const batch = (await tx.qrBatch.findFirst({ where: { label: REPLACEMENT_BATCH_LABEL }, orderBy: { createdAt: 'asc' } }))
-        ?? (await tx.qrBatch.create({ data: { label: REPLACEMENT_BATCH_LABEL, quantity: 0, note: 'Codes issued by "Replace QR code"', createdById: actorId } }));
+        ?? (await tx.qrBatch.create({ data: {
+          displayId: await nextDisplayId(DISPLAY_ID_PREFIX.QR_BATCH, tx),
+          label: REPLACEMENT_BATCH_LABEL, quantity: 0, note: 'Codes issued by "Replace QR code"', createdById: actorId,
+        } }));
       fresh = await tx.qrSticker.create({ data: { batchId: batch.id, token: nanoid(8) }, select: { id: true, token: true } });
       await tx.qrBatch.update({ where: { id: batch.id }, data: { quantity: { increment: 1 } } });
     }
@@ -3374,7 +3514,10 @@ export const generateQrBatch = async (actorId: string, input: GenerateQrBatchInp
 
   const batch = await prisma.$transaction(async (tx) => {
     const b = await tx.qrBatch.create({
-      data: { label: input.label, quantity: input.quantity, note: input.note ?? null, createdById: actorId },
+      data: {
+        displayId: await nextDisplayId(DISPLAY_ID_PREFIX.QR_BATCH, tx),
+        label: input.label, quantity: input.quantity, note: input.note ?? null, createdById: actorId,
+      },
     });
     await tx.qrSticker.createMany({
       data: [...tokens].map((token) => ({ batchId: b.id, token })),

@@ -1,15 +1,16 @@
-import { useNavigate, useParams } from 'react-router-dom';
+﻿import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft, CalendarCheck, CheckCircle2, XCircle, IndianRupee,
   Clock, CalendarRange, Globe, User, MapPin, Building2,
 } from 'lucide-react';
 import {
-  DesignSystemProvider, ToastProvider,
+  ToastProvider,
   Card as DsCard, Button as DsButton,
   StatCard, StatusChip, DataTable, type ColumnDef,
   Stack, Box, Typography, Grid, Skeleton,
 } from '@ps/ui/mui';
+import { DesignSystemProvider } from '@/lib/ds';
 import { api } from '@/lib/api';
 import { formatINR } from '@/lib/pricing';
 
@@ -191,6 +192,9 @@ const SlotBookingsPageBody = () => {
           label={
             <>
               ₹{Number(slot.hourlyPrice).toLocaleString('en-IN')}/hr
+              {slot.dailyPrice   != null && Number(slot.dailyPrice)   > 0 && (
+                <> · ₹{Number(slot.dailyPrice).toLocaleString('en-IN')}/day</>
+              )}
               {slot.monthlyPrice != null && Number(slot.monthlyPrice) > 0 && (
                 <> · ₹{Number(slot.monthlyPrice).toLocaleString('en-IN')}/mo</>
               )}

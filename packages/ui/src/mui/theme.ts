@@ -19,21 +19,42 @@ import { type PaletteMode } from '@mui/material';
 // palette value. We instead use concrete hex strings — the tokens stay single-
 // sourced in CSS for the Tailwind side, and the MUI theme ships its own
 // matching palette.
-const BRAND = {
+export interface BrandPalette {
+  main: string;
+  light: string;
+  dark: string;
+}
+
+const DEFAULT_BRAND: BrandPalette = {
   main:  '#2f66ff',
   light: '#588dff',
   dark:  '#1a3cb3',
 };
 
-const ACCENT = {
+const ACCENT: BrandPalette = {
   main:  '#22c55e',
   light: '#4ade80',
   dark:  '#15803d',
 };
 
-/** Shared, non-palette-dependent theme pieces. */
+/**
+ * Design-system radius scale (pixels):
+ *
+ *   xs   4px   — tiny accents (dividers, inline pips)
+ *   sm   8px   — buttons, inputs, icon tiles, small controls, tooltips
+ *   md  12px   — inner / nested cards, skeletons, image thumbnails
+ *   lg  16px   — top-level cards, dialogs, drawers, table wrappers
+ *   pill 999   — chips, status badges, tab pills
+ *
+ * The theme's `shape.borderRadius` is set to **8** so `sx` radius values
+ * multiply cleanly against the scale:
+ *   `borderRadius: 1`   → 8px  (sm)
+ *   `borderRadius: 1.5` → 12px (md)
+ *   `borderRadius: 2`   → 16px (lg)  — matches <Card> / <Dialog>
+ *   `borderRadius: 3`   → 24px (xxl, use sparingly)
+ */
 const BASE: ThemeOptions = {
-  shape: { borderRadius: 12 },
+  shape: { borderRadius: 8 },
   typography: {
     fontFamily: `'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`,
     h1: { fontWeight: 700, fontSize: '2rem',    lineHeight: 1.2 },
@@ -60,7 +81,7 @@ const BASE: ThemeOptions = {
       defaultProps: { disableElevation: true, variant: 'contained' },
       styleOverrides: {
         root: {
-          borderRadius: 10,
+          borderRadius: 8, // sm
           padding: '8px 16px',
           minHeight: 40,
         },
@@ -71,7 +92,7 @@ const BASE: ThemeOptions = {
     },
     MuiIconButton: {
       styleOverrides: {
-        root: { borderRadius: 10 },
+        root: { borderRadius: 8 }, // sm
       },
     },
     MuiTextField: {
@@ -80,7 +101,7 @@ const BASE: ThemeOptions = {
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          borderRadius: 10,
+          borderRadius: 8, // sm
           backgroundColor: 'var(--surface-input, #fff)',
         },
       },
@@ -92,7 +113,7 @@ const BASE: ThemeOptions = {
       defaultProps: { elevation: 0 },
       styleOverrides: {
         root: {
-          borderRadius: 16,
+          borderRadius: 16, // lg
           border: '1px solid var(--surface-border, #e5e7eb)',
           backgroundColor: 'var(--surface-card, #fff)',
           boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
@@ -102,23 +123,46 @@ const BASE: ThemeOptions = {
     MuiPaper: {
       defaultProps: { elevation: 0 },
       styleOverrides: {
-        rounded: { borderRadius: 16 },
+        rounded: { borderRadius: 16 }, // lg — menus, popovers
       },
     },
     MuiChip: {
       styleOverrides: {
-        root: { borderRadius: 999, fontWeight: 600 },
+        root: { borderRadius: 999, fontWeight: 600 }, // pill
         sizeSmall: { height: 22, fontSize: '0.6875rem' },
       },
     },
     MuiDialog: {
       styleOverrides: {
-        paper: { borderRadius: 16 },
+        paper: { borderRadius: 16 }, // lg
       },
     },
     MuiDrawer: {
       styleOverrides: {
         paper: { backgroundImage: 'none' },
+      },
+    },
+    MuiTableContainer: {
+      styleOverrides: {
+        root: {
+          borderRadius: 16, // lg — matches cards
+          border: '1px solid var(--surface-border, #e5e7eb)',
+        },
+      },
+    },
+    MuiMenu: {
+      styleOverrides: {
+        paper: { borderRadius: 12 }, // md — hovering popover feels tighter than cards
+      },
+    },
+    MuiAvatar: {
+      styleOverrides: {
+        rounded: { borderRadius: 8 }, // sm — square avatars when `variant="rounded"`
+      },
+    },
+    MuiSkeleton: {
+      styleOverrides: {
+        rounded: { borderRadius: 12 }, // md
       },
     },
     MuiTableCell: {
@@ -156,14 +200,20 @@ const BASE: ThemeOptions = {
   },
 };
 
-/** Build a palette-specific theme on top of the shared BASE options. */
-export const buildTheme = (mode: PaletteMode = 'light') => {
+/**
+ * Build a palette-specific theme on top of the shared BASE options.
+ *
+ * Pass `brand` to override the `primary` palette (e.g. so the vendor app
+ * ships teal green across MUI while the customer app keeps the default blue).
+ * `secondary` always stays on the shared green accent.
+ */
+export const buildTheme = (mode: PaletteMode = 'light', brand: BrandPalette = DEFAULT_BRAND) => {
   const isLight = mode === 'light';
   return createTheme({
     ...BASE,
     palette: {
       mode,
-      primary:   { main: BRAND.main,  light: BRAND.light,  dark: BRAND.dark,  contrastText: '#fff' },
+      primary:   { main: brand.main,  light: brand.light,  dark: brand.dark,  contrastText: '#fff' },
       secondary: { main: ACCENT.main, light: ACCENT.light, dark: ACCENT.dark, contrastText: '#042f1b' },
       error:     { main: '#e11d48' },
       warning:   { main: '#f59e0b' },
@@ -183,9 +233,19 @@ export const buildTheme = (mode: PaletteMode = 'light') => {
 export const lightTheme = buildTheme('light');
 export const darkTheme  = buildTheme('dark');
 
-/** Semantic design tokens for use outside MUI (e.g. in Tailwind `sx` escapes). */
+/**
+ * Semantic design tokens for use outside MUI (plain CSS, Tailwind `sx` escapes,
+ * inline styles). Keep in sync with the radius scale documented on BASE above.
+ */
 export const DS_TOKENS = {
-  radius: { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 },
+  radius: {
+    xs: 4,     // tiny accents
+    sm: 8,     // buttons, inputs, icon tiles, tooltips
+    md: 12,    // inner / nested cards, skeletons, thumbnails
+    lg: 16,    // top-level cards, dialogs, drawers, tables
+    xl: 20,    // hero surfaces (reserve for marketing / splashes)
+    pill: 999, // chips, status badges, tab pills
+  },
   spacing: (n: number) => `${n * 8}px`,
   shadow: {
     sm: '0 1px 2px rgba(15, 23, 42, 0.04)',

@@ -1,0 +1,1422 @@
+{
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\.claude\\launch.json": {
+    "mtime": 1778660451.1452515,
+    "ast_hash": "cf7c88d998baa3bab4fb61314817b327",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\.claude\\settings.json": {
+    "mtime": 1782041994.550478,
+    "ast_hash": "9f6082d8c961f9799eb90ab7fff591df",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\.claude\\settings.local.json": {
+    "mtime": 1782750882.1618571,
+    "ast_hash": "430990dbb041ddcd6a6fc7f1ca839325",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\package.json": {
+    "mtime": 1789586256.8565948,
+    "ast_hash": "2e1f97c5a468dc3ef0db6c0132105288",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\.claude\\launch.json": {
+    "mtime": 1778656499.2708256,
+    "ast_hash": "9fa2a54ec6565a244b8f3ea453862d45",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\.claude\\settings.local.json": {
+    "mtime": 1778656499.364583,
+    "ast_hash": "45ed5981dbc8fc0248aee4d5c89be21e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\types\\package.json": {
+    "mtime": 1789586256.8565948,
+    "ast_hash": "88bd49a84a1d39e3554ee2ce0dd11260",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\types\\src\\index.ts": {
+    "mtime": 1791394684.2637231,
+    "ast_hash": "5b0683cef531a1bd93039c38a92fd667",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\types\\tsconfig.json": {
+    "mtime": 1789585566.5421653,
+    "ast_hash": "711473db6b44ac9a3313dca6bb19a727",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\ui\\package.json": {
+    "mtime": 1782027637.8666446,
+    "ast_hash": "079a6e7a2a9f6e1c77a6ff8af87406a7",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\ui\\src\\AmenityIcon.tsx": {
+    "mtime": 1782027637.867645,
+    "ast_hash": "5fe2bb0445bbc49909ec50d7b3a0a01f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\ui\\src\\Avatar.tsx": {
+    "mtime": 1782027637.867645,
+    "ast_hash": "b74277de5b96642dc3c48114c48206fd",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\ui\\src\\Dropzone.tsx": {
+    "mtime": 1782027637.867645,
+    "ast_hash": "0be345095c6d95149c8616ce88575155",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\ui\\src\\Input.tsx": {
+    "mtime": 1778656499.2395723,
+    "ast_hash": "e2b1b58733c42c8f0b6243d57312a14a",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\ui\\src\\cn.ts": {
+    "mtime": 1778656499.1926925,
+    "ast_hash": "8d2b619cc22bde655cbea1ba153497c2",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\ui\\src\\index.ts": {
+    "mtime": 1782027637.868646,
+    "ast_hash": "1137e8e3ed2e28d63aafc0c7b94a55a1",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\packages\\ui\\tsconfig.json": {
+    "mtime": 1778656499.1614418,
+    "ast_hash": "3a39a2ad5647185c6deb2e1fbf971af4",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\.claude\\settings.local.json": {
+    "mtime": 1778651944.3985913,
+    "ast_hash": "38a162d58fb1633c7d0e4cf71c7b91c2",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\_tmp_backfill_confirm.ts": {
+    "mtime": 1789400483.460757,
+    "ast_hash": "570bf73936674e0d6c14b43fd7f23901",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\migrate-amenity-icons.ts": {
+    "mtime": 1778730673.077178,
+    "ast_hash": "7489b2997a4600461af2e9d343cd8b14",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\package.json": {
+    "mtime": 1789583561.9170153,
+    "ast_hash": "75790ef6e3ca740e66e09d1769b7b12e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrate-legacy-uploads.ts": {
+    "mtime": 1780499400.236144,
+    "ast_hash": "7696ff1018017055863feaf4f147a415",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20250601000000_baseline\\migration.sql": {
+    "mtime": 1780413783.7102046,
+    "ast_hash": "958ae4d4f0ff56d2069fee8cc276d6f9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20250601000001_vendor_status_timestamps\\migration.sql": {
+    "mtime": 1780414261.2239804,
+    "ast_hash": "99db326d8aff3da7d1b19bda106075bc",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260605000000_saved_spaces\\migration.sql": {
+    "mtime": 1780675374.9984217,
+    "ast_hash": "98ad99308be585add625409f93d8d912",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260607000000_landmark_and_vendor_origin\\migration.sql": {
+    "mtime": 1781188568.4542189,
+    "ast_hash": "97b3573c18acb2feb7bcdb69a5f7169d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260607100000_aadhar_verification\\migration.sql": {
+    "mtime": 1781188568.471224,
+    "ast_hash": "f724c641b6f45807c6981795bdf52dc2",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260607120000_vendor_lead\\migration.sql": {
+    "mtime": 1781714402.015138,
+    "ast_hash": "95ed054a2d7712621f31b386edf878e8",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260621000000_booking_guest_email\\migration.sql": {
+    "mtime": 1782311265.8631032,
+    "ast_hash": "3cc79366b7d7400bf9be30c31a8d4471",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260622000000_vendor_lead_service\\migration.sql": {
+    "mtime": 1782311266.2167747,
+    "ast_hash": "5372b51d8abe66652481093dfc8d3961",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260701000000_location_district\\migration.sql": {
+    "mtime": 1782926760.5246496,
+    "ast_hash": "4df3dc9d00898e0fe2760f1873f08432",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260828120000_qr_calling\\migration.sql": {
+    "mtime": 1789583561.9170153,
+    "ast_hash": "f66f360af81cdb6ccc557d9ec2c935c0",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260902160555_qr_orders\\migration.sql": {
+    "mtime": 1789583561.9180157,
+    "ast_hash": "0e9d25ced1e8db06d39ba2546c64c811",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260910161000_qr_stickers\\migration.sql": {
+    "mtime": 1789583561.9190168,
+    "ast_hash": "d282c1e8174e2ce8c5cb83bcd60311fc",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260914100000_qr_payments\\migration.sql": {
+    "mtime": 1789583561.9190168,
+    "ast_hash": "fd98e02f7eb987b79d717c95072b918a",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260914103000_vehicle_valid_until\\migration.sql": {
+    "mtime": 1789583561.9200165,
+    "ast_hash": "4173d9cdec6e000f1f6e0be6de85f3ec",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260914150000_qr_order_fulfilment_tracking\\migration.sql": {
+    "mtime": 1789583561.9200165,
+    "ast_hash": "5b3756eaff8d2779f90ed2201eb4c837",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260914170000_qr_order_refund\\migration.sql": {
+    "mtime": 1789583561.921017,
+    "ast_hash": "a9a4bc73669a5810b5bb887da6dd1874",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260914180000_qr_order_dispatched_sticker\\migration.sql": {
+    "mtime": 1789583561.922017,
+    "ast_hash": "88a6950bc45d92309dcb63bdef4fd2ea",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20260916100000_payment_refund_provider_id\\migration.sql": {
+    "mtime": 1789583561.922017,
+    "ast_hash": "79c5925fdeba4c5f6412d0f94545f7aa",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20261007230000_qr_vehicle_type\\migration.sql": {
+    "mtime": 1791394684.2637231,
+    "ast_hash": "79a2060a4af8ac3be7c11c0f717fb8dd",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20261119120000_qr_order_admin_source\\migration.sql": {
+    "mtime": 1795102063.834412,
+    "ast_hash": "ffe6e9ca1d406b199e064c663fbf46c9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\migrations\\20261119140000_qr_order_channel_website\\migration.sql": {
+    "mtime": 1795107948.217495,
+    "ast_hash": "fc3358731e6d1b8e90a4d40a1e6d5791",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\seed-demo.ts": {
+    "mtime": 1782027637.8696456,
+    "ast_hash": "0ca95161a18a1c3ed22ec175a840ca36",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\prisma\\seed.ts": {
+    "mtime": 1780500883.214986,
+    "ast_hash": "9c09d66661baed3fceb2c6be5c5889a1",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\seed-amenities.ts": {
+    "mtime": 1778730666.4393127,
+    "ast_hash": "786e3c1ce6ecf0a91aea1d2cd483bca7",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\app.ts": {
+    "mtime": 1789583561.9240177,
+    "ast_hash": "37f386e5600332db0cdf7114ade6c1c4",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\config\\env.ts": {
+    "mtime": 1795099365.2553568,
+    "ast_hash": "a722c4bd86431bb98ae672cb72220976",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\config\\logger.ts": {
+    "mtime": 1778651944.4142148,
+    "ast_hash": "0181a34fa65cc85714cc0ed4452704fa",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\callLimits.ts": {
+    "mtime": 1795099340.9617112,
+    "ast_hash": "3e700a6cf9a6bc32ff368cee8e4f9543",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\callProviders\\exotel.ts": {
+    "mtime": 1795099365.2553568,
+    "ast_hash": "e0cb04c1ab3dc61260b8409f1cacc735",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\callProviders\\index.ts": {
+    "mtime": 1795099340.967206,
+    "ast_hash": "3640b6e4b31f336437bf76bf44189dee",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\callProviders\\types.ts": {
+    "mtime": 1789583561.926018,
+    "ast_hash": "0cb641d810f8384f29c36989684aaecc",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\commission.ts": {
+    "mtime": 1780070008.012422,
+    "ast_hash": "2fe1d556c24a725394a204d1fdb44ab8",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\crypto.ts": {
+    "mtime": 1789583561.9270175,
+    "ast_hash": "cd5ab324bdfe0df81d5be7acbbdc1a9c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\dateRange.ts": {
+    "mtime": 1781188568.507235,
+    "ast_hash": "b0af411167540acf609d09665275b614",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\detailsChangeLog.ts": {
+    "mtime": 1795187181.0142312,
+    "ast_hash": "0188a2d067dd60bc931ec46bb1260045",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\http.ts": {
+    "mtime": 1778651944.4142148,
+    "ast_hash": "bdb289634dfbfee768929b1b1bbba38c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\images.ts": {
+    "mtime": 1779004249.0384638,
+    "ast_hash": "0e8abe32dbf99411af43771695d6ea00",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\jwt.ts": {
+    "mtime": 1778651944.4142148,
+    "ast_hash": "4686a79ff93cb407abda75d5664a2e8b",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\paymentGateway\\index.ts": {
+    "mtime": 1795099365.2553568,
+    "ast_hash": "257af1c416747d4b8b167dd1eaf789f4",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\paymentGateway\\razorpay.ts": {
+    "mtime": 1789583561.9280188,
+    "ast_hash": "7c7096e57098c05c6b4525ac6d92ad08",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\paymentGateway\\types.ts": {
+    "mtime": 1789583561.9280188,
+    "ast_hash": "4c1df401167d4413cbf8d3ed3e8e4ab5",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\pendingEdits.ts": {
+    "mtime": 1783010484.103695,
+    "ast_hash": "76da4e611193d4c2f9cae3a3fa6ad9f8",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\pricing.ts": {
+    "mtime": 1779901331.1626701,
+    "ast_hash": "e101b8837885509f54bed64cb92a8560",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\prisma.ts": {
+    "mtime": 1782018188.096881,
+    "ast_hash": "2f33a6908a67a3dfa8fb25b163b7c50c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\qrPricing.ts": {
+    "mtime": 1795186635.3594182,
+    "ast_hash": "45c9e40710815be55c0963c9e290c594",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\qrStickerRules.ts": {
+    "mtime": 1795189321.7304916,
+    "ast_hash": "e8d528e78baaa54bbb6dd31a5929738f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\qrValidity.ts": {
+    "mtime": 1795099076.387674,
+    "ast_hash": "15a3cd32ee75a1953ea55b27332acc3f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\scanPermit.ts": {
+    "mtime": 1795099340.9617112,
+    "ast_hash": "819e23d6ff7843200e009e23719bb4b4",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\lib\\stickerPdf.ts": {
+    "mtime": 1789583561.929018,
+    "ast_hash": "06295ada5b0a848eea71a0ee95467564",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\middleware\\auth.ts": {
+    "mtime": 1778651944.4142148,
+    "ast_hash": "2cc3d5521d7c91fb5196d38fa48a8f32",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\middleware\\error.ts": {
+    "mtime": 1780586854.7374864,
+    "ast_hash": "04c54ebc3af189ccce16ae44e85546bc",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\middleware\\rateLimit.ts": {
+    "mtime": 1795099340.9678092,
+    "ast_hash": "006bdb32ff925473e4923931a9668c0f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\middleware\\upload.ts": {
+    "mtime": 1782018188.1048827,
+    "ast_hash": "5aefe2fc249fac98f210e2ee87ca5e97",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\middleware\\validate.ts": {
+    "mtime": 1778651944.4142148,
+    "ast_hash": "f2b748d55301d6726bfec9cdd8561fc6",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\admin\\admin.controller.ts": {
+    "mtime": 1795189507.9828205,
+    "ast_hash": "87ec8e7ee12a0aea0f5046d579848f41",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\admin\\admin.routes.ts": {
+    "mtime": 1795189507.9828205,
+    "ast_hash": "92946515dd9dc37a41df5addda25abff",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\admin\\admin.schema.ts": {
+    "mtime": 1795189507.9828205,
+    "ast_hash": "33a6cbc85f605176be8680d4ee785135",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\admin\\admin.service.ts": {
+    "mtime": 1795189630.8577173,
+    "ast_hash": "57198d4b8d19f640776d782946c6d51c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\auth\\auth.controller.ts": {
+    "mtime": 1778651944.4142148,
+    "ast_hash": "7135c7ed160ede0153ec46b2446b5a29",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\auth\\auth.dto.ts": {
+    "mtime": 1778651944.4142148,
+    "ast_hash": "6661e9b2308594afd2ea85458aa6a42a",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\auth\\auth.routes.ts": {
+    "mtime": 1780156435.5936518,
+    "ast_hash": "7dcab48df37320baf0204cca7aa9730d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\auth\\auth.schema.ts": {
+    "mtime": 1778660724.4514,
+    "ast_hash": "15741883ce8bf889b541e68a0f05bae5",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\auth\\auth.service.ts": {
+    "mtime": 1782311265.9026644,
+    "ast_hash": "19478ea74fc479342f38252822d2438b",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\auth\\oauth.controller.ts": {
+    "mtime": 1795099340.9678092,
+    "ast_hash": "25ad3d5f2a75135b220430b11b7cecb3",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\auth\\oauth.routes.ts": {
+    "mtime": 1782027637.8726466,
+    "ast_hash": "a95cd2e9110bf42af717b3941681bfff",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\auth\\oauth.service.ts": {
+    "mtime": 1782311265.9093366,
+    "ast_hash": "c8c7c84c5898b4daaee59906a61ea579",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\bookings\\bookings.controller.ts": {
+    "mtime": 1782027637.8726466,
+    "ast_hash": "105f62d7a6cfafebce8d154438343339",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\bookings\\bookings.routes.ts": {
+    "mtime": 1782027637.8736467,
+    "ast_hash": "700316c1ae081c82a3e3beeffce69059",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\bookings\\bookings.schema.ts": {
+    "mtime": 1782027637.8736467,
+    "ast_hash": "98be4eaa78eb0a8c0d7d8fadd60395d6",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\bookings\\bookings.service.ts": {
+    "mtime": 1782311265.9173918,
+    "ast_hash": "a79f13dfdd5b4ce0cd02557ba916e641",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\calls\\calls.controller.ts": {
+    "mtime": 1789583561.933019,
+    "ast_hash": "67027d54a6d49c26d1c166159c080350",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\calls\\calls.routes.ts": {
+    "mtime": 1789583561.9340196,
+    "ast_hash": "5eb32259cbd9f19e46d0c218e2641ef9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\calls\\calls.schema.ts": {
+    "mtime": 1789583561.9340196,
+    "ast_hash": "0789291f128803a9aae8765da99d7243",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\calls\\calls.service.ts": {
+    "mtime": 1795099365.2782063,
+    "ast_hash": "95a9822f0d310814af053b291a1f989f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\customer\\customer.controller.ts": {
+    "mtime": 1789583561.9350207,
+    "ast_hash": "599c00a2534ddfd8f78408d2c9a14607",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\customer\\customer.routes.ts": {
+    "mtime": 1789583561.9350207,
+    "ast_hash": "5d476795e4bd4a9aaf383482418b9bc1",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\customer\\customer.schema.ts": {
+    "mtime": 1782018188.1498952,
+    "ast_hash": "a775985541add0cf6a637e5d9b46406a",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\customer\\customer.service.ts": {
+    "mtime": 1795187189.4388103,
+    "ast_hash": "d0d7dbfd85cbec3665fa53bb2fdc54ca",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\locations\\locations.controller.ts": {
+    "mtime": 1783354550.849676,
+    "ast_hash": "f9621bad6ed92aca380fbeeb51b611cf",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\locations\\locations.routes.ts": {
+    "mtime": 1783354550.849676,
+    "ast_hash": "36a17c484578ad0be9d8b033b6ab9b4e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\locations\\locations.schema.ts": {
+    "mtime": 1782027637.8746467,
+    "ast_hash": "2fdcc5c1779aee58adf9a1e0879d48d2",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\locations\\locations.service.ts": {
+    "mtime": 1783354550.849676,
+    "ast_hash": "4db24726a38757cf3221b0509427434f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\payments\\payments.controller.ts": {
+    "mtime": 1782027637.8756475,
+    "ast_hash": "0a21172b5bb6a4225ff43ca73603af3b",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\payments\\payments.routes.ts": {
+    "mtime": 1782027637.8756475,
+    "ast_hash": "0a8db88d70b99ff7ffeba93bcd21105e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\payments\\payments.schema.ts": {
+    "mtime": 1782027637.8766477,
+    "ast_hash": "604ff26fe84b6f2b66ac742e21d30065",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\payments\\payments.service.ts": {
+    "mtime": 1795099340.9678092,
+    "ast_hash": "ce81c25003e70ffc4e7f6dd3630f3f60",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\qrOrders\\qrOrders.controller.ts": {
+    "mtime": 1789583561.9370208,
+    "ast_hash": "9c13a159f08266f1a99fc2a07bd39725",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\qrOrders\\qrOrders.routes.ts": {
+    "mtime": 1789583561.938021,
+    "ast_hash": "eff385540aef9da6e61ee000fb2bf147",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\qrOrders\\qrOrders.schema.ts": {
+    "mtime": 1795187110.0102677,
+    "ast_hash": "718427062880cbd23edfd6f0da9ae61a",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\qrOrders\\qrOrders.service.ts": {
+    "mtime": 1795187110.0102677,
+    "ast_hash": "0ddd73bade0420fc8022996faaa9e7ff",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\scan\\scan.controller.ts": {
+    "mtime": 1789666348.328434,
+    "ast_hash": "985799e710e0e57014026395cd1eae5f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\scan\\scan.routes.ts": {
+    "mtime": 1789583561.9390209,
+    "ast_hash": "678f2f6c565bf62b5f681fd3740e5804",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\scan\\scan.schema.ts": {
+    "mtime": 1789666348.3294342,
+    "ast_hash": "06aa1ee925d395a49b99c5c4ef6a373c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\scan\\scan.service.ts": {
+    "mtime": 1795189384.3245342,
+    "ast_hash": "60cf9eec9eeb6d183b76e7f26018702d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\uploads\\uploads.controller.ts": {
+    "mtime": 1782018188.162899,
+    "ast_hash": "bd38e640802877a620983e0ab8202adc",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\uploads\\uploads.routes.ts": {
+    "mtime": 1782018188.169902,
+    "ast_hash": "cbfad4deb80774111b599cd60dc517df",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\uploads\\uploads.service.ts": {
+    "mtime": 1782018188.1759021,
+    "ast_hash": "e1554b6ba2711430d72a0feb265d4e16",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\util\\util.controller.ts": {
+    "mtime": 1782018188.1839054,
+    "ast_hash": "1e64d30db0d66e9cc12e0a432ebd93a2",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\util\\util.routes.ts": {
+    "mtime": 1795186643.6644769,
+    "ast_hash": "6eb181c1fde232b7d7531179663fcbe4",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\util\\util.schema.ts": {
+    "mtime": 1782311266.2822948,
+    "ast_hash": "f00bdfe57167b8b318a64a27f261a71f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\util\\util.service.ts": {
+    "mtime": 1782926760.527251,
+    "ast_hash": "3fa2ce08f7cfb7fc332283fcd76e08d2",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\vehicles\\vehicles.controller.ts": {
+    "mtime": 1789583561.941022,
+    "ast_hash": "8416a5eadfc8519d0f3ee965c0b2e9c1",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\vehicles\\vehicles.routes.ts": {
+    "mtime": 1789583561.941022,
+    "ast_hash": "8b202e745509c3b63f7c68d445ab83da",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\vehicles\\vehicles.schema.ts": {
+    "mtime": 1791394684.2727594,
+    "ast_hash": "19281f7d9d77aea59002aca4f6c728d3",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\vehicles\\vehicles.service.ts": {
+    "mtime": 1795189400.3835382,
+    "ast_hash": "3f4a618ccabb4f19f96e848d13db295e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\vendor\\vendor.controller.ts": {
+    "mtime": 1783010484.104695,
+    "ast_hash": "0018be05c7587f3c5842a9608fd4ccf7",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\vendor\\vendor.routes.ts": {
+    "mtime": 1783010484.104695,
+    "ast_hash": "2bb0b96b785993372a44c455c7ec0cc9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\vendor\\vendor.schema.ts": {
+    "mtime": 1782926760.527251,
+    "ast_hash": "1b7840df8efea4e4f5bd87dca39f28e9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\vendor\\vendor.service.ts": {
+    "mtime": 1783010484.1056952,
+    "ast_hash": "f34aaab5369c8ecdf94727207bb75317",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\modules\\webhooks\\webhooks.routes.ts": {
+    "mtime": 1795099340.981136,
+    "ast_hash": "a01317d62d092e30ca03275b57b81fc1",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\src\\server.ts": {
+    "mtime": 1795099340.9617112,
+    "ast_hash": "18d7a288750c96708ba848673e7e6301",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_backend\\tsconfig.json": {
+    "mtime": 1778657513.3928747,
+    "ast_hash": "758b76b668a0043dd5d5159d9c4b1d0e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\package.json": {
+    "mtime": 1789586256.8575952,
+    "ast_hash": "9e38ef6f954e1a5dafd1dc79a341775c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\postcss.config.js": {
+    "mtime": 1778651775.6003842,
+    "ast_hash": "6f0f791b93fbfb5e6dd0ab38596a8ed9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\App.tsx": {
+    "mtime": 1795098426.0898938,
+    "ast_hash": "81cfaac68219e84c954f90bf0caf7199",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\ErrorBoundary.tsx": {
+    "mtime": 1778651775.6003842,
+    "ast_hash": "640e4db498a7a88c9381ba634a8e7234",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\Footer.tsx": {
+    "mtime": 1795186698.3866174,
+    "ast_hash": "b6b0f7d47482c1a543c330bf0c88c813",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\Header.tsx": {
+    "mtime": 1782750845.087392,
+    "ast_hash": "43b5dd2585e2c6ed403c858f6dcc956d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\OAuthButtons.tsx": {
+    "mtime": 1781189255.2877755,
+    "ast_hash": "7eef20acc0fbbd9a26e0ee2beb095c4d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\ProfileMenu.tsx": {
+    "mtime": 1794762114.6467507,
+    "ast_hash": "e02561ba10ed471935c7631d34390583",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\QrStepVisuals.tsx": {
+    "mtime": 1795186698.3866174,
+    "ast_hash": "40e12f5ea1bbfcede85af0f027e18337",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\SaveButton.tsx": {
+    "mtime": 1780674793.4322221,
+    "ast_hash": "5c90a2e4cd79ef027d932d08546f2780",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\Select.tsx": {
+    "mtime": 1782311266.3664892,
+    "ast_hash": "d2e4f3b8f56876645677abbe50eb7f08",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\Skeleton.tsx": {
+    "mtime": 1778651775.6160104,
+    "ast_hash": "14b0b1cd9ae0ae56318f9b890fa99230",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\Toast.tsx": {
+    "mtime": 1778651775.6160104,
+    "ast_hash": "5b108334781dad7a9ec0b21abe5e6557",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\VehicleFormDrawer.tsx": {
+    "mtime": 1795099378.8430734,
+    "ast_hash": "9c51cda5eb4513208f4174f4cc9ba500",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\components\\VehicleTypePicker.tsx": {
+    "mtime": 1794762114.6722488,
+    "ast_hash": "87ae63ef0380f3a6e5df9eb47328af78",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\hooks\\useCities.ts": {
+    "mtime": 1783354550.8506765,
+    "ast_hash": "773f8281a14578e85e8c7e337848e04e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\hooks\\useQrPaymentCheckout.tsx": {
+    "mtime": 1795099365.1998117,
+    "ast_hash": "58e0ce106de20b50daf7e6cedbd1ba9b",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\hooks\\useQrPrice.ts": {
+    "mtime": 1795186689.6264093,
+    "ast_hash": "ce139678463f71ea8050e1760fdb5a4d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\lib\\api.ts": {
+    "mtime": 1778651775.6160104,
+    "ast_hash": "a478d3adeb2d2170a5d10f7007b3a018",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\lib\\cn.ts": {
+    "mtime": 1778651775.6160104,
+    "ast_hash": "c2ccfa5531e3480281df4d2be8c75bdf",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\lib\\config.ts": {
+    "mtime": 1795101771.1298554,
+    "ast_hash": "d32c4dec815504cadcb7b782c514479e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\lib\\errors.ts": {
+    "mtime": 1778651775.6160104,
+    "ast_hash": "b137c9c768b558e8a6fd58e7c214103d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\lib\\format.ts": {
+    "mtime": 1778651775.6316361,
+    "ast_hash": "8b2aedbf340f4f01494f2f60a850626f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\lib\\phone.ts": {
+    "mtime": 1794762114.6722488,
+    "ast_hash": "764653d19d7656835a5d8114bdf695ad",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\lib\\pricing.ts": {
+    "mtime": 1779902071.6882167,
+    "ast_hash": "ed46ed1c4944afc5f96d3fa85e6a53d1",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\main.tsx": {
+    "mtime": 1778651775.6316361,
+    "ast_hash": "46ebc654e5897b00703b294480a46fa0",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\BookingsPage.tsx": {
+    "mtime": 1795099340.8882546,
+    "ast_hash": "065dc02170185d48ab26c27652046148",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\CheckoutPage.tsx": {
+    "mtime": 1795099340.8951645,
+    "ast_hash": "44e6d91abb3426fb70ce47718dc88a5f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\ExplorePage.tsx": {
+    "mtime": 1795099340.8951645,
+    "ast_hash": "dea601acc71a908f3eb99ce3a68bd509",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\HelpPage.tsx": {
+    "mtime": 1795099365.2023091,
+    "ast_hash": "49ef02ad47ff2ce1f9c106ba36a63aed",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\ListYourSpacePage.tsx": {
+    "mtime": 1795099340.8951645,
+    "ast_hash": "bedca8822449d73706a2172c7e83586a",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\LocationDetailPage.tsx": {
+    "mtime": 1795099365.2055404,
+    "ast_hash": "6a7248348c44e89dedb4764006e04117",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\LoginPage.tsx": {
+    "mtime": 1780501713.6577308,
+    "ast_hash": "e3fe2f6975b1046a317dfd21ebd812f1",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\MyVehiclesPage.tsx": {
+    "mtime": 1795099340.9011536,
+    "ast_hash": "cd5339010dd2e140aa8efce7e77dc5c9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\PrivacyPage.tsx": {
+    "mtime": 1780503978.2120228,
+    "ast_hash": "4cbb57f58ada1c5dfc22f1e359a59265",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\ProfilePage.tsx": {
+    "mtime": 1795099340.9011536,
+    "ast_hash": "746a25b3e03d560857a069361aa79623",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\QrCallingLandingPage.tsx": {
+    "mtime": 1795187234.980662,
+    "ast_hash": "254ac704035a0d618b9445a458511265",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\QrOrdersPage.tsx": {
+    "mtime": 1795108750.194271,
+    "ast_hash": "e02745b13dd9af240c78b2a0cb17d474",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\QrProductPage.tsx": {
+    "mtime": 1795186698.3866174,
+    "ast_hash": "d49d1b8b2472348c8c75caceee88adf3",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\RegisterPage.tsx": {
+    "mtime": 1795099340.9044783,
+    "ast_hash": "fbb07f5cbea0514a373704f42ae23915",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\SavedSpacesPage.tsx": {
+    "mtime": 1780674777.2407122,
+    "ast_hash": "374caf2a9e934f9d580c7d4c55409557",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\ScanPage.tsx": {
+    "mtime": 1795189570.1561258,
+    "ast_hash": "0191473fef26e5a441c3d24961e6c366",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\ServicePartnerPage.tsx": {
+    "mtime": 1795099340.9065537,
+    "ast_hash": "80010dab8b60aafb2f1edf9ea638efea",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\SettingsPage.tsx": {
+    "mtime": 1780674954.0528436,
+    "ast_hash": "9c5cdfd5cc14fcc013a6374718df4247",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\ShippingPolicyPage.tsx": {
+    "mtime": 1794762114.6809814,
+    "ast_hash": "a5aedc4718553ccdd80cdb8c72deffdc",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\SpacesPage.tsx": {
+    "mtime": 1795099340.9070697,
+    "ast_hash": "dbb92566956a99e7177eb8932fece79f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\TermsPage.tsx": {
+    "mtime": 1795099340.9075856,
+    "ast_hash": "99257cb9db0c90c4ee32ae34ad854991",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\pages\\TransactionsPage.tsx": {
+    "mtime": 1795099340.9080997,
+    "ast_hash": "e4b653e7fdc49e0e1bce6323c62aead9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\store\\auth.ts": {
+    "mtime": 1782027637.8796482,
+    "ast_hash": "6523e06c35a48e04f7c96447bb131e14",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\store\\savedSpaces.ts": {
+    "mtime": 1780674491.4292655,
+    "ast_hash": "84bc0970e422c77e4e38ef711d3c7d21",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\src\\store\\theme.ts": {
+    "mtime": 1778651775.6316361,
+    "ast_hash": "664f0d3e88a13216b728a489eac45956",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\tailwind.config.js": {
+    "mtime": 1794762114.682574,
+    "ast_hash": "fa8df553fc80891f5554db4f821ac0ce",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\tsconfig.json": {
+    "mtime": 1782037001.7559223,
+    "ast_hash": "08ab5f7eb91f9638c483ba1596b60bcd",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\vercel.json": {
+    "mtime": 1781188568.571255,
+    "ast_hash": "b23bc9bbd92785a4e0aac8acaef0cc62",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\vite.config.ts": {
+    "mtime": 1778651775.6316361,
+    "ast_hash": "39114c0365db51d567bde728563f09ae",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\package.json": {
+    "mtime": 1789586256.8585951,
+    "ast_hash": "7b5cb3851ef08761da63af0e53bddc2f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\postcss.config.js": {
+    "mtime": 1778651902.4998412,
+    "ast_hash": "0fcd31806cbd6e35ee41fa451bf52f89",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\App.tsx": {
+    "mtime": 1795104416.9958642,
+    "ast_hash": "888a355ae05d9c3ac9886b19cf390d03",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\AppShell.tsx": {
+    "mtime": 1795186734.8125072,
+    "ast_hash": "6ac9a022851c8fad940af3a9c7bc32e6",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\BookingModals.tsx": {
+    "mtime": 1795099340.9117427,
+    "ast_hash": "985d36ff9f044ad2985f8cf84c02ba9c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\ChangeTable.tsx": {
+    "mtime": 1795099340.9144852,
+    "ast_hash": "b5a4585a9a2511992e50d319358a3477",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\EditSpaceSlideOver.tsx": {
+    "mtime": 1795099340.9217703,
+    "ast_hash": "dd3c542442d992da1f65f41d7aad2ed3",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\KebabMenu.tsx": {
+    "mtime": 1795187906.6885922,
+    "ast_hash": "fafc8d8828e8f117f75c77b02e89c797",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\ListingRequests.tsx": {
+    "mtime": 1795099340.9226828,
+    "ast_hash": "375368833c49a661464fb1c5cadd21a9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\MaskedPhone.tsx": {
+    "mtime": 1795099340.9277894,
+    "ast_hash": "5ccd9b285dfa3c7a53afc26a63aa5800",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\OrderStickerQr.tsx": {
+    "mtime": 1795189590.762273,
+    "ast_hash": "498cccad610935c3769e530d40afd7af",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\PendingChanges.tsx": {
+    "mtime": 1795099340.9286427,
+    "ast_hash": "26b3f0d016eac99e4b643f01cf07e384",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\ProfileMenu.tsx": {
+    "mtime": 1795099340.9286427,
+    "ast_hash": "7b96db850cdcb45693ed1544bccba3bb",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\QrFilters.tsx": {
+    "mtime": 1795099340.9286427,
+    "ast_hash": "ce9d9f5e022ae46b30866adc9a7b5e41",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\QrVehicleEditDrawer.tsx": {
+    "mtime": 1795187292.8077743,
+    "ast_hash": "ef44295a615d482dbcc759084ca1619c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\SearchableSelect.tsx": {
+    "mtime": 1779893251.554618,
+    "ast_hash": "7f2545ffc6af6a68b502ff5c2485c47a",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\VehicleActionsMenu.tsx": {
+    "mtime": 1795099365.2248785,
+    "ast_hash": "f554370a85912d35202bb1ce9798c653",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\VehicleChangeHistory.tsx": {
+    "mtime": 1795187264.412241,
+    "ast_hash": "2da01c30c10998344740d23bcb4b63d8",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\components\\VendorProfileChanges.tsx": {
+    "mtime": 1795099340.9316902,
+    "ast_hash": "4e7816e4bbf2915c236d44a8b29400bf",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\lib\\api.ts": {
+    "mtime": 1780501499.0690079,
+    "ast_hash": "249b7e2d9059f46c54265e6ad61b4e20",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\lib\\cn.ts": {
+    "mtime": 1778651902.4998412,
+    "ast_hash": "c2ccfa5531e3480281df4d2be8c75bdf",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\lib\\config.ts": {
+    "mtime": 1780500514.7231429,
+    "ast_hash": "2de3fd2cc7348a8165ea22a9dce28c30",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\lib\\phone.ts": {
+    "mtime": 1794762114.68764,
+    "ast_hash": "1439345ba4ddf09afd1b86a155de3081",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\lib\\pricing.ts": {
+    "mtime": 1779901914.2819967,
+    "ast_hash": "c6d69fd4face26d435d7183c96c3025f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\lib\\qrCallingFormat.ts": {
+    "mtime": 1795099340.933696,
+    "ast_hash": "94ba31bf65d485f1f3bdff715dbea3ee",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\main.tsx": {
+    "mtime": 1778651902.4998412,
+    "ast_hash": "99e122577cc5fcdf010be99106268b69",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\AccountPage.tsx": {
+    "mtime": 1795099340.933696,
+    "ast_hash": "54afa9dd558cec67151247f0529af48d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\AddSpacePage.tsx": {
+    "mtime": 1795186545.1331258,
+    "ast_hash": "f6459ae8d6ef36b66ddf0b36fc1a0017",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\AddVendorPage.tsx": {
+    "mtime": 1795099340.933696,
+    "ast_hash": "b6e751ddd2a50ce883a7f366bc128553",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\AdminsPage.tsx": {
+    "mtime": 1780500897.7937272,
+    "ast_hash": "322d1e532a37387e202dacd45c4deaa6",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\AuditLogPage.tsx": {
+    "mtime": 1795099340.933696,
+    "ast_hash": "fc4f940e0d6bcb296569dca10c3d85d3",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\BookingsPage.tsx": {
+    "mtime": 1795099340.933696,
+    "ast_hash": "e9271d407b852778cb2a83f8a81704c5",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\CommissionsPage.tsx": {
+    "mtime": 1795099340.933696,
+    "ast_hash": "a943ac1481d38ac69b1d4a438c4f18f4",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\CustomerDetailsPage.tsx": {
+    "mtime": 1795099340.933696,
+    "ast_hash": "6151244851fecba7dc0296a8566a0451",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\CustomersPage.tsx": {
+    "mtime": 1795099340.9402256,
+    "ast_hash": "9987f2981c046737c056f6691fbaa5b0",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\LoginPage.tsx": {
+    "mtime": 1781880623.4751089,
+    "ast_hash": "cf4edab6c269222193060d2b7479fbd1",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\NewStickerOrderPage.tsx": {
+    "mtime": 1795187234.980662,
+    "ast_hash": "fd7081ce6d1867871dfa58cd0e635217",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\PaymentsPage.tsx": {
+    "mtime": 1795099340.9416518,
+    "ast_hash": "5f3309a6e5b56fe588d2046e19ee3792",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\ProfilePage.tsx": {
+    "mtime": 1795099340.941978,
+    "ast_hash": "f49e796b3f4939e43cce861011e30fe7",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\QrBatchesPage.tsx": {
+    "mtime": 1795189635.2787764,
+    "ast_hash": "68aa9d93d86f75935d1c484833b25955",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\QrCallingPage.tsx": {
+    "mtime": 1795099340.941978,
+    "ast_hash": "42baea0dbc633d261ddb5bc324ec3b3a",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\QrSettingsPage.tsx": {
+    "mtime": 1795186733.5126705,
+    "ast_hash": "ac44ea61586dc2ee7f8b90016733d8a4",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\QrVehicleDetailPage.tsx": {
+    "mtime": 1795188328.181996,
+    "ast_hash": "03f98a05cb6b148ef4973fc9f8d7eed5",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\RegistrationsPage.tsx": {
+    "mtime": 1795186466.614482,
+    "ast_hash": "eab6cf2f5bb3d2e4be3db3f30e7c677e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\RequestsPage.tsx": {
+    "mtime": 1795099340.9451032,
+    "ast_hash": "511e07b56285bbe8fd37df57e8aca7cf",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\SlotBookingsPage.tsx": {
+    "mtime": 1795099340.9451032,
+    "ast_hash": "5312a3ff544511b75ce2cfc3ab0db6d4",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\SpaceDetailsPage.tsx": {
+    "mtime": 1795099340.9451032,
+    "ast_hash": "8e4dfedea8ddd1ed3361d187504d1cc0",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\SpaceEditPage.tsx": {
+    "mtime": 1795099340.9451032,
+    "ast_hash": "ea9537ab6609a0b66d2849a892ff5a2c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\SpacesPage.tsx": {
+    "mtime": 1781880623.4761088,
+    "ast_hash": "3b7ccb2217e192c81b013bdfa017c6aa",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\StickerOrdersPage.tsx": {
+    "mtime": 1795189570.1551216,
+    "ast_hash": "25b54829d4280c34195b3061b2a7db62",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\pages\\VendorDetailsPage.tsx": {
+    "mtime": 1795099340.9451032,
+    "ast_hash": "caa5abbebfc3f2f44d387dd8686af187",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\store\\auth.ts": {
+    "mtime": 1778651902.4998412,
+    "ast_hash": "e5fd68d2dc917fbcafb861a9b26e5119",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\src\\store\\theme.ts": {
+    "mtime": 1778651902.4998412,
+    "ast_hash": "664f0d3e88a13216b728a489eac45956",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\tailwind.config.js": {
+    "mtime": 1782027637.8836484,
+    "ast_hash": "b21128f71e78aa69e7477dab5a75e910",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\tsconfig.json": {
+    "mtime": 1782037001.7569225,
+    "ast_hash": "7914ef20ea6c1deab46464e825c23826",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\vercel.json": {
+    "mtime": 1781188568.6962917,
+    "ast_hash": "b23bc9bbd92785a4e0aac8acaef0cc62",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\vite.config.ts": {
+    "mtime": 1778651902.4998412,
+    "ast_hash": "f132a72071f23cde8ae0e5acccaeea79",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\package.json": {
+    "mtime": 1789586256.8585951,
+    "ast_hash": "5c0dd4904cd6bd9ca0c821b5583931d3",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\postcss.config.js": {
+    "mtime": 1778651925.7121484,
+    "ast_hash": "0fcd31806cbd6e35ee41fa451bf52f89",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\App.tsx": {
+    "mtime": 1795099340.9535992,
+    "ast_hash": "c2198b537ce65b7a7ded181d4611cf1b",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\components\\AppShell.tsx": {
+    "mtime": 1781188568.7072954,
+    "ast_hash": "11fb69cbb7a47f123664d7d7b935c4a0",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\components\\ProfileMenu.tsx": {
+    "mtime": 1795099340.9539118,
+    "ast_hash": "4414244b81e64e9384d60c043c36cc55",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\features\\LocationImages.tsx": {
+    "mtime": 1795099340.95506,
+    "ast_hash": "ac9135da0f5c19cbc3f5368c32e7a8ae",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\features\\SpaceForm.tsx": {
+    "mtime": 1795099340.95506,
+    "ast_hash": "74d87c220188164e6f1609a2a66fb53d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\lib\\api.ts": {
+    "mtime": 1780501556.3203394,
+    "ast_hash": "249b7e2d9059f46c54265e6ad61b4e20",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\lib\\cn.ts": {
+    "mtime": 1778651925.7121484,
+    "ast_hash": "c2ccfa5531e3480281df4d2be8c75bdf",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\lib\\config.ts": {
+    "mtime": 1780500508.7779474,
+    "ast_hash": "2de3fd2cc7348a8165ea22a9dce28c30",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\lib\\pricing.ts": {
+    "mtime": 1779901760.6948702,
+    "ast_hash": "8e118cbcbd4b114e86f6bfe306d222d2",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\main.tsx": {
+    "mtime": 1778651925.7121484,
+    "ast_hash": "99e122577cc5fcdf010be99106268b69",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\pages\\AddParkingSpacePage.tsx": {
+    "mtime": 1795099340.95506,
+    "ast_hash": "459ab47c86500a36cd886dd9be474807",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\pages\\BookingsPage.tsx": {
+    "mtime": 1795099340.95506,
+    "ast_hash": "4e4f61addf9e48e36fa440779ad9d93f",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\pages\\CommissionsPage.tsx": {
+    "mtime": 1781188568.768314,
+    "ast_hash": "bbc93507cab39fd396ca0044b12b2b9c",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\pages\\LoginPage.tsx": {
+    "mtime": 1781880623.4781096,
+    "ast_hash": "82cad59f1da1ef33bdbcdd2838214842",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\pages\\ParkingSpacesPage.tsx": {
+    "mtime": 1795099340.9597068,
+    "ast_hash": "a98a41dbefe8898319736b2a83db77e9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\pages\\ProfilePage.tsx": {
+    "mtime": 1795099340.9597068,
+    "ast_hash": "8018e00fb025bdffbd27db0d44024ae9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\pages\\RegisterPage.tsx": {
+    "mtime": 1781188568.786319,
+    "ast_hash": "d7a59e8fdfe53a3ff7bf6d0b0794afb8",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\pages\\SlotBookingsPage.tsx": {
+    "mtime": 1795099340.9617112,
+    "ast_hash": "8ee7e32d3d871125fe15b6038d767c46",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\store\\auth.ts": {
+    "mtime": 1778651925.7121484,
+    "ast_hash": "e5fd68d2dc917fbcafb861a9b26e5119",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\src\\store\\theme.ts": {
+    "mtime": 1778651925.7121484,
+    "ast_hash": "664f0d3e88a13216b728a489eac45956",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\tailwind.config.js": {
+    "mtime": 1782027637.8856492,
+    "ast_hash": "0359d524f52b14cb6a95c0c526d6e63d",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\tsconfig.json": {
+    "mtime": 1782037001.7579234,
+    "ast_hash": "7914ef20ea6c1deab46464e825c23826",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\vercel.json": {
+    "mtime": 1781188568.786319,
+    "ast_hash": "b23bc9bbd92785a4e0aac8acaef0cc62",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\vite.config.ts": {
+    "mtime": 1778651925.7121484,
+    "ast_hash": "194731fb5f6c7015d6e2d137fe0a51f4",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\tsconfig.base.json": {
+    "mtime": 1778657443.8087287,
+    "ast_hash": "9d69c8e43765c5bcc31610ebf0f12d27",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\website\\main.js": {
+    "mtime": 1778939882.5197868,
+    "ast_hash": "c5a6095d29fb2cfde08df3735f21423b",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\.github\\workflows\\deploy.yml": {
+    "mtime": 1794762102.263632,
+    "ast_hash": "4a56551545db48c072d70a7a948af3f9",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\CLAUDE.md": {
+    "mtime": 1781188568.4302115,
+    "ast_hash": "18f97f88d6ea2237d1e14a63275255ed",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\DEPLOY.md": {
+    "mtime": 1794762114.6148908,
+    "ast_hash": "ac36919aa33a29ce95de4193a28d3509",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\HANDOVER.md": {
+    "mtime": 1782027637.8666446,
+    "ast_hash": "cb9b1b13c8583c138d4832d407892692",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\index.html": {
+    "mtime": 1780500606.6221492,
+    "ast_hash": "44c3aefc5d1e314d2233b5756b2330ee",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_admin\\index.html": {
+    "mtime": 1780500624.09914,
+    "ast_hash": "51987266faa8b2eeafd4c540a22a80e0",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend_vendor\\index.html": {
+    "mtime": 1780500615.9957893,
+    "ast_hash": "2056124a24e32935e2ab27061b1a62ae",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\website\\index.html": {
+    "mtime": 1778939915.836777,
+    "ast_hash": "0532b89502045af0365639aadc7f1ff5",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\public\\images\\qr-hero-scan.jpg": {
+    "mtime": 1794762114.6148908,
+    "ast_hash": "7e267e40cb8104a68bd2ce85e371199e",
+    "semantic_hash": ""
+  },
+  "E:\\Web and App works\\Develop\\parking_slot_booking\\parking_space_frontend\\public\\images\\qr-hero-scan@2x.jpg": {
+    "mtime": 1794762114.628402,
+    "ast_hash": "fa748c6a70200ed58cdb44aa9dc9108b",
+    "semantic_hash": ""
+  }
+}

@@ -22,9 +22,6 @@ const VENDOR_LABELS: Record<string, string> = {
   businessName: 'Business Name',
   contactPhone: 'Contact Phone',
   address:      'Address',
-  gstNumber:    'GST Number',
-  panNumber:    'PAN Number',
-  payoutUpiId:  'Payout UPI',
   aadharNumber: 'Aadhaar Number',
   aadharDocUrl: 'Aadhaar Document',
 };

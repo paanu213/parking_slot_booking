@@ -14,6 +14,23 @@ export type ChangeRow = { key: string; label: string; current: unknown; requeste
 
 const norm = (v: unknown) => (v === null || v === undefined ? '' : String(v).trim());
 
+const formatRelativeTime = (date: Date): string => {
+  const diffMs = Date.now() - date.getTime();
+  const diffSec = Math.round(diffMs / 1000);
+  if (diffSec < 0) return 'just now';
+  if (diffSec < 45) return 'just now';
+  const diffMin = Math.round(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} minute${diffMin === 1 ? '' : 's'} ago`;
+  const diffHour = Math.round(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} hour${diffHour === 1 ? '' : 's'} ago`;
+  const diffDay = Math.round(diffHour / 24);
+  if (diffDay < 30) return `${diffDay} day${diffDay === 1 ? '' : 's'} ago`;
+  const diffMonth = Math.round(diffDay / 30);
+  if (diffMonth < 12) return `${diffMonth} month${diffMonth === 1 ? '' : 's'} ago`;
+  const diffYear = Math.round(diffMonth / 12);
+  return `${diffYear} year${diffYear === 1 ? '' : 's'} ago`;
+};
+
 /** Build the list of changed fields from a pending-JSON blob + a current-value resolver. */
 export const computeChanges = (
   pendingJson: string | null | undefined,
@@ -87,10 +104,14 @@ export const ChangeTable = ({
     const s = norm(v);
     return s === '' ? '-' : s;
   };
-  const submitted = submittedAt
-    ? new Date(submittedAt).toLocaleString('en-IN', {
+  const submittedDate = submittedAt ? new Date(submittedAt) : null;
+  const submitted = submittedDate && !Number.isNaN(submittedDate.getTime())
+    ? submittedDate.toLocaleString('en-IN', {
         day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
       })
+    : null;
+  const submittedRelative = submittedDate && !Number.isNaN(submittedDate.getTime())
+    ? formatRelativeTime(submittedDate)
     : null;
 
   const columns: readonly ColumnDef<ChangeRow>[] = [
@@ -118,21 +139,31 @@ export const ChangeTable = ({
 
   return (
     <Box sx={{
-      borderTop: '1px solid',
-      borderColor: 'primary.light',
+      borderRadius: 1.5,
+      border: '1px solid', borderColor: 'primary.light',
       bgcolor: 'rgba(47,102,255,0.04)',
-      px: 2, py: 1.5,
+      p: 2,
+      mb: 1.5,
+      '&:last-child': { mb: 0 },
     }}>
-      <Stack direction="row" flexWrap="wrap" alignItems="center" spacing={1} sx={{ mb: 1 }}>
+      <Stack direction="row" flexWrap="wrap" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
         <Stack direction="row" alignItems="center" spacing={0.75}>
           <Pencil size={14} color="var(--mui-palette-primary-dark, #1e40af)" />
-          <Typography variant="caption" fontWeight={700} color="primary.dark">
-            {title} ({rows.length} field{rows.length === 1 ? '' : 's'})
+          <Typography variant="subtitle2" fontWeight={700} color="primary.dark" sx={{ fontSize: '0.8rem' }}>
+            {title}
           </Typography>
+          <Box sx={{
+            ml: 0.5,
+            px: 0.75, py: 0.125, borderRadius: 999,
+            bgcolor: 'primary.main', color: '#fff',
+            fontSize: '0.65rem', fontWeight: 700,
+          }}>
+            {rows.length} field{rows.length === 1 ? '' : 's'}
+          </Box>
         </Stack>
         {submitted && (
-          <Typography variant="caption" color="primary.dark" sx={{ opacity: 0.7 }}>
-            · submitted {submitted}
+          <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
+            Submitted {submittedRelative ? `${submittedRelative} (${submitted})` : submitted}
           </Typography>
         )}
       </Stack>
@@ -151,7 +182,7 @@ export const ChangeTable = ({
       )}
 
       {footerNote && (
-        <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 1 }}>
+        <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 1.25 }}>
           {footerNote}
         </Typography>
       )}

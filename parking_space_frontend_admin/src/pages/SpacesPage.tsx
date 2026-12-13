@@ -23,12 +23,14 @@ interface Slot {
   code: string;
   vehicleType: string;
   hourlyPrice: number;
+  dailyPrice?: number | null;
   monthlyPrice?: number | null;
   status: SlotStatus;
 }
 
 interface Space {
   id: string;
+  displayId?: string | null;
   name: string;
   addressLine: string;
   city: string;
@@ -103,6 +105,9 @@ const SlotRow = ({
           <Typography variant="body2" fontWeight={700} sx={{ fontFamily: 'monospace' }}>{slot.code}</Typography>
           <Typography variant="caption" color="text.disabled">
             {vt.label} · ₹{Number(slot.hourlyPrice).toLocaleString('en-IN')}/hr
+            {slot.dailyPrice   != null && Number(slot.dailyPrice)   > 0 && (
+              <> · ₹{Number(slot.dailyPrice).toLocaleString('en-IN')}/day</>
+            )}
             {slot.monthlyPrice != null && Number(slot.monthlyPrice) > 0 && (
               <> · ₹{Number(slot.monthlyPrice).toLocaleString('en-IN')}/mo</>
             )}
@@ -401,6 +406,13 @@ const SpacesPageBody = () => {
                   {/* Left info */}
                   <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" sx={{ mb: 0.5 }}>
+                      {space.displayId && (
+                        <Typography variant="caption" fontWeight={700}
+                          sx={{ px: 0.75, py: 0.25, borderRadius: 1, bgcolor: 'action.hover',
+                                color: 'text.secondary', letterSpacing: 0.3, fontFamily: 'monospace' }}>
+                          {space.displayId}
+                        </Typography>
+                      )}
                       <Typography variant="subtitle1" fontWeight={700}>{space.name}</Typography>
                       <StatusChip
                         tone={meta.tone}
@@ -432,7 +444,7 @@ const SpacesPageBody = () => {
                       <Box component="span" sx={{ fontWeight: 600, color: 'text.secondary' }}>
                         {space.vendor?.businessName}
                       </Box>
-                      {' — '}{space.vendor?.user?.email}
+                      {' · '}{space.vendor?.user?.email}
                     </Typography>
 
                     {space.approvalStatus === 'REJECTED' && space.approvalNote && (
@@ -451,7 +463,7 @@ const SpacesPageBody = () => {
                   {/* Right actions */}
                   <Stack direction="row" alignItems="center" spacing={1} flexShrink={0}>
                     <DsButton variant="text" tone="neutral" size="small"
-                      onClick={() => navigate(`/spaces/${space.id}`)}>
+                      onClick={() => navigate(`/spaces/${space.displayId ?? space.id}`)}>
                       View Details
                     </DsButton>
 
@@ -487,7 +499,7 @@ const SpacesPageBody = () => {
                     )}
 
                     <KebabMenu>
-                      <MenuItem onClick={() => navigate(`/spaces/${space.id}/edit`)}>
+                      <MenuItem onClick={() => navigate(`/spaces/${space.displayId ?? space.id}/edit`)}>
                         Edit Space
                       </MenuItem>
                       {isApproved && (

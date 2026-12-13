@@ -168,7 +168,17 @@ const BookingsPageBody = () => {
         : <StatusChip tone="neutral" label={<Stack component="span" direction="row" alignItems="center" spacing={0.5}><Clock size={11} />Hourly</Stack>} />
     },
     { key: 'ref', header: 'Ref',
-      render: (b) => <Typography variant="caption" sx={{ fontFamily: 'monospace' }} color="text.secondary">{b.reference}</Typography> },
+      render: (b) => (
+        <Box>
+          {b.displayId && (
+            <Typography variant="caption" fontWeight={700} display="block"
+              sx={{ fontFamily: 'monospace', color: 'text.primary' }}>
+              {b.displayId}
+            </Typography>
+          )}
+          <Typography variant="caption" sx={{ fontFamily: 'monospace' }} color="text.disabled">{b.reference}</Typography>
+        </Box>
+      ) },
     { key: 'booked', header: 'Booked On',
       render: (b) => <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{fmtDate(b.createdAt)}</Typography> },
     { key: 'customer', header: 'Customer',
@@ -198,12 +208,20 @@ const BookingsPageBody = () => {
     },
     { key: 'space', header: 'Space · Slot',
       render: (b) => (
-        <Typography variant="body2">
-          {b.slot?.location?.name}
-          <Typography component="span" variant="caption" color="text.disabled" sx={{ ml: 0.5, fontFamily: 'monospace' }}>
-            · {b.slot?.code}
+        <Box>
+          {b.slot?.location?.displayId && (
+            <Typography variant="caption" fontWeight={700} display="block"
+              sx={{ fontFamily: 'monospace', color: 'text.secondary' }}>
+              {b.slot.location.displayId}
+            </Typography>
+          )}
+          <Typography variant="body2">
+            {b.slot?.location?.name}
+            <Typography component="span" variant="caption" color="text.disabled" sx={{ ml: 0.5, fontFamily: 'monospace' }}>
+              · {b.slot?.code}
+            </Typography>
           </Typography>
-        </Typography>
+        </Box>
       ),
     },
     { key: 'from', header: 'From',
@@ -321,7 +339,7 @@ const BookingsPageBody = () => {
           title="Bookings"
           subtitle={
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-              <Box component="span">{totalCount} total — </Box>
+              <Box component="span">{totalCount} total · </Box>
               <Stack direction="row" alignItems="center" spacing={0.5}>
                 <Globe size={12} color="var(--mui-palette-primary-main, #2f66ff)" />
                 <Box component="span">{onlineCount} online</Box>

@@ -95,7 +95,12 @@ const CustomerDetailsPageBody = () => {
     enabled: Boolean(id || phone),
   });
 
-  const invalidate = () => qc.invalidateQueries({ queryKey });
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey });
+    // Same booking rows appear on the Bookings list; keep it in sync.
+    qc.invalidateQueries({ queryKey: ['admin-bookings'] });
+    qc.invalidateQueries({ queryKey: ['admin-customers'] });
+  };
 
   const cancel = useMutation({
     mutationFn: ({ id: bid, reason }: { id: string; reason: string }) =>

@@ -1,25 +1,26 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link as RouterLink } from 'react-router-dom';
 import {
-  Building2, User, ShieldCheck, FileText,
-  CreditCard, UploadCloud, CheckCircle2, AlertCircle, X, Edit2, Save, Plus,
+  Building2, User, ShieldCheck, FileText, Mail, Phone,
+  UploadCloud, CheckCircle2, AlertCircle, X, Edit2, Save, Plus,
+  Calendar,
 } from 'lucide-react';
 import {
-  DesignSystemProvider, ToastProvider,
+  ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatusChip, FormRow, TextField,
-  Stack, Box, Typography, Grid, Skeleton, Divider,
+  Stack, Box, Typography, Grid, Skeleton, Divider, Avatar,
 } from '@ps/ui/mui';
+import { DesignSystemProvider } from '@/lib/ds';
 import { api } from '@/lib/api';
+import { useAuth } from '@/store/auth';
 
 interface VendorProfile {
   id: string;
   businessName: string;
   contactPhone: string;
   address: string;
-  gstNumber?: string | null;
-  panNumber?: string | null;
-  payoutUpiId?: string | null;
   aadharNumber?: string | null;
   aadharDocUrl?: string | null;
   aadharVerifiedAt?: string | null;
@@ -43,9 +44,6 @@ interface EditForm {
   businessName: string;
   contactPhone: string;
   address: string;
-  gstNumber: string;
-  panNumber: string;
-  payoutUpiId: string;
   aadharNumber: string;
   aadharDocUrl: string;
 }
@@ -295,7 +293,6 @@ const ProfilePageBody = () => {
   const [form, setForm] = useState<EditForm>({
     fullName: '', phone: '', email: '',
     businessName: '', contactPhone: '', address: '',
-    gstNumber: '', panNumber: '', payoutUpiId: '',
     aadharNumber: '', aadharDocUrl: '',
   });
   const [docUploading, setDocUploading] = useState(false);
@@ -307,9 +304,50 @@ const ProfilePageBody = () => {
   const [kycDocUploading, setKycDocUploading] = useState(false);
   const [kycErr, setKycErr] = useState('');
 
-  const { data: profile, isLoading } = useQuery<VendorProfile>({
+  const authUser = useAuth((s) => s.user);
+  const { data: profile, isLoading, error: profileError } = useQuery<VendorProfile>({
     queryKey: ['vendor-me'],
     queryFn: async () => (await api.get('/vendor/me')).data,
+    retry: false,
+  });
+  const noVendorRecord = Boolean(profileError && (profileError as any)?.response?.status === 404);
+
+  const { data: leadsData, isLoading: leadsLoading } = useQuery<{ items: any[] }>({
+    queryKey: ['vendor-my-leads-profile'],
+    queryFn: async () => (await api.get('/vendor/my-leads')).data,
+    enabled: noVendorRecord,
+  });
+
+  // User-level KYC (UserKyc table) — used by the lead-only fallback view so
+  // applicants can see and update their Aadhaar before their vendor row exists.
+  const { data: userKyc } = useQuery<{
+    aadharNumber: string | null;
+    aadharDocUrl: string | null;
+    verifiedAt: string | null;
+  } | null>({
+    queryKey: ['user-kyc'],
+    queryFn: async () => (await api.get('/vendor/me/kyc')).data,
+    enabled: noVendorRecord,
+  });
+
+  const [leadKycOpen, setLeadKycOpen] = useState(false);
+  const [leadKycNumber, setLeadKycNumber] = useState('');
+  const [leadKycDocUrl, setLeadKycDocUrl] = useState('');
+  const [leadKycDocUploading, setLeadKycDocUploading] = useState(false);
+  const [leadKycErr, setLeadKycErr] = useState('');
+
+  const updateLeadKyc = useMutation({
+    mutationFn: () =>
+      api.put('/vendor/me/kyc', {
+        aadharNumber: leadKycNumber.trim() || undefined,
+        aadharDocUrl: leadKycDocUrl.trim() || '',
+      }).then((r) => r.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['user-kyc'] });
+      setLeadKycOpen(false);
+      setLeadKycErr('');
+    },
+    onError: (e: any) => setLeadKycErr(e?.response?.data?.error?.message ?? e?.response?.data?.message ?? 'Failed to save. Please try again.'),
   });
 
   useEffect(() => {
@@ -322,9 +360,6 @@ const ProfilePageBody = () => {
         businessName: p.businessName ?? profile.businessName   ?? '',
         contactPhone: p.contactPhone ?? profile.contactPhone   ?? '',
         address:      p.address      ?? profile.address        ?? '',
-        gstNumber:    p.gstNumber    ?? profile.gstNumber      ?? '',
-        panNumber:    p.panNumber    ?? profile.panNumber      ?? '',
-        payoutUpiId:  p.payoutUpiId  ?? profile.payoutUpiId    ?? '',
         aadharNumber: p.aadharNumber ?? profile.aadharNumber   ?? '',
         aadharDocUrl: p.aadharDocUrl ?? profile.aadharDocUrl   ?? '',
       });
@@ -341,9 +376,6 @@ const ProfilePageBody = () => {
         businessName: v.businessName.trim() || undefined,
         contactPhone: v.contactPhone.trim() || undefined,
         address:      v.address.trim()      || undefined,
-        gstNumber:    v.gstNumber.trim()    || undefined,
-        panNumber:    v.panNumber.trim()    || undefined,
-        payoutUpiId:  v.payoutUpiId.trim()  || undefined,
         aadharNumber: v.aadharNumber.trim() || undefined,
         aadharDocUrl: v.aadharDocUrl.trim() || undefined,
       }).then((r) => r.data),
@@ -380,12 +412,279 @@ const ProfilePageBody = () => {
   const setPhoneField = (key: keyof EditForm, value: string) =>
     setForm((f) => ({ ...f, [key]: value.replace(/\D/g, '').slice(0, 10) }));
 
-  if (isLoading) {
+  if (isLoading || (noVendorRecord && leadsLoading)) {
     return (
       <Box sx={{ p: 3, maxWidth: 720, mx: 'auto' }}>
         <Skeleton variant="rectangular" width={192} height={32} sx={{ mb: 2 }} />
         <Skeleton variant="rectangular" height={160} sx={{ mb: 2 }} />
         <Skeleton variant="rectangular" height={160} />
+      </Box>
+    );
+  }
+
+  if (!profile && noVendorRecord) {
+    const leads = leadsData?.items ?? [];
+    const firstSubmission = leads.length
+      ? new Date(leads.reduce((min, l) => new Date(l.createdAt) < new Date(min) ? l.createdAt : min, leads[0].createdAt))
+      : null;
+
+    const initials = (authUser?.fullName || authUser?.email || 'V')
+      .split(/\s|@/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
+
+    return (
+      <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1120, mx: 'auto' }}>
+        <PageHeader
+          title="My Account"
+          subtitle="Your profile details and KYC in one place."
+          actions={<StatusChip tone="warning" label="Lead" />}
+        />
+
+        <Grid container spacing={{ xs: 2, md: 2.5 }}>
+          {/* ─── LEFT COLUMN ─────────────────────────────────────────── */}
+          <Grid item xs={12} md={5}>
+            {/* Identity hero */}
+            <DsCard sx={{ mb: { xs: 2, md: 2.5 }, overflow: 'hidden', p: 0 }}>
+              <Box sx={{
+                position: 'relative', overflow: 'hidden',
+                px: 3, py: 3,
+                background: 'linear-gradient(135deg, #14b8a6 0%, #0d9488 55%, #0f766e 100%)',
+                color: '#ffffff',
+              }}>
+                {/* decorative blobs */}
+                <Box sx={{
+                  position: 'absolute', top: -40, right: -40, width: 160, height: 160,
+                  borderRadius: '50%', bgcolor: 'rgba(255,255,255,0.08)', pointerEvents: 'none',
+                }} />
+                <Box sx={{
+                  position: 'absolute', bottom: -60, left: -30, width: 140, height: 140,
+                  borderRadius: '50%', bgcolor: 'rgba(255,255,255,0.05)', pointerEvents: 'none',
+                }} />
+
+                <Stack direction="row" alignItems="center" spacing={2} sx={{ position: 'relative' }}>
+                  <Avatar sx={{
+                    width: 64, height: 64, fontWeight: 800, fontSize: 22,
+                    bgcolor: 'rgba(255,255,255,0.22)', color: '#ffffff',
+                    border: '2px solid rgba(255,255,255,0.45)',
+                    boxShadow: '0 6px 18px rgba(0,0,0,0.18)',
+                  }}>
+                    {initials}
+                  </Avatar>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography sx={{ color: '#ffffff', fontWeight: 700, fontSize: 19, lineHeight: 1.2 }}>
+                      {authUser?.fullName || authUser?.email?.split('@')[0] || 'Vendor applicant'}
+                    </Typography>
+                    <Typography sx={{ color: 'rgba(255,255,255,0.88)', fontSize: 13, mt: 0.25, wordBreak: 'break-all' }}>
+                      {authUser?.email ?? '-'}
+                    </Typography>
+                    <Stack direction="row" spacing={0.75} sx={{ mt: 1, flexWrap: 'wrap', gap: 0.75 }}>
+                      <Box sx={{
+                        px: 1, py: 0.375, borderRadius: 999,
+                        bgcolor: 'rgba(255,255,255,0.20)', color: '#ffffff',
+                        fontSize: 11, fontWeight: 700, letterSpacing: 0.3,
+                        display: 'inline-flex', alignItems: 'center', gap: 0.5,
+                      }}>
+                        <Box sx={{ width: 6, height: 6, borderRadius: 999, bgcolor: '#fbbf24' }} />
+                        Lead
+                      </Box>
+                      {firstSubmission && (
+                        <Box sx={{
+                          px: 1, py: 0.375, borderRadius: 999,
+                          bgcolor: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.92)',
+                          fontSize: 11, fontWeight: 600,
+                          display: 'inline-flex', alignItems: 'center', gap: 0.5,
+                        }}>
+                          <Calendar size={10} /> Since {firstSubmission.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
+                        </Box>
+                      )}
+                    </Stack>
+                  </Box>
+                </Stack>
+              </Box>
+
+              {/* Compact identity grid */}
+              <Box sx={{ p: 2.5 }}>
+                <Stack spacing={1.25}>
+                  <Stack direction="row" alignItems="center" spacing={1.5}>
+                    <Box sx={{
+                      width: 32, height: 32, borderRadius: 1, display: 'flex',
+                      alignItems: 'center', justifyContent: 'center',
+                      bgcolor: 'action.hover', color: 'text.secondary',
+                    }}>
+                      <User size={14} />
+                    </Box>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography variant="caption" color="text.disabled">Full name</Typography>
+                      <Typography variant="body2" fontWeight={600} sx={{ wordBreak: 'break-word' }}>
+                        {authUser?.fullName || '-'}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <Stack direction="row" alignItems="center" spacing={1.5}>
+                    <Box sx={{
+                      width: 32, height: 32, borderRadius: 1, display: 'flex',
+                      alignItems: 'center', justifyContent: 'center',
+                      bgcolor: 'action.hover', color: 'text.secondary',
+                    }}>
+                      <Mail size={14} />
+                    </Box>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography variant="caption" color="text.disabled">Email</Typography>
+                      <Typography variant="body2" fontWeight={600} sx={{ wordBreak: 'break-all' }}>
+                        {authUser?.email || '-'}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <Stack direction="row" alignItems="center" spacing={1.5}>
+                    <Box sx={{
+                      width: 32, height: 32, borderRadius: 1, display: 'flex',
+                      alignItems: 'center', justifyContent: 'center',
+                      bgcolor: 'action.hover', color: 'text.secondary',
+                    }}>
+                      <Phone size={14} />
+                    </Box>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography variant="caption" color="text.disabled">Phone</Typography>
+                      <Typography variant="body2" fontWeight={600}>
+                        {authUser?.phone || <Box component="span" sx={{ color: 'text.disabled', fontWeight: 400 }}>Not added</Box>}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                </Stack>
+              </Box>
+            </DsCard>
+
+            {/* Info banner — compact, pinned to left column so right column stays dense */}
+            <Box sx={{
+              px: 2, py: 1.5, borderRadius: 2,
+              border: 1, borderColor: 'info.light', bgcolor: 'info.lighter',
+            }}>
+              <Stack direction="row" spacing={1} alignItems="flex-start">
+                <Box sx={{ color: 'info.main', display: 'flex', mt: 0.25 }}><AlertCircle size={14} /></Box>
+                <Typography variant="caption" color="info.dark">
+                  Business profile and payout settings unlock automatically once any of your submissions is approved.
+                </Typography>
+              </Stack>
+            </Box>
+          </Grid>
+
+          {/* ─── RIGHT COLUMN ────────────────────────────────────────── */}
+          <Grid item xs={12} md={7}>
+            <SectionCard icon={ShieldCheck} title="KYC Details"
+          action={
+            !leadKycOpen && (
+              <DsButton
+                size="small" variant="text" tone="primary"
+                startIcon={userKyc?.aadharDocUrl ? <Edit2 size={13} /> : <Plus size={13} />}
+                onClick={() => {
+                  setLeadKycNumber(userKyc?.aadharNumber ?? '');
+                  setLeadKycDocUrl(userKyc?.aadharDocUrl ?? '');
+                  setLeadKycErr('');
+                  setLeadKycOpen(true);
+                }}
+              >
+                {userKyc?.aadharDocUrl ? 'Update' : 'Add KYC'}
+              </DsButton>
+            )
+          }
+        >
+          {!leadKycOpen && userKyc?.aadharDocUrl && (
+            <>
+              {userKyc.aadharNumber && (
+                <InfoRow label="Aadhar Number" value={userKyc.aadharNumber} mono />
+              )}
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 2 }} alignItems={{ sm: 'center' }} sx={{ py: 0.5 }}>
+                <Typography variant="caption" color="text.disabled" sx={{ width: 144, flexShrink: 0 }}>
+                  Aadhar Document
+                </Typography>
+                <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+                  <Typography component="a" href={userKyc.aadharDocUrl} target="_blank" rel="noreferrer"
+                    variant="body2" fontWeight={500}
+                    sx={{ color: 'primary.main', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+                  >
+                    {userKyc.aadharDocUrl.endsWith('.pdf')
+                      ? <><FileText size={13} /> View PDF</>
+                      : <><CheckCircle2 size={13} /> View Image</>}
+                  </Typography>
+                  {userKyc.verifiedAt ? (
+                    <StatusChip tone="success"
+                      label={<Stack component="span" direction="row" alignItems="center" spacing={0.25}><CheckCircle2 size={10} /> Verified</Stack>} />
+                  ) : (
+                    <StatusChip tone="warning"
+                      label={<Stack component="span" direction="row" alignItems="center" spacing={0.25}><AlertCircle size={10} /> Pending verification</Stack>} />
+                  )}
+                </Stack>
+              </Stack>
+              {!userKyc.verifiedAt && (
+                <Typography variant="caption" color="warning.main">
+                  Awaiting admin verification (usually 1 to 2 business days). You can re-upload via <strong>Update</strong> above.
+                </Typography>
+              )}
+            </>
+          )}
+
+          {!leadKycOpen && !userKyc?.aadharDocUrl && (
+            <Stack alignItems="center" spacing={1} sx={{ py: 2, textAlign: 'center' }}>
+              <StatusChip tone="warning" label="Not uploaded" />
+              <Box sx={{ color: 'action.disabled' }}><ShieldCheck size={32} /></Box>
+              <Typography variant="body2" fontWeight={500} color="text.disabled">
+                No KYC documents on record
+              </Typography>
+              <Typography variant="caption" color="text.disabled">
+                Click <strong>Add KYC</strong> above to submit your Aadhaar details · you can do this before your first approval.
+              </Typography>
+            </Stack>
+          )}
+
+          {leadKycOpen && (
+            <Box sx={{
+              p: 2, borderRadius: 2,
+              border: 1, borderColor: 'divider', bgcolor: 'action.hover',
+            }}>
+              <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+                {userKyc?.aadharDocUrl ? 'Update KYC' : 'Add Aadhar Details'}
+              </Typography>
+
+              <FormRow label="Aadhar Card Number">
+                <TextField fullWidth size="small" placeholder="XXXX XXXX XXXX"
+                  inputProps={{ maxLength: 14 }}
+                  value={leadKycNumber}
+                  onChange={(e) => { setLeadKycNumber(e.target.value); setLeadKycErr(''); }} />
+              </FormRow>
+
+              <FormRow label="Aadhar Document" hint="Image or PDF">
+                <KycDocPicker
+                  url={leadKycDocUrl}
+                  uploading={leadKycDocUploading}
+                  onUploading={setLeadKycDocUploading}
+                  onUploaded={(url) => { setLeadKycDocUrl(url); setLeadKycDocUploading(false); setLeadKycErr(''); }}
+                  onClear={() => setLeadKycDocUrl('')}
+                />
+              </FormRow>
+
+              {leadKycErr && (
+                <Typography variant="caption" color="error.main" sx={{ display: 'block', mb: 1 }}>{leadKycErr}</Typography>
+              )}
+
+              <Stack direction="row" spacing={1}>
+                <DsButton fullWidth size="small" variant="outline" tone="neutral"
+                  onClick={() => { setLeadKycOpen(false); setLeadKycErr(''); }}
+                  disabled={updateLeadKyc.isPending}>
+                  Cancel
+                </DsButton>
+                <DsButton fullWidth size="small" variant="solid" tone="primary"
+                  disabled={updateLeadKyc.isPending || leadKycDocUploading || !leadKycDocUrl}
+                  onClick={() => {
+                    if (!leadKycDocUrl) { setLeadKycErr('Please upload your Aadhaar document.'); return; }
+                    updateLeadKyc.mutate();
+                  }}>
+                  {updateLeadKyc.isPending ? 'Saving…' : (userKyc?.aadharDocUrl ? 'Save changes' : 'Submit')}
+                </DsButton>
+              </Stack>
+            </Box>
+          )}
+            </SectionCard>
+          </Grid>
+        </Grid>
       </Box>
     );
   }
@@ -401,13 +700,11 @@ const ProfilePageBody = () => {
   const PROFILE_LABELS: [string, string][] = [
     ['Full Name', 'fullName'], ['Personal Phone', 'phone'], ['Email', 'email'],
     ['Business Name', 'businessName'], ['Contact Phone', 'contactPhone'], ['Address', 'address'],
-    ['GST Number', 'gstNumber'], ['PAN Number', 'panNumber'], ['Payout UPI ID', 'payoutUpiId'],
     ['Aadhar Number', 'aadharNumber'], ['Aadhar Document', 'aadharDocUrl'],
   ];
   const currentVal: Record<string, string> = {
     fullName: profile.user.fullName ?? '', phone: profile.user.phone ?? '', email: profile.user.email ?? '',
     businessName: profile.businessName ?? '', contactPhone: profile.contactPhone ?? '', address: profile.address ?? '',
-    gstNumber: profile.gstNumber ?? '', panNumber: profile.panNumber ?? '', payoutUpiId: profile.payoutUpiId ?? '',
     aadharNumber: profile.aadharNumber ?? '', aadharDocUrl: profile.aadharDocUrl ?? '',
   };
   const changedFields = pendingData
@@ -551,32 +848,6 @@ const ProfilePageBody = () => {
             </Grid>
           </SectionCard>
 
-          <SectionCard icon={CreditCard} title="Financial Details">
-            <Grid container spacing={2}>
-              <Grid item xs={12} sm={6}>
-                <FormRow label="GST Number">
-                  <TextField fullWidth size="small" placeholder="Optional"
-                    value={form.gstNumber}
-                    onChange={(e) => setField('gstNumber', e.target.value)} />
-                </FormRow>
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <FormRow label="PAN Number">
-                  <TextField fullWidth size="small" placeholder="Optional"
-                    value={form.panNumber}
-                    onChange={(e) => setField('panNumber', e.target.value)} />
-                </FormRow>
-              </Grid>
-              <Grid item xs={12}>
-                <FormRow label="Payout UPI ID">
-                  <TextField fullWidth size="small" placeholder="name@bank (optional)"
-                    value={form.payoutUpiId}
-                    onChange={(e) => setField('payoutUpiId', e.target.value)} />
-                </FormRow>
-              </Grid>
-            </Grid>
-          </SectionCard>
-
           <SectionCard icon={ShieldCheck} title="KYC Details">
             <FormRow label="Aadhar Card Number">
               <TextField fullWidth size="small" placeholder="XXXX XXXX XXXX (optional)"
@@ -642,15 +913,6 @@ const ProfilePageBody = () => {
             <InfoRow label="Business Name" value={profile.businessName} />
             <InfoRow label="Contact Phone" value={profile.contactPhone} />
             <InfoRow label="Address" value={profile.address} />
-          </SectionCard>
-
-          <SectionCard icon={CreditCard} title="Financial Details">
-            <InfoRow label="GST Number" value={profile.gstNumber} mono />
-            <InfoRow label="PAN Number" value={profile.panNumber} mono />
-            <InfoRow label="Payout UPI ID" value={profile.payoutUpiId} mono />
-            {!profile.gstNumber && !profile.panNumber && !profile.payoutUpiId && (
-              <Typography variant="caption" color="text.disabled">No financial details added yet.</Typography>
-            )}
           </SectionCard>
 
           <SectionCard icon={ShieldCheck} title="KYC Details"

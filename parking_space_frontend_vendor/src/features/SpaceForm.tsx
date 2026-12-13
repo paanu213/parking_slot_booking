@@ -121,7 +121,20 @@ export const SpaceForm = ({
   return (
     <Box component="form"
       onSubmit={handleSubmit((v) => {
-        onSubmit({ ...v, latitude: Number(v.latitude), longitude: Number(v.longitude) });
+        // Null → undefined for optional text fields so zod's .optional() accepts them.
+        // Nullable DB columns (description, landmark, district, area) can come
+        // through as null from the API and would otherwise fail "expected string".
+        const nullToUndef = (x: unknown) => (x === null ? undefined : x);
+        const clean: SpaceFormValues = {
+          ...v,
+          description: nullToUndef(v.description) as string | undefined,
+          landmark:    nullToUndef(v.landmark)    as string | undefined,
+          district:    nullToUndef(v.district)    as string | undefined,
+          area:        (nullToUndef(v.area) as string | undefined) ?? '',
+          latitude:  Number(v.latitude),
+          longitude: Number(v.longitude),
+        };
+        onSubmit(clean);
         if (!defaultValues) { reset(); setPincodeState('idle'); setAreas([]); setMapsUrl(''); }
       })}
     >

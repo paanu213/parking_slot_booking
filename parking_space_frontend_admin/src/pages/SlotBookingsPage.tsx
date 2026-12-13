@@ -203,6 +203,9 @@ const SlotBookingsPageBody = () => {
               label={
                 <>
                   ₹{Number(slot.hourlyPrice).toLocaleString('en-IN')}/hr
+                  {slot.dailyPrice   != null && Number(slot.dailyPrice)   > 0 && (
+                    <> · ₹{Number(slot.dailyPrice).toLocaleString('en-IN')}/day</>
+                  )}
                   {slot.monthlyPrice != null && Number(slot.monthlyPrice) > 0 && (
                     <> · ₹{Number(slot.monthlyPrice).toLocaleString('en-IN')}/mo</>
                   )}

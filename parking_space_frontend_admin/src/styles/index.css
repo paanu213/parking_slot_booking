@@ -3,11 +3,18 @@
 @tailwind utilities;
 
 @layer components {
+  /*
+   * Design-system radius scale (kept in sync with packages/ui theme.ts):
+   *   rounded-lg  = 8px   — sm   (buttons, inputs, icon tiles)
+   *   rounded-xl  = 12px  — md   (inner cards, skeletons)
+   *   rounded-2xl = 16px  — lg   (top-level cards, dialogs, tables)
+   *   rounded-full = pill — chips, badges, hero CTAs
+   */
   .skeleton { @apply animate-pulse rounded-lg bg-slate-200/70 dark:bg-slate-800/70; }
-  .btn { @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-50; }
+  .btn { @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-50; }
   .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
   .btn-ghost { @apply btn bg-transparent text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800; }
-  .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 dark:border-slate-700 dark:bg-slate-900; }
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 dark:border-slate-700 dark:bg-slate-900; }
   .card { @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900; }
   .table { @apply w-full text-left text-sm; }
   .table th { @apply px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500; }

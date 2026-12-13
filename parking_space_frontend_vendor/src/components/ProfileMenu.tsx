@@ -10,7 +10,7 @@ import LogoutRoundedIcon from '@mui/icons-material/esm/LogoutRounded';
 import LightModeRoundedIcon from '@mui/icons-material/esm/LightModeRounded';
 import DarkModeRoundedIcon from '@mui/icons-material/esm/DarkModeRounded';
 import BusinessRoundedIcon from '@mui/icons-material/esm/BusinessRounded';
-import { Avatar, gradientFor } from '@ps/ui';
+import { Avatar } from '@ps/ui';
 import { useAuth } from '@/store/auth';
 import { useTheme } from '@/store/theme';
 import { api } from '@/lib/api';
@@ -38,8 +38,9 @@ export const ProfileMenu = () => {
     window.location.href = '/';
   };
 
-  const displayName = user?.fullName ?? 'Vendor';
-  const accentGradient = gradientFor(displayName);
+  const displayName = user?.fullName?.trim() || user?.email?.split('@')[0] || 'Vendor';
+  // Guard against an empty first-token so the trigger never renders blank.
+  const triggerName = displayName.split(' ')[0] || 'Account';
 
   return (
     <>
@@ -61,12 +62,14 @@ export const ProfileMenu = () => {
         }}
       >
         <Avatar name={displayName} src={user?.avatarUrl ?? null} size="sm" status={user ? 'online' : null} />
-        <Stack sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'flex-start', lineHeight: 1.1 }}>
+        {/* Matches the customer header: always show the role + name next
+            to the avatar, on every screen size. */}
+        <Stack sx={{ display: 'flex', alignItems: 'flex-start', lineHeight: 1.1 }}>
           <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.04em', fontSize: '0.65rem' }}>
             Vendor
           </Typography>
           <Typography variant="body2" fontWeight={600} sx={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {displayName.split(' ')[0]}
+            {triggerName}
           </Typography>
         </Stack>
         <KeyboardArrowDownRoundedIcon
@@ -92,36 +95,50 @@ export const ProfileMenu = () => {
           },
         }}
       >
-        {/* Account hero — brand gradient panel */}
-        <Box sx={{ position: 'relative', p: 2, overflow: 'hidden' }}>
-          <Box
-            aria-hidden
-            className={accentGradient}
-            sx={{ position: 'absolute', inset: 0, opacity: 0.92 }}
-          />
+        {/* Account hero — teal/emerald gradient panel.
+            Every text node sets its own `color` explicitly: MUI Typography
+            ignores a parent Stack's `sx.color` by default, which would
+            otherwise render dark text invisibly against the gradient. */}
+        <Box
+          sx={{
+            position: 'relative',
+            p: 2,
+            overflow: 'hidden',
+            background: 'linear-gradient(135deg, #14b8a6 0%, #0d9488 55%, #0f766e 100%)',
+          }}
+        >
           <Box
             aria-hidden
             sx={{
               position: 'absolute', inset: 0,
               background: 'radial-gradient(ellipse at top left, rgba(255,255,255,0.35), transparent 60%)',
+              pointerEvents: 'none',
             }}
           />
-          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ position: 'relative', color: 'common.white' }}>
+          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ position: 'relative' }}>
             <Avatar name={displayName} src={user?.avatarUrl ?? null} size="lg" status={user ? 'online' : null} />
             <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography variant="subtitle1" fontWeight={700} sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Typography
+                variant="subtitle1"
+                fontWeight={700}
+                sx={{ color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.2 }}
+              >
                 {displayName}
               </Typography>
-              <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Typography
+                variant="caption"
+                sx={{ color: 'rgba(255,255,255,0.85)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
                 {user?.email ?? '-'}
               </Typography>
               <Box
                 component="span"
                 sx={{
-                  mt: 0.5,
+                  mt: 0.75,
                   display: 'inline-flex', alignItems: 'center', gap: 0.5,
-                  bgcolor: 'rgba(255,255,255,0.2)',
-                  border: '1px solid rgba(255,255,255,0.3)',
+                  color: '#ffffff',
+                  bgcolor: 'rgba(255,255,255,0.22)',
+                  border: '1px solid rgba(255,255,255,0.35)',
                   borderRadius: 999,
                   px: 1, py: 0.25,
                   fontSize: '0.65rem', fontWeight: 700,
@@ -152,7 +169,7 @@ export const ProfileMenu = () => {
             </ListItemIcon>
             <ListItemText
               primary="Business profile"
-              secondary="Account, GST, payout UPI"
+              secondary="Account, KYC, payout UPI"
               primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 600 }}
               secondaryTypographyProps={{ fontSize: '0.75rem' }}
             />

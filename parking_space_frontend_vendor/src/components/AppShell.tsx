@@ -1,31 +1,39 @@
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+﻿import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   AppShell as DsAppShell,
   Box, Stack, Typography, IconButton,
-  DesignSystemProvider, ToastProvider,
+  ToastProvider,
   type NavItem,
 } from '@ps/ui/mui';
+import { DesignSystemProvider } from '@/lib/ds';
 import DashboardRoundedIcon from '@mui/icons-material/esm/DashboardRounded';
 import PlaceRoundedIcon from '@mui/icons-material/esm/PlaceRounded';
 import InboxRoundedIcon from '@mui/icons-material/esm/InboxRounded';
 import EventAvailableRoundedIcon from '@mui/icons-material/esm/EventAvailableRounded';
 import PercentRoundedIcon from '@mui/icons-material/esm/PercentRounded';
-import BusinessRoundedIcon from '@mui/icons-material/esm/BusinessRounded';
+import PersonRoundedIcon from '@mui/icons-material/esm/PersonRounded';
 import LightModeRoundedIcon from '@mui/icons-material/esm/LightModeRounded';
 import DarkModeRoundedIcon from '@mui/icons-material/esm/DarkModeRounded';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { useTheme } from '@/store/theme';
+import { useAuth } from '@/store/auth';
 import { BRAND_NAME, LOGO_URL } from '@/lib/config';
 
-type NavDef = { to: string; label: string; icon: React.ReactNode };
+type NavDef = { to: string; label: string; icon: React.ReactNode; vendorOnly?: boolean };
 
+/**
+ * Side-nav for the vendor panel. Entries flagged `vendorOnly: true` are
+ * hidden for lead-only users (those who can access the portal through a
+ * pending listing request but don't have an approved Vendor row yet).
+ * Leads only see what applies to them: their submissions and their profile.
+ */
 const NAV: NavDef[] = [
-  { to: '/',            label: 'Dashboard',       icon: <DashboardRoundedIcon fontSize="small" /> },
-  { to: '/spaces',      label: 'Parking Spaces',  icon: <PlaceRoundedIcon fontSize="small" /> },
+  { to: '/',            label: 'Dashboard',       icon: <DashboardRoundedIcon fontSize="small" />,      vendorOnly: true },
+  { to: '/spaces',      label: 'Parking Spaces',  icon: <PlaceRoundedIcon fontSize="small" />,          vendorOnly: true },
   { to: '/my-requests', label: 'My Requests',     icon: <InboxRoundedIcon fontSize="small" /> },
-  { to: '/bookings',    label: 'Bookings',        icon: <EventAvailableRoundedIcon fontSize="small" /> },
-  { to: '/commissions', label: 'Commissions',     icon: <PercentRoundedIcon fontSize="small" /> },
-  { to: '/profile',     label: 'Profile',         icon: <BusinessRoundedIcon fontSize="small" /> },
+  { to: '/bookings',    label: 'Bookings',        icon: <EventAvailableRoundedIcon fontSize="small" />, vendorOnly: true },
+  { to: '/commissions', label: 'Commissions',     icon: <PercentRoundedIcon fontSize="small" />,        vendorOnly: true },
+  { to: '/profile',     label: 'Profile',         icon: <PersonRoundedIcon fontSize="small" /> },
 ];
 
 const Brand = () => (
@@ -56,14 +64,18 @@ const ShellBody = ({ children }: { children: React.ReactNode }) => {
   const nav = useNavigate();
   const loc = useLocation();
   const { theme, toggle } = useTheme();
+  const user = useAuth((s) => s.user);
+  const isLeadOnly = Boolean(user && user.role !== 'VENDOR');
 
-  const items: NavItem[] = NAV.map((n) => ({
-    key: n.to,
-    label: n.label,
-    icon: n.icon,
-    active: n.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(n.to),
-    onClick: () => nav(n.to),
-  }));
+  const items: NavItem[] = NAV
+    .filter((n) => !(isLeadOnly && n.vendorOnly))
+    .map((n) => ({
+      key: n.to,
+      label: n.label,
+      icon: n.icon,
+      active: n.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(n.to),
+      onClick: () => nav(n.to),
+    }));
 
   return (
     <DsAppShell

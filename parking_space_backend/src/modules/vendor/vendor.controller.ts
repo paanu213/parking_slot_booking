@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import * as service from './vendor.service.js';
 import type {
   AadhaarUploadInput,
+  UserKycUpdateInput,
   LocationInput,
   SlotInput,
   SlotUpdateInput,
@@ -26,6 +27,22 @@ export const listMyLeads: RequestHandler = async (req, res, next) => {
   }
 };
 
+export const getMyLead: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.getMyLead(req.user!.sub, req.params.id));
+  } catch (e) {
+    next(e);
+  }
+};
+
+export const resubmitMyLead: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.resubmitMyLead(req.user!.sub, req.params.id, req.body));
+  } catch (e) {
+    next(e);
+  }
+};
+
 export const updateProfile: RequestHandler = async (req, res, next) => {
   try {
     res.json(await service.updateProfile(req.user!.sub, req.body));
@@ -45,6 +62,22 @@ export const withdrawProfileEdits: RequestHandler = async (req, res, next) => {
 export const uploadAadhaar: RequestHandler = async (req, res, next) => {
   try {
     res.json(await service.uploadAadhaar(req.user!.sub, req.body as AadhaarUploadInput));
+  } catch (e) {
+    next(e);
+  }
+};
+
+export const getUserKyc: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.getUserKyc(req.user!.sub));
+  } catch (e) {
+    next(e);
+  }
+};
+
+export const updateUserKyc: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.updateUserKyc(req.user!.sub, req.body as UserKycUpdateInput));
   } catch (e) {
     next(e);
   }
@@ -87,6 +120,14 @@ export const updateLocation: RequestHandler = async (req, res, next) => {
 export const toggleLocationStatus: RequestHandler = async (req, res, next) => {
   try {
     res.json(await service.toggleLocationStatus(req.user!.sub, req.params.id, Boolean(req.body?.isActive)));
+  } catch (e) {
+    next(e);
+  }
+};
+
+export const dismissLocationEditRejection: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.dismissLocationEditRejection(req.user!.sub, req.params.id));
   } catch (e) {
     next(e);
   }

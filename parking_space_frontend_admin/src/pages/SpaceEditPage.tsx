@@ -18,7 +18,7 @@ interface Amenity { id: string; name: string; icon: string; description?: string
 interface LocationImage { id: string; url: string; sortOrder: number }
 interface Slot {
   id: string; code: string; vehicleType: string;
-  hourlyPrice: number; monthlyPrice?: number | null;
+  hourlyPrice: number; dailyPrice?: number | null; monthlyPrice?: number | null;
   status: 'ACTIVE' | 'INACTIVE';
 }
 interface Space {
@@ -94,11 +94,11 @@ const SpaceEditPageBody = () => {
   const [selectedAmenities, setSelectedAmenities] = useState<Set<string>>(new Set());
 
   const [newSlot, setNewSlot] = useState({
-    code: '', vehicleType: 'FOUR_WHEELER', hourlyPrice: '', monthlyPrice: '',
+    code: '', vehicleType: 'FOUR_WHEELER', hourlyPrice: '', dailyPrice: '', monthlyPrice: '',
   });
   const [editingSlot, setEditingSlot] = useState<string | null>(null);
   const [slotEdit, setSlotEdit] = useState({
-    code: '', vehicleType: '', hourlyPrice: '', monthlyPrice: '',
+    code: '', vehicleType: '', hourlyPrice: '', dailyPrice: '', monthlyPrice: '',
   });
 
   const [pendingPreviews, setPendingPreviews] = useState<string[]>([]);
@@ -165,7 +165,12 @@ const SpaceEditPageBody = () => {
     setForm((f) => ({ ...f, latitude: String(coords.lat), longitude: String(coords.lng) }));
   };
 
-  const invalidateSpace = () => qc.invalidateQueries({ queryKey: ['admin-space', id] });
+  const invalidateSpace = () => {
+    // Prefix invalidate so both the CUID- and displayId-keyed cache entries
+    // (`['admin-space', 'SP0018']` vs `['admin-space', '<cuid>']`) get hit.
+    qc.invalidateQueries({ queryKey: ['admin-space'] });
+    qc.invalidateQueries({ queryKey: ['space-details'] });
+  };
   const invalidateSpaces = () => qc.invalidateQueries({ queryKey: ['admin-spaces'] });
 
   const saveDetails = useMutation({
@@ -209,27 +214,31 @@ const SpaceEditPageBody = () => {
 
   const addSlot = useMutation({
     mutationFn: () => {
+      const dp = newSlot.dailyPrice.trim();
       const mp = newSlot.monthlyPrice.trim();
       return api.post(`/admin/locations/${id}/slots`, {
         code:        newSlot.code.trim(),
         vehicleType: newSlot.vehicleType,
         hourlyPrice: Number(newSlot.hourlyPrice),
+        ...(dp !== '' && Number(dp) > 0 ? { dailyPrice:   Number(dp) } : {}),
         ...(mp !== '' && Number(mp) > 0 ? { monthlyPrice: Number(mp) } : {}),
       });
     },
     onSuccess: () => {
-      setNewSlot({ code: '', vehicleType: 'FOUR_WHEELER', hourlyPrice: '', monthlyPrice: '' });
+      setNewSlot({ code: '', vehicleType: 'FOUR_WHEELER', hourlyPrice: '', dailyPrice: '', monthlyPrice: '' });
       invalidateSpace(); invalidateSpaces();
     },
   });
 
   const updateSlot = useMutation({
     mutationFn: ({ slotId }: { slotId: string }) => {
+      const dp = slotEdit.dailyPrice.trim();
       const mp = slotEdit.monthlyPrice.trim();
       return api.patch(`/admin/slots/${slotId}`, {
         code:         slotEdit.code.trim(),
         vehicleType:  slotEdit.vehicleType,
         hourlyPrice:  Number(slotEdit.hourlyPrice),
+        dailyPrice:   dp === '' ? null : Number(dp),
         monthlyPrice: mp === '' ? null : Number(mp),
       });
     },
@@ -558,6 +567,9 @@ const SpaceEditPageBody = () => {
                     <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{slot.code}</Typography>
                     <Typography variant="caption" color="text.disabled">
                       {vt.label} · ₹{Number(slot.hourlyPrice).toLocaleString('en-IN')}/hr
+                      {slot.dailyPrice   != null && Number(slot.dailyPrice)   > 0 && (
+                        <> · ₹{Number(slot.dailyPrice).toLocaleString('en-IN')}/day</>
+                      )}
                       {slot.monthlyPrice != null && Number(slot.monthlyPrice) > 0 && (
                         <> · ₹{Number(slot.monthlyPrice).toLocaleString('en-IN')}/mo</>
                       )}
@@ -579,6 +591,7 @@ const SpaceEditPageBody = () => {
                           code:         slot.code,
                           vehicleType:  slot.vehicleType,
                           hourlyPrice:  String(slot.hourlyPrice),
+                          dailyPrice:   slot.dailyPrice   != null ? String(slot.dailyPrice)   : '',
                           monthlyPrice: slot.monthlyPrice != null ? String(slot.monthlyPrice) : '',
                         });
                       }}
@@ -611,14 +624,14 @@ const SpaceEditPageBody = () => {
                 {isEd && (
                   <Box sx={{ borderTop: '1px solid', borderColor: 'divider', bgcolor: 'action.hover', px: 1.5, py: 1.5 }}>
                     <Grid container spacing={1}>
-                      <Grid item xs={12} sm={3}>
+                      <Grid item xs={12} sm={2.4}>
                         <FormRow label="Slot Code">
                           <TextField fullWidth size="small" value={slotEdit.code}
                             onChange={(e) => setSlotEdit((s) => ({ ...s, code: e.target.value }))}
                           />
                         </FormRow>
                       </Grid>
-                      <Grid item xs={12} sm={3}>
+                      <Grid item xs={12} sm={2.4}>
                         <FormRow label="Vehicle Type">
                           <Select fullWidth size="small"
                             value={slotEdit.vehicleType}
@@ -627,15 +640,24 @@ const SpaceEditPageBody = () => {
                           />
                         </FormRow>
                       </Grid>
-                      <Grid item xs={12} sm={3}>
-                        <FormRow label="Price / hr (₹)">
+                      <Grid item xs={6} sm={2.4}>
+                        <FormRow label="Hourly (₹)">
                           <TextField fullWidth size="small" type="number" inputProps={{ min: 0 }}
                             value={slotEdit.hourlyPrice}
                             onChange={(e) => setSlotEdit((s) => ({ ...s, hourlyPrice: e.target.value }))}
                           />
                         </FormRow>
                       </Grid>
-                      <Grid item xs={12} sm={3}>
+                      <Grid item xs={6} sm={2.4}>
+                        <FormRow label="Daily (₹)">
+                          <TextField fullWidth size="small" type="number" inputProps={{ min: 0 }}
+                            placeholder="Optional"
+                            value={slotEdit.dailyPrice}
+                            onChange={(e) => setSlotEdit((s) => ({ ...s, dailyPrice: e.target.value }))}
+                          />
+                        </FormRow>
+                      </Grid>
+                      <Grid item xs={12} sm={2.4}>
                         <FormRow label="Monthly (₹)">
                           <TextField fullWidth size="small" type="number" inputProps={{ min: 0 }}
                             placeholder="Optional"
@@ -646,7 +668,7 @@ const SpaceEditPageBody = () => {
                       </Grid>
                     </Grid>
                     <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 0.5 }}>
-                      Monthly = 30-day subscription pass. Leave blank to disable monthly bookings for this slot.
+                      Hourly is required. Daily and Monthly are optional tariffs (Monthly = 30-day subscription pass).
                     </Typography>
                     <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
                       <DsButton size="small"
@@ -671,7 +693,7 @@ const SpaceEditPageBody = () => {
             Add New Slot
           </Typography>
           <Grid container spacing={1}>
-            <Grid item xs={12} sm={3}>
+            <Grid item xs={12} sm={2.4}>
               <FormRow label="Slot Code" required>
                 <TextField fullWidth size="small" placeholder="e.g. A1, B2"
                   value={newSlot.code}
@@ -679,7 +701,7 @@ const SpaceEditPageBody = () => {
                 />
               </FormRow>
             </Grid>
-            <Grid item xs={12} sm={3}>
+            <Grid item xs={12} sm={2.4}>
               <FormRow label="Vehicle Type" required>
                 <Select fullWidth size="small"
                   value={newSlot.vehicleType}
@@ -688,8 +710,8 @@ const SpaceEditPageBody = () => {
                 />
               </FormRow>
             </Grid>
-            <Grid item xs={12} sm={3}>
-              <FormRow label="Price / hr (₹)" required>
+            <Grid item xs={6} sm={2.4}>
+              <FormRow label="Hourly (₹)" required>
                 <TextField fullWidth size="small" type="number" inputProps={{ min: 0 }}
                   placeholder="e.g. 30"
                   value={newSlot.hourlyPrice}
@@ -697,7 +719,16 @@ const SpaceEditPageBody = () => {
                 />
               </FormRow>
             </Grid>
-            <Grid item xs={12} sm={3}>
+            <Grid item xs={6} sm={2.4}>
+              <FormRow label="Daily (₹)">
+                <TextField fullWidth size="small" type="number" inputProps={{ min: 0 }}
+                  placeholder="Optional"
+                  value={newSlot.dailyPrice}
+                  onChange={(e) => setNewSlot((s) => ({ ...s, dailyPrice: e.target.value }))}
+                />
+              </FormRow>
+            </Grid>
+            <Grid item xs={12} sm={2.4}>
               <FormRow label="Monthly Pass (₹)">
                 <TextField fullWidth size="small" type="number" inputProps={{ min: 0 }}
                   placeholder="Optional"
@@ -708,7 +739,7 @@ const SpaceEditPageBody = () => {
             </Grid>
           </Grid>
           <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 1 }}>
-            Monthly Pass enables a 30-day subscription option for this slot. Leave blank for hourly-only.
+            Hourly is required. Daily and Monthly are optional (Monthly = 30-day subscription pass).
           </Typography>
           <DsButton size="small" sx={{ mt: 1.5 }}
             startIcon={<Plus size={14} />}

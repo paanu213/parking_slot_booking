@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm, Controller } from 'react-hook-form';
 import {
@@ -6,12 +6,13 @@ import {
   CalendarRange, CalendarCheck, Percent,
 } from 'lucide-react';
 import {
-  DesignSystemProvider, ToastProvider,
+  ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatCard, StatusChip, DataTable, type ColumnDef,
   Modal, SidePanel, FormRow, TextField, Select,
   Stack, Box, Typography, Grid, Divider,
 } from '@ps/ui/mui';
+import { DesignSystemProvider } from '@/lib/ds';
 import { KebabMenu, MenuItem } from '@/components/KebabMenu';
 import { api } from '@/lib/api';
 import { calculateBookingAmount, formatINR, MONTHLY_PASS_DAYS, type BookingType } from '@/lib/pricing';
@@ -22,6 +23,7 @@ interface Slot {
   vehicleType?: string;
   status?: string;
   hourlyPrice: number;
+  dailyPrice?: number | null;
   monthlyPrice?: number | null;
 }
 interface Space { id: string; name: string; slots: Slot[]; }
@@ -36,6 +38,7 @@ const vtLabel = (v?: string) => (v ? VT_LABEL[v] ?? v : '');
 
 interface Booking {
   id: string;
+  displayId?: string | null;
   reference: string;
   createdAt: string;
   startAt: string;
@@ -190,7 +193,7 @@ const CancelModal = ({
           <Box>
             <Typography variant="h3" fontWeight={700}>Cancel Booking</Typography>
             <Typography variant="caption" sx={{ fontFamily: 'monospace', color: 'text.secondary' }}>
-              {booking.reference}
+              {booking.displayId ? `${booking.displayId} · ${booking.reference}` : booking.reference}
             </Typography>
           </Box>
         </Stack>
@@ -313,7 +316,7 @@ const EditGuestModal = ({
           <Box>
             <Typography variant="h3" fontWeight={700}>Edit Booking</Typography>
             <Typography variant="caption" sx={{ fontFamily: 'monospace', color: 'text.secondary' }}>
-              {booking.reference}
+              {booking.displayId ? `${booking.displayId} · ${booking.reference}` : booking.reference}
             </Typography>
           </Box>
         </Stack>
@@ -520,6 +523,8 @@ const DirectBookingFormFields = ({
                     options={activeSlots.map((s) => ({
                       value: s.id,
                       label: `${s.code}${vtLabel(s.vehicleType) ? ` · ${vtLabel(s.vehicleType)}` : ''}, ₹${s.hourlyPrice}/hr${
+                        s.dailyPrice   && Number(s.dailyPrice)   > 0 ? ` · ₹${s.dailyPrice}/day`   : ''
+                      }${
                         s.monthlyPrice && Number(s.monthlyPrice) > 0 ? ` · ₹${s.monthlyPrice}/mo` : ''
                       }`,
                     }))}
@@ -817,7 +822,13 @@ const BookingsPageBody = () => {
     { key: 'ref', header: 'Reference',
       render: (b) => (
         <Box>
-          <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>{b.reference}</Typography>
+          {b.displayId && (
+            <Typography variant="caption" fontWeight={700} display="block"
+              sx={{ fontFamily: 'monospace', color: 'text.primary' }}>
+              {b.displayId}
+            </Typography>
+          )}
+          <Typography variant="caption" sx={{ fontFamily: 'monospace', color: 'text.disabled' }}>{b.reference}</Typography>
           {b.isDirectBooking && (
             <Box sx={{ mt: 0.25 }}>
               <StatusChip tone="primary"
@@ -868,7 +879,7 @@ const BookingsPageBody = () => {
       render: (b) => (
         <Box>
           <Typography variant="caption">{fmt(b.startAt)}</Typography>
-          <Typography variant="caption" color="text.disabled" display="block">→ {fmt(b.endAt)}</Typography>
+          <Typography variant="caption" color="text.disabled" display="block">â†’ {fmt(b.endAt)}</Typography>
         </Box>
       ),
     },
@@ -1021,7 +1032,7 @@ const BookingsPageBody = () => {
                     <Typography variant="caption" color="text.disabled">From</Typography>
                     <TextField size="small" type="date" value={commFrom}
                       onChange={(e) => setCommFrom(e.target.value)} sx={{ width: 160 }} />
-                    <Typography variant="caption" color="text.disabled">→</Typography>
+                    <Typography variant="caption" color="text.disabled">â†’</Typography>
                     <TextField size="small" type="date" value={commTo}
                       onChange={(e) => setCommTo(e.target.value)} sx={{ width: 160 }} />
                   </Stack>

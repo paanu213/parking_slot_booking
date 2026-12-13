@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Box, CircularProgress, DesignSystemProvider } from '@ps/ui/mui';
+﻿import { useEffect, useState } from 'react';
+import { Box, CircularProgress } from '@ps/ui/mui';
+import { DesignSystemProvider } from '@/lib/ds';
 
 /**
  * Shown while a page's code downloads. Stays invisible for the first 200 ms so

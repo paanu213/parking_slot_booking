@@ -97,8 +97,13 @@ export const ProfileMenu = () => {
     nav('/', { replace: true });
   };
 
-  const displayName = user?.fullName ?? 'Guest';
+  const displayName = user?.fullName?.trim() || user?.email?.split('@')[0] || 'Guest';
   const accentGradient = gradientFor(displayName);
+  // The trigger shows just the first token. Guard against empty strings so
+  // we never render a blank label under the "Signed in" eyebrow.
+  const triggerName = user
+    ? (displayName.split(' ')[0] || 'Account')
+    : 'Sign in';
 
   return (
     <div ref={ref} className="relative">
@@ -121,7 +126,7 @@ export const ProfileMenu = () => {
             {user ? 'Signed in' : 'Guest'}
           </span>
           <span className="max-w-[140px] truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {user ? displayName.split(' ')[0] : 'Sign in'}
+            {triggerName}
           </span>
         </span>
         <ChevronDown

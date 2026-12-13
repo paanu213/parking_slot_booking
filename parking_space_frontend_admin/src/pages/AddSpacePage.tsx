@@ -34,6 +34,7 @@ interface SlotDraft {
   vehicleType:   'TWO_WHEELER' | 'FOUR_WHEELER' | 'HEAVY';
   code:          string;
   hourlyPrice:   number;
+  dailyPrice?:   number | null;
   monthlyPrice?: number | null;
 }
 
@@ -388,6 +389,7 @@ const Step2 = ({
   const [vehicleType, setVehicleType] = useState<SlotDraft['vehicleType']>('FOUR_WHEELER');
   const [code, setCode] = useState('');
   const [price, setPrice] = useState('');
+  const [daily, setDaily] = useState('');
   const [monthly, setMonthly] = useState('');
   const [err, setErr] = useState('');
 
@@ -395,16 +397,18 @@ const Step2 = ({
     const trimmedCode = code.trim().toUpperCase();
     if (!trimmedCode) { setErr('Slot code is required'); return; }
     if (!price || Number(price) <= 0) { setErr('Enter a valid hourly price (must be > 0)'); return; }
+    if (daily   && Number(daily)   < 0) { setErr('Daily price cannot be negative'); return; }
     if (monthly && Number(monthly) < 0) { setErr('Monthly price cannot be negative'); return; }
     if (slots.some((s) => s.code === trimmedCode)) { setErr(`Slot "${trimmedCode}" already exists`); return; }
     onAddSlot({
       uid: Math.random().toString(36).slice(2),
       vehicleType,
       code: trimmedCode,
-      hourlyPrice: Number(price),
+      hourlyPrice:  Number(price),
+      dailyPrice:   daily   ? Number(daily)   : null,
       monthlyPrice: monthly ? Number(monthly) : null,
     });
-    setCode(''); setPrice(''); setMonthly(''); setErr('');
+    setCode(''); setPrice(''); setDaily(''); setMonthly(''); setErr('');
   };
 
   return (
@@ -448,7 +452,7 @@ const Step2 = ({
         </FormRow>
 
         <Grid container spacing={1.5} sx={{ mt: 1.5 }}>
-          <Grid item xs={4}>
+          <Grid item xs={12} sm={3}>
             <FormRow label="Slot Code" required>
               <TextField fullWidth placeholder="e.g. A1, B2" value={code}
                 onChange={(e) => { setCode(e.target.value); setErr(''); }}
@@ -456,7 +460,7 @@ const Step2 = ({
               />
             </FormRow>
           </Grid>
-          <Grid item xs={4}>
+          <Grid item xs={4} sm={3}>
             <FormRow label="Hourly Rate (₹)" required>
               <TextField fullWidth type="number"
                 inputProps={{ step: 'any', min: 1 }}
@@ -466,7 +470,17 @@ const Step2 = ({
               />
             </FormRow>
           </Grid>
-          <Grid item xs={4}>
+          <Grid item xs={4} sm={3}>
+            <FormRow label="Daily Rate (₹)">
+              <TextField fullWidth type="number"
+                inputProps={{ step: 'any', min: 0 }}
+                placeholder="Optional" value={daily}
+                onChange={(e) => { setDaily(e.target.value); setErr(''); }}
+                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addSlot())}
+              />
+            </FormRow>
+          </Grid>
+          <Grid item xs={4} sm={3}>
             <FormRow label="Monthly Pass (₹)">
               <TextField fullWidth type="number"
                 inputProps={{ step: 'any', min: 0 }}
@@ -513,9 +527,8 @@ const Step2 = ({
                     <Typography variant="body2" fontWeight={700}>{s.code}</Typography>
                     <Typography variant="caption" color="text.disabled">
                       {vt.label} · ₹{s.hourlyPrice}/hr
-                      {s.monthlyPrice != null && s.monthlyPrice > 0 && (
-                        <> · ₹{s.monthlyPrice}/mo</>
-                      )}
+                      {s.dailyPrice   != null && s.dailyPrice   > 0 && <> · ₹{s.dailyPrice}/day</>}
+                      {s.monthlyPrice != null && s.monthlyPrice > 0 && <> · ₹{s.monthlyPrice}/mo</>}
                     </Typography>
                   </Box>
                   <DsButton variant="text" tone="neutral" size="small"
@@ -785,7 +798,11 @@ const Step4 = ({
                 </Box>
                 <Box sx={{ flex: 1 }}>
                   <Typography variant="body2" fontWeight={700}>{s.code}</Typography>
-                  <Typography variant="caption" color="text.disabled">{vt.label} · ₹{s.hourlyPrice}/hr</Typography>
+                  <Typography variant="caption" color="text.disabled">
+                    {vt.label} · ₹{s.hourlyPrice}/hr
+                    {s.dailyPrice   != null && s.dailyPrice   > 0 && <> · ₹{s.dailyPrice}/day</>}
+                    {s.monthlyPrice != null && s.monthlyPrice > 0 && <> · ₹{s.monthlyPrice}/mo</>}
+                  </Typography>
                 </Box>
               </Stack>
             );
@@ -907,6 +924,7 @@ const AddSpacePageBody = () => {
           code: slot.code,
           vehicleType: slot.vehicleType,
           hourlyPrice: slot.hourlyPrice,
+          ...(slot.dailyPrice   && slot.dailyPrice   > 0 ? { dailyPrice:   slot.dailyPrice }   : {}),
           ...(slot.monthlyPrice && slot.monthlyPrice > 0 ? { monthlyPrice: slot.monthlyPrice } : {}),
         });
       }

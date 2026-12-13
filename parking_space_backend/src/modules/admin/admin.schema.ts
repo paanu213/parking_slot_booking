@@ -16,7 +16,63 @@ export const updateVendorSchema = z.object({
   email:        z.string().email().optional(),
 });
 
-export const vendorLeadStatusSchema = z.object({ status: z.enum(['PENDING', 'APPROVED', 'REJECTED']) });
+export const vendorLeadStatusSchema = z.object({
+  status: z.enum(['PENDING', 'APPROVED', 'REJECTED']),
+  // Required when status = 'REJECTED' so the vendor knows what to fix.
+  rejectionNote: z.string().trim().min(5, 'Reason is required').max(1000).optional(),
+}).superRefine((v, ctx) => {
+  if (v.status === 'REJECTED' && !v.rejectionNote) {
+    ctx.addIssue({ code: 'custom', path: ['rejectionNote'], message: 'Reason is required when rejecting' });
+  }
+});
+
+/**
+ * Admin edits a vendor lead before approving it. Every field is optional —
+ * the service applies only the ones present. Admin can fix typos, tweak
+ * pricing, update the address, add missing KYC, etc., then approve.
+ * No superRefine: unlike the public submission, admin partials are expected.
+ */
+const slotGroupEditSchema = z.object({
+  vendorLeadId: z.string().optional(),
+  vehicleType: z.enum(['TWO_WHEELER', 'FOUR_WHEELER', 'HEAVY']),
+  count:       z.coerce.number().int().min(1).max(10_000),
+  hourly:      z.coerce.number().int().min(0).max(10_000).optional().nullable(),
+  daily:       z.coerce.number().int().min(0).max(100_000).optional().nullable(),
+  monthly:     z.coerce.number().int().min(0).max(1_000_000).optional().nullable(),
+});
+
+const photoEditSchema = z.object({
+  url:    z.string().url().max(500),
+  width:  z.coerce.number().int().min(1).optional(),
+  height: z.coerce.number().int().min(1).optional(),
+});
+
+export const editVendorLeadSchema = z.object({
+  businessName:    z.string().trim().min(2).max(120).optional(),
+  businessPhone:   z.string().trim().max(20).optional().nullable(),
+  businessAddress: z.string().trim().max(500).optional().nullable(),
+
+  aadharNumber:    z.string().trim().max(20).optional().nullable(),
+  aadharDocUrl:    z.string().trim().max(500).optional().nullable(),
+
+  spaceName:       z.string().trim().max(150).optional().nullable(),
+  city:            z.string().trim().max(60).optional(),
+  pincode:         z.string().trim().max(10).optional().nullable(),
+  state:           z.string().trim().max(80).optional().nullable(),
+  district:        z.string().trim().max(80).optional().nullable(),
+  area:            z.string().trim().max(120).optional().nullable(),
+  addressLine:     z.string().trim().max(500).optional().nullable(),
+  landmark:        z.string().trim().max(200).optional().nullable(),
+  description:     z.string().trim().max(1000).optional().nullable(),
+  mapsUrl:         z.string().trim().max(500).optional().nullable(),
+  latitude:        z.coerce.number().min(-90).max(90).optional().nullable(),
+  longitude:       z.coerce.number().min(-180).max(180).optional().nullable(),
+
+  photos:          z.array(photoEditSchema).max(10).optional(),
+  amenityIds:      z.array(z.string().min(1).max(40)).max(50).optional(),
+  slotGroups:      z.array(slotGroupEditSchema).max(5).optional(),
+  notes:           z.string().trim().max(1000).optional().nullable(),
+});
 
 export const createVendorSchema = z.object({
   email:        z.string().email(),
@@ -60,15 +116,18 @@ export const createLocationSchema = z.object({
 });
 
 export const adminSlotSchema = z.object({
-  code:         z.string().min(1),
+  // Optional — auto-generated server-side (`S01`, `S02`, …) when the UI omits it.
+  code:         z.string().min(1).optional(),
   vehicleType:  z.enum(['TWO_WHEELER', 'FOUR_WHEELER', 'HEAVY']),
   hourlyPrice:  z.coerce.number().min(0),
+  dailyPrice:   z.coerce.number().min(0).optional(),
   monthlyPrice: z.coerce.number().min(0).optional(),
 });
 
 export const updateSlotSchema = z.object({
   code:         z.string().min(1).optional(),
   hourlyPrice:  z.coerce.number().positive().optional(),
+  dailyPrice:   z.coerce.number().min(0).nullable().optional(),
   monthlyPrice: z.coerce.number().min(0).nullable().optional(), // null clears subscription
   vehicleType:  z.enum(['TWO_WHEELER', 'FOUR_WHEELER', 'HEAVY']).optional(),
 });
@@ -278,6 +337,7 @@ export const qrStickerDisableSchema = z.object({
 
 export type UpdateVendorInput = z.infer<typeof updateVendorSchema>;
 export type VendorLeadStatusInput = z.infer<typeof vendorLeadStatusSchema>;
+export type EditVendorLeadInput = z.infer<typeof editVendorLeadSchema>;
 export type CreateVendorInput = z.infer<typeof createVendorSchema>;
 export type UpdateSpaceInput = z.infer<typeof updateSpaceSchema>;
 export type CreateLocationInput = z.infer<typeof createLocationSchema>;

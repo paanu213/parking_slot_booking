@@ -1,13 +1,14 @@
-import { useEffect, Suspense } from 'react';
+﻿import { useEffect, Suspense } from 'react';
 import { BrowserRouter, Route, Routes, Link, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Clock, CheckCircle2, Layers, CalendarCheck, CircleDot, Wallet, TrendingUp, ArrowRight, Percent } from 'lucide-react';
 import {
-  DesignSystemProvider, ToastProvider,
+  ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatCard as DsStatCard, StatusChip, DataTable, type ColumnDef,
   Stack, Box, Typography, Grid, Skeleton,
 } from '@ps/ui/mui';
+import { DesignSystemProvider } from '@/lib/ds';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { AppShell } from '@/components/AppShell';
@@ -22,6 +23,7 @@ const SlotBookingsPage = lazyPage(() => import('@/pages/SlotBookingsPage').then(
 const ProfilePage = lazyPage(() => import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const LoginPage = lazyPage(() => import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazyPage(() => import('@/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const SubmitSpacePage = lazyPage(() => import('@/pages/SubmitSpacePage').then((m) => ({ default: m.SubmitSpacePage })));
 
 const qc = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
@@ -125,17 +127,30 @@ const DashboardBody = () => {
     iconTone?: any;
     linkTo?: string;
   }) => {
+    // Full-height wrapper so every tile in a Grid row renders at the same
+    // size, regardless of whether it has a caption / link / long label.
+    const fullSize = { width: '100%', height: '100%', minHeight: 128, display: 'flex' } as const;
     if (loading) {
       return (
-        <Box sx={{ width: '100%', p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <Box sx={{
+          ...fullSize,
+          flexDirection: 'column', gap: 0.75,
+          p: 2, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper',
+        }}>
           <Skeleton width="50%" />
           <Skeleton width="33%" height={28} />
           <Skeleton width="66%" />
         </Box>
       );
     }
-    const card = <DsStatCard label={label} value={value} caption={caption} icon={icon} iconTone={iconTone} />;
-    return linkTo ? <Box component={Link} to={linkTo} sx={{ textDecoration: 'none', width: '100%', display: 'flex' }}>{card}</Box> : card;
+    const card = (
+      <Box sx={{ ...fullSize, '& > *': { flex: 1, width: '100%' } }}>
+        <DsStatCard label={label} value={value} caption={caption} icon={icon} iconTone={iconTone} />
+      </Box>
+    );
+    return linkTo
+      ? <Box component={Link} to={linkTo} sx={{ ...fullSize, textDecoration: 'none', color: 'inherit' }}>{card}</Box>
+      : card;
   };
 
   const recentColumns: ColumnDef<any>[] = [
@@ -372,6 +387,7 @@ export default function App() {
                     <Route path="/spaces" element={<ParkingSpacesPage />} />
                     <Route path="/spaces/add" element={<AddParkingSpacePage />} />
                     <Route path="/my-requests" element={<MyRequestsPage />} />
+                    <Route path="/submit-space" element={<SubmitSpacePage />} />
                     <Route path="/slots/:id/bookings" element={<SlotBookingsPage />} />
                     <Route path="/bookings" element={<BookingsPage />} />
                     <Route path="/commissions" element={<CommissionsPage />} />

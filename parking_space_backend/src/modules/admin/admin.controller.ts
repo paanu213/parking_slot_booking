@@ -3,6 +3,7 @@ import * as service from './admin.service.js';
 import type {
   UpdateVendorInput,
   VendorLeadStatusInput,
+  EditVendorLeadInput,
   CreateVendorInput,
   UpdateSpaceInput,
   CreateLocationInput,
@@ -137,8 +138,16 @@ export const listVendorLeads: RequestHandler = async (req, res, next) => {
 
 export const updateVendorLead: RequestHandler = async (req, res, next) => {
   try {
-    const { status } = req.body as VendorLeadStatusInput;
-    res.json(await service.updateVendorLead(req.params.id, req.user!.sub, status));
+    const { status, rejectionNote } = req.body as VendorLeadStatusInput;
+    res.json(await service.updateVendorLead(req.params.id, req.user!.sub, status, rejectionNote));
+  } catch (e) {
+    next(e);
+  }
+};
+
+export const editVendorLead: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.editVendorLead(req.params.id, req.user!.sub, req.body as EditVendorLeadInput));
   } catch (e) {
     next(e);
   }

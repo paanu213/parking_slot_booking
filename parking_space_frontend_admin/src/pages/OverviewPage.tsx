@@ -131,17 +131,24 @@ const BOOKING_STATUS_TONE: Record<string, React.ComponentProps<typeof StatusChip
 
 // ─── Pending list row ─────────────────────────────────────────────────────────
 const PendingRow = ({
-  title, subtitle, badge, right,
+  title, subtitle, badge, right, to,
 }: {
   title: React.ReactNode; subtitle?: React.ReactNode;
   badge?: React.ReactNode; right: React.ReactNode;
+  to?: string;
 }) => (
   <Stack
     direction="row"
     alignItems="center"
     justifyContent="space-between"
     spacing={2}
-    sx={{ py: 1.25, borderBottom: '1px solid', borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}
+    sx={{
+      py: 1.25,
+      borderBottom: '1px solid', borderColor: 'divider', '&:last-child': { borderBottom: 0 },
+      ...(to ? { cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } } : {}),
+      transition: 'background-color 150ms',
+    }}
+    {...(to ? { component: RouterLink, to } : {})}
   >
     <Box sx={{ minWidth: 0, flex: 1 }}>
       <Stack direction="row" alignItems="center" spacing={1}>
@@ -154,7 +161,7 @@ const PendingRow = ({
         </Typography>
       )}
     </Box>
-    <Box sx={{ flexShrink: 0 }}>{right}</Box>
+    <Box sx={{ flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>{right}</Box>
   </Stack>
 );
 
@@ -635,6 +642,7 @@ const OverviewInner = () => {
                       title={s.name}
                       badge={<StatusChip tone="primary" label="New" />}
                       subtitle={`${s.city}, ${s.state} · ${s.vendor?.businessName}`}
+                      to={`/spaces/${s.id}`}
                       right={
                         <Button
                           size="small"
@@ -652,6 +660,7 @@ const OverviewInner = () => {
                       title={s.name}
                       badge={<StatusChip tone="info" label="Edit request" />}
                       subtitle={`${s.city}, ${s.state} · ${s.vendor?.businessName}`}
+                      to={`/spaces/${s.id}`}
                       right={
                         <Button
                           component={RouterLink}

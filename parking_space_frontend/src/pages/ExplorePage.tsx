@@ -19,7 +19,6 @@ import {
   Star,
   ChevronDown,
   ArrowRight,
-  Quote,
   Wrench,
   Cog,
   Droplets,
@@ -86,27 +85,6 @@ const STEPS = [
   { icon: Search, title: 'Search', desc: 'Tell us where and when, we find nearby verified spots.' },
   { icon: Calendar, title: 'Reserve', desc: 'Pick a slot, lock in the price, pay securely.' },
   { icon: Car, title: 'Park & go', desc: 'Show the QR at entry. We handle the rest.' },
-];
-
-const TESTIMONIALS = [
-  {
-    name: 'Anitha R.',
-    role: 'Daily commuter · HITEC City',
-    body: 'I used to circle the office block for 20 minutes. Now I book my slot on the cab ride and walk straight in.',
-    rating: 5,
-  },
-  {
-    name: 'Vikram S.',
-    role: 'Weekender · Banjara Hills',
-    body: 'Grabbed a monthly pass at GVK One, covered, valet, and cheaper than the mall rate. Brilliant.',
-    rating: 5,
-  },
-  {
-    name: 'Meera K.',
-    role: 'EV owner · Gachibowli',
-    body: 'Finding an EV-friendly slot used to be a chore. AutoSahay literally filters for it. Instant fan.',
-    rating: 5,
-  },
 ];
 
 const FAQS = [
@@ -740,8 +718,8 @@ export const ExplorePage = () => {
                 ))}
               </ul>
 
-              {/* CTAs */}
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              {/* CTA */}
+              <div className="mt-8">
                 <Link
                   to="/list-your-space"
                   className="group inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-[rgb(var(--accent-900))] shadow-[0_10px_30px_-10px_rgba(0,0,0,0.4)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.5)]"
@@ -749,12 +727,6 @@ export const ExplorePage = () => {
                   <Building2 className="h-4 w-4" />
                   List your space
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </Link>
-                <Link
-                  to="/list-your-space#how-it-works"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/5 px-5 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/15"
-                >
-                  See how it works
                 </Link>
               </div>
 
@@ -822,31 +794,6 @@ export const ExplorePage = () => {
               </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* TESTIMONIALS */}
-      <section className="mx-auto max-w-6xl px-4 py-12">
-        <div className="mb-8 text-center">
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Loved by Owners</p>
-          <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">What people are saying</h2>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {TESTIMONIALS.map((t) => (
-            <div key={t.name} className="card p-6 transition hover:shadow-md">
-              <Quote className="h-6 w-6 text-brand-500/60" />
-              <p className="mt-3 text-sm text-slate-700 dark:text-slate-300">{t.body}</p>
-              <div className="mt-4 flex items-center gap-1 text-amber-500">
-                {Array.from({ length: t.rating }).map((_, i) => (
-                  <Star key={i} className="h-3.5 w-3.5 fill-current" />
-                ))}
-              </div>
-              <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
-                <p className="text-sm font-semibold">{t.name}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{t.role}</p>
-              </div>
-            </div>
-          ))}
         </div>
       </section>
 

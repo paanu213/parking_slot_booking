@@ -10,6 +10,7 @@ import type { User } from '@prisma/client';
 import { env, corsOrigins } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
 import { BadRequest, ServerError } from '../../lib/http.js';
+import { DISPLAY_ID_PREFIX, nextDisplayId } from '../../lib/displayId.js';
 import { claimDirectBookings } from '../bookings/bookings.service.js';
 
 export const STATE_COOKIE = 'oauth_state';
@@ -255,6 +256,7 @@ export const resolveOAuthLogin = async (
       profile.avatarUrl && profile.avatarUrl.length <= 190 ? profile.avatarUrl : null;
     user = await prisma.user.create({
       data: {
+        displayId:     await nextDisplayId(DISPLAY_ID_PREFIX.CUSTOMER),
         email:         profile.email,
         fullName:      profile.fullName.slice(0, 190),
         provider:      profile.provider,

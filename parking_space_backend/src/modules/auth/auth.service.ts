@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../lib/jwt.js';
 import { Conflict, Unauthorized } from '../../lib/http.js';
+import { DISPLAY_ID_PREFIX, nextDisplayId, userDisplayPrefix } from '../../lib/displayId.js';
 import { claimDirectBookings } from '../bookings/bookings.service.js';
 import type { LoginInput, RegisterInput } from './auth.schema.js';
 
@@ -17,8 +18,11 @@ export const registerUser = async (input: RegisterInput) => {
 
   const role = input.role ?? 'CUSTOMER';
 
+  const userDisplayId   = await nextDisplayId(userDisplayPrefix(role));
+  const vendorDisplayId = role === 'VENDOR' ? await nextDisplayId(DISPLAY_ID_PREFIX.VENDOR) : null;
   const user = await prisma.user.create({
     data: {
+      displayId: userDisplayId,
       email: input.email,
       fullName: input.fullName,
       phone: input.phone,
@@ -27,6 +31,7 @@ export const registerUser = async (input: RegisterInput) => {
       ...(role === 'VENDOR' && {
         vendor: {
           create: {
+            displayId: vendorDisplayId!,
             businessName: input.fullName,
             contactPhone: input.phone ?? '',
             address: '',

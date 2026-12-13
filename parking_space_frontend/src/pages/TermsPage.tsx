@@ -59,6 +59,17 @@ export const TermsPage = () => (
           support team.
         </Section>
 
+        <Section title="Email OTP sign-in and account creation">
+          We offer a passwordless sign-in option where a one-time code is sent to your email
+          address via Amazon Simple Email Service (SES). If you use this method and no account
+          exists for the email you enter, you will be informed before we proceed. Clicking
+          "Agree and send OTP" creates a new {BRAND_NAME} customer account using that email
+          address. You can update your display name and add a phone number in your profile at any
+          time. We store your email address to identify your account and to send you booking
+          confirmations and account security codes. We do not share it with third parties for
+          marketing purposes.
+        </Section>
+
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-300">
           This is interim copy. The binding Terms of Service will replace this content at launch.
           For specific clarifications, please get in touch.

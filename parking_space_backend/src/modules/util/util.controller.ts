@@ -28,6 +28,11 @@ export const submitVendorLead: RequestHandler = async (req, res, next) => {
     if (body.leadType === 'PARKING' && !req.user) {
       throw Unauthorized('Please sign in to list your space');
     }
+    // Guest service leads must still supply owner identity inline — there's
+    // no signed-in User row to pull it from.
+    if (!req.user && (!body.fullName || !body.email || !body.phone)) {
+      throw BadRequest('Full name, email and phone are required');
+    }
     const ip = (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() ?? req.ip;
     await service.createVendorLead(body, {
       ip,

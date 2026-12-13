@@ -314,7 +314,16 @@ const VendorsInner = () => {
             {(v.businessName?.[0] ?? '?').toUpperCase()}
           </Avatar>
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="body2" fontWeight={600} noWrap>{v.businessName}</Typography>
+            <Stack direction="row" spacing={0.75} alignItems="center">
+              {v.displayId && (
+                <Typography variant="caption" fontWeight={700}
+                  sx={{ px: 0.5, py: 0.1, borderRadius: 0.75, bgcolor: 'action.hover',
+                        color: 'text.secondary', fontFamily: 'monospace' }}>
+                  {v.displayId}
+                </Typography>
+              )}
+              <Typography variant="body2" fontWeight={600} noWrap>{v.businessName}</Typography>
+            </Stack>
             {v.contactPhone && (
               <Typography variant="caption" color="text.secondary" noWrap display="block">
                 {v.contactPhone}
@@ -341,7 +350,7 @@ const VendorsInner = () => {
         const labels = [...new Set(
           (v.locations ?? []).map((l: any) => [l.city, l.state].filter(Boolean).join(', ')).filter(Boolean),
         )];
-        if (labels.length === 0) return <Typography variant="caption" color="text.disabled">—</Typography>;
+        if (labels.length === 0) return <Typography variant="caption" color="text.disabled">·</Typography>;
         return (
           <Typography variant="caption" color="text.secondary" noWrap>
             {labels.slice(0, 2).join(' · ')}
@@ -449,7 +458,7 @@ const VendorsInner = () => {
           columns={columns}
           rowKey={(v) => v.id}
           loading={isLoading || (isFetching && items.length === 0)}
-          onRowClick={(v) => navigate(`/vendors/${v.id}`)}
+          onRowClick={(v) => navigate(`/vendors/${v.displayId ?? v.id}`)}
           flush
           emptyText={
             debouncedSearch.trim()
@@ -499,7 +508,7 @@ const RowActions = ({ v, onEdit }: { v: any; onEdit: () => void }) => {
         <MenuItem onClick={() => { setAnchor(null); onEdit(); }}>Edit Details</MenuItem>
         <MenuItem onClick={() => {
           setAnchor(null);
-          navigate(`/vendors/${v.id}`);
+          navigate(`/vendors/${v.displayId ?? v.id}`);
         }}>Open full details</MenuItem>
         <MenuItem onClick={() => {
           setAnchor(null);

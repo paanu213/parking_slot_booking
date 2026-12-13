@@ -29,7 +29,7 @@ import {
 } from '@/components/QrFilters';
 
 interface OrderRow {
-  id: string; status: QrOrderStatus;
+  id: string; displayId?: string | null; status: QrOrderStatus;
   paymentStatus: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED'; paidAt: string | null; paymentRef: string | null;
   stickerPricePaise: number; monthlyPricePaise: number;
   plate: string | null; vehicleType: 'CAR' | 'BIKE' | null; registrationId: string | null; emergency: EmergencyInfo | null;
@@ -497,7 +497,17 @@ const StickerOrdersPageBody = () => {
                         onClick={() => setExpanded(isOpen ? null : o.id)}
                         sx={{ cursor: 'pointer', borderTop: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } }}
                       >
-                        <Box component="td" sx={{ p: 1.25, fontFamily: 'monospace', fontWeight: 700 }}>{o.plate ?? '-'}</Box>
+                        <Box component="td" sx={{ p: 1.25 }}>
+                          {o.displayId && (
+                            <Typography variant="caption" fontWeight={700} display="block"
+                              sx={{ fontFamily: 'monospace', color: 'text.secondary', letterSpacing: 0.3 }}>
+                              {o.displayId}
+                            </Typography>
+                          )}
+                          <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
+                            {o.plate ?? '-'}
+                          </Typography>
+                        </Box>
                         <Box component="td" sx={{ p: 1.25 }}><VehicleTypeBadge type={o.vehicleType} /></Box>
                         <Box component="td" sx={{ p: 1.25 }}>
                           <Typography variant="body2" fontWeight={600}>{o.ownerName}</Typography>

@@ -1348,15 +1348,13 @@ const Vendors = () => {
               const vendorCurrent: Record<string, string> = {
                 fullName: v.user?.fullName ?? '', phone: v.user?.phone ?? '', email: v.user?.email ?? '',
                 businessName: v.businessName ?? '', contactPhone: v.contactPhone ?? '', address: v.address ?? '',
-                gstNumber: v.gstNumber ?? '', panNumber: v.panNumber ?? '', payoutUpiId: v.payoutUpiId ?? '',
                 aadharNumber: v.aadharNumber ?? '', aadharDocUrl: v.aadharDocUrl ?? '',
               };
               const changedProfile: [string, string][] = pending
                 ? ([
                     ['Full Name', 'fullName'], ['Owner Phone', 'phone'], ['Email', 'email'],
                     ['Business Name', 'businessName'], ['Contact Phone', 'contactPhone'], ['Address', 'address'],
-                    ['Aadhar Number', 'aadharNumber'], ['GST Number', 'gstNumber'],
-                    ['PAN Number', 'panNumber'], ['Payout UPI ID', 'payoutUpiId'], ['Aadhar Document', 'aadharDocUrl'],
+                    ['Aadhar Number', 'aadharNumber'], ['Aadhar Document', 'aadharDocUrl'],
                   ] as [string, string][]).filter(([, k]) => {
                     const nx = String(pending[k] ?? '').trim();
                     return nx && nx !== String(vendorCurrent[k] ?? '').trim();

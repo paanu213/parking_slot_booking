@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -8,11 +8,12 @@ import {
 } from 'lucide-react';
 import type { LucideProps } from 'lucide-react';
 import {
-  DesignSystemProvider, ToastProvider,
+  ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatusChip, FormRow, TextField,
   Stack, Box, Typography, Grid, Skeleton, Divider,
 } from '@ps/ui/mui';
+import { DesignSystemProvider } from '@/lib/ds';
 import { api } from '@/lib/api';
 import { AmenityIcon } from '@ps/ui';
 import { LocationImages } from '@/features/LocationImages';
@@ -39,6 +40,7 @@ interface Slot {
   code: string;
   vehicleType: string;
   hourlyPrice: number;
+  dailyPrice?: number | null;
   monthlyPrice?: number | null;
   status: 'ACTIVE' | 'INACTIVE';
 }
@@ -49,8 +51,14 @@ interface Image {
   sortOrder: number;
 }
 
+interface PendingEditRequest {
+  data: Record<string, unknown>;
+  submittedAt: string;
+}
+
 interface ParkingSpace {
   id: string;
+  displayId?: string | null;
   name: string;
   addressLine: string;
   landmark?: string | null;
@@ -66,6 +74,10 @@ interface ParkingSpace {
   approvalStatus: ApprovalStatus;
   approvalNote?: string;
   pendingData?: string;
+  pendingEdits?: PendingEditRequest[];
+  hasPendingEdits?: boolean;
+  lastEditRejectionNote?: string | null;
+  lastEditRejectedAt?: string | null;
   slots: Slot[];
   images: Image[];
   amenities: { amenity: Amenity }[];
@@ -75,6 +87,7 @@ interface SlotFormValues {
   code: string;
   vehicleType: string;
   hourlyPrice: number;
+  dailyPrice?: number | null;
   monthlyPrice?: number | null;
 }
 
@@ -123,6 +136,140 @@ const InfoBanner = ({
   );
 };
 
+const FIELD_LABELS: Record<string, string> = {
+  name:        'Space Name',
+  description: 'Description',
+  addressLine: 'Street Address',
+  landmark:    'Landmark',
+  area:        'Area / Locality',
+  district:    'District',
+  city:        'City',
+  state:       'State',
+  pincode:     'Pincode',
+  latitude:    'Latitude',
+  longitude:   'Longitude',
+};
+
+const fmtVal = (v: unknown) => (v == null || v === '' ? '—' : String(v));
+const fmtSubmittedAt = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
+const PendingEditsBanner = ({
+  space, requests,
+}: { space: ParkingSpace; requests: PendingEditRequest[] }) => {
+  const [open, setOpen] = useState(false);
+  if (requests.length === 0) return null;
+
+  const live: Record<string, unknown> = Object.fromEntries(
+    Object.keys(FIELD_LABELS).map((k) => [k, (space as any)[k]]),
+  );
+
+  return (
+    <Box sx={{
+      mx: 2, mb: 1.5, borderRadius: 1.5,
+      border: 1, borderColor: 'warning.light', bgcolor: 'warning.lighter',
+    }}>
+      <Stack direction="row" alignItems="center" spacing={1}
+        sx={{ px: 1.5, py: 1, flexWrap: 'wrap' }}
+      >
+        <AlertCircle size={14} color="var(--mui-palette-warning-dark, #b45309)" />
+        <Typography variant="caption" sx={{ color: 'warning.dark', fontWeight: 600 }}>
+          {requests.length} change{requests.length === 1 ? '' : 's'} awaiting admin review
+        </Typography>
+        <Typography variant="caption" sx={{ color: 'warning.dark', opacity: 0.8 }}>
+          · Live values unchanged until approved
+        </Typography>
+        <Box sx={{ ml: 'auto' }}>
+          <DsButton size="small" variant="text" tone="neutral"
+            startIcon={open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? 'Hide details' : 'View what’s pending'}
+          </DsButton>
+        </Box>
+      </Stack>
+      {open && (
+        <Box sx={{ borderTop: 1, borderColor: 'warning.light', p: 1.5 }}>
+          {requests.map((req, idx) => {
+            const prev = idx === 0 ? live : requests[idx - 1].data;
+            const changed = Object.keys(FIELD_LABELS).filter(
+              (f) => f in req.data && String(prev[f] ?? '') !== String(req.data[f] ?? ''),
+            );
+            if (changed.length === 0) return null;
+            return (
+              <Box key={idx} sx={{ mb: idx === requests.length - 1 ? 0 : 1.5 }}>
+                <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
+                  <Typography variant="caption" fontWeight={700} color="warning.dark">
+                    {requests.length > 1 ? `Request #${idx + 1}` : 'Requested changes'}
+                  </Typography>
+                  {req.submittedAt && (
+                    <Typography variant="caption" color="text.disabled">
+                      Submitted {fmtSubmittedAt(req.submittedAt)}
+                    </Typography>
+                  )}
+                </Stack>
+                <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper', overflowX: 'auto' }}>
+                  <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
+                    <Box component="thead" sx={{ bgcolor: 'action.hover' }}>
+                      <tr>
+                        <Box component="th" sx={{ p: 0.75, textAlign: 'left', fontWeight: 600, color: 'text.secondary' }}>Field</Box>
+                        <Box component="th" sx={{ p: 0.75, textAlign: 'left', fontWeight: 600, color: 'text.secondary' }}>Current</Box>
+                        <Box component="th" sx={{ p: 0.75, textAlign: 'left', fontWeight: 600, color: 'text.secondary' }}>Requested</Box>
+                      </tr>
+                    </Box>
+                    <Box component="tbody">
+                      {changed.map((f) => (
+                        <Box component="tr" key={f} sx={{ borderTop: 1, borderColor: 'divider' }}>
+                          <Box component="td" sx={{ p: 0.75, fontWeight: 600 }}>{FIELD_LABELS[f]}</Box>
+                          <Box component="td" sx={{ p: 0.75, color: 'text.secondary', wordBreak: 'break-word' }}>{fmtVal(prev[f])}</Box>
+                          <Box component="td" sx={{ p: 0.75, color: 'warning.dark', fontWeight: 600, wordBreak: 'break-word' }}>{fmtVal(req.data[f])}</Box>
+                        </Box>
+                      ))}
+                    </Box>
+                  </Box>
+                </Box>
+              </Box>
+            );
+          })}
+        </Box>
+      )}
+    </Box>
+  );
+};
+
+const RejectedEditsBanner = ({
+  note, rejectedAt, onDismiss, dismissing,
+}: { note: string; rejectedAt?: string | null; onDismiss: () => void; dismissing?: boolean }) => (
+  <Box sx={{
+    mx: 2, mb: 1.5, px: 1.5, py: 1, borderRadius: 1.5,
+    border: 1, borderColor: 'error.light', bgcolor: 'error.lighter',
+  }}>
+    <Stack direction="row" alignItems="flex-start" spacing={1}>
+      <XCircle size={14} color="var(--mui-palette-error-dark, #b91c1c)" style={{ marginTop: 2, flexShrink: 0 }} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="caption" sx={{ color: 'error.dark', fontWeight: 700, display: 'block' }}>
+          Admin rejected your last update{rejectedAt ? ` on ${fmtSubmittedAt(rejectedAt)}` : ''}
+        </Typography>
+        <Typography variant="caption" sx={{ color: 'error.dark', display: 'block', mt: 0.25 }}>
+          Reason: {note}
+        </Typography>
+        <Typography variant="caption" sx={{ color: 'error.dark', opacity: 0.8, display: 'block', mt: 0.25 }}>
+          Your live space is unchanged. Edit again below and resubmit for review.
+        </Typography>
+      </Box>
+      <DsButton size="small" variant="text" tone="neutral"
+        onClick={onDismiss} disabled={dismissing}
+      >
+        {dismissing ? 'Dismissing…' : 'Dismiss'}
+      </DsButton>
+    </Stack>
+  </Box>
+);
+
 const SpaceDetail = ({
   label, value, mono, colSpan = 1,
 }: { label: string; value?: React.ReactNode; mono?: boolean; colSpan?: number }) => {
@@ -154,6 +301,7 @@ const SlotEditForm = ({
     defaultValues: {
       code: slot.code,
       hourlyPrice: slot.hourlyPrice,
+      dailyPrice: slot.dailyPrice ?? undefined,
       monthlyPrice: slot.monthlyPrice ?? undefined,
     },
   });
@@ -164,6 +312,7 @@ const SlotEditForm = ({
           code: v.code,
           vehicleType,
           hourlyPrice: Number(v.hourlyPrice),
+          dailyPrice:   v.dailyPrice   != null && String(v.dailyPrice)   !== '' ? Number(v.dailyPrice)   : null,
           monthlyPrice: v.monthlyPrice != null && String(v.monthlyPrice) !== '' ? Number(v.monthlyPrice) : null,
         })
       )}
@@ -191,13 +340,16 @@ const SlotEditForm = ({
         })}
       </Stack>
       <Grid container spacing={1} sx={{ mb: 1.5 }}>
-        <Grid item xs={4}>
+        <Grid item xs={6} sm={3}>
           <TextField size="small" fullWidth placeholder="Code" required {...register('code')} />
         </Grid>
-        <Grid item xs={4}>
+        <Grid item xs={6} sm={3}>
           <TextField size="small" fullWidth type="number" inputProps={{ step: 'any' }} placeholder="Hourly ₹" required {...register('hourlyPrice')} />
         </Grid>
-        <Grid item xs={4}>
+        <Grid item xs={6} sm={3}>
+          <TextField size="small" fullWidth type="number" inputProps={{ step: 'any' }} placeholder="Daily ₹" {...register('dailyPrice')} />
+        </Grid>
+        <Grid item xs={6} sm={3}>
           <TextField size="small" fullWidth type="number" inputProps={{ step: 'any' }} placeholder="Monthly ₹" {...register('monthlyPrice')} />
         </Grid>
       </Grid>
@@ -216,7 +368,7 @@ const SlotEditForm = ({
 const NewSlotForm = ({
   onSubmit, submitting,
 }: {
-  onSubmit: (v: SlotFormValues) => void;
+  onSubmit: (v: Omit<SlotFormValues, 'code'>) => void;
   submitting: boolean;
 }) => {
   const [vehicleType, setVehicleType] = useState('FOUR_WHEELER');
@@ -225,9 +377,9 @@ const NewSlotForm = ({
     <Box component="form"
       onSubmit={handleSubmit((v) => {
         onSubmit({
-          code: v.code,
           vehicleType,
           hourlyPrice: Number(v.hourlyPrice),
+          dailyPrice:   v.dailyPrice   != null && String(v.dailyPrice)   !== '' ? Number(v.dailyPrice)   : null,
           monthlyPrice: v.monthlyPrice != null && String(v.monthlyPrice) !== '' ? Number(v.monthlyPrice) : null,
         });
         reset();
@@ -258,10 +410,10 @@ const NewSlotForm = ({
       </Stack>
       <Grid container spacing={1}>
         <Grid item xs={6} sm={3}>
-          <TextField size="small" fullWidth placeholder="Code (A1) *" required {...register('code')} />
+          <TextField size="small" fullWidth type="number" inputProps={{ step: 'any' }} placeholder="Hourly ₹ *" required {...register('hourlyPrice')} />
         </Grid>
         <Grid item xs={6} sm={3}>
-          <TextField size="small" fullWidth type="number" inputProps={{ step: 'any' }} placeholder="Hourly ₹ *" required {...register('hourlyPrice')} />
+          <TextField size="small" fullWidth type="number" inputProps={{ step: 'any' }} placeholder="Daily ₹" {...register('dailyPrice')} />
         </Grid>
         <Grid item xs={6} sm={3}>
           <TextField size="small" fullWidth type="number" inputProps={{ step: 'any' }} placeholder="Monthly ₹" {...register('monthlyPrice')} />
@@ -313,11 +465,30 @@ const ParkingSpacesPageBody = () => {
       qc.invalidateQueries({ queryKey: ['vendor-spaces'] });
       setEditingSpaceId(null);
     },
+    onError: (e: any) => {
+      const base =
+        e?.response?.data?.error?.message ??
+        e?.response?.data?.message ??
+        e?.message ??
+        'Failed to submit changes. Please try again.';
+      const details = e?.response?.data?.error?.details;
+      const fieldErrors = details?.fieldErrors ?? {};
+      const extra = Object.keys(fieldErrors)
+        .map((f) => `${f}: ${(fieldErrors[f] ?? []).join(', ')}`)
+        .join('\n');
+      alert(extra ? `${base}\n\n${extra}` : base);
+    },
   });
 
   const toggleSpace = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       api.patch(`/vendor/locations/${id}/status`, { isActive }).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['vendor-spaces'] }),
+  });
+
+  const dismissEditRejection = useMutation({
+    mutationFn: (id: string) =>
+      api.post(`/vendor/locations/${id}/dismiss-edit-rejection`).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['vendor-spaces'] }),
   });
 
@@ -334,7 +505,7 @@ const ParkingSpacesPageBody = () => {
   });
 
   const addSlot = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: SlotFormValues }) =>
+    mutationFn: ({ id, input }: { id: string; input: Omit<SlotFormValues, 'code'> }) =>
       api.post(`/vendor/locations/${id}/slots`, input).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['vendor-spaces'] }),
   });
@@ -357,7 +528,14 @@ const ParkingSpacesPageBody = () => {
   const spaces = list.data?.items ?? [];
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{
+      p: 3,
+      // Fill the AppShell <main> so empty/loading cards can stretch to the
+      // full section height instead of floating as small islands.
+      minHeight: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+    }}>
       <PageHeader
         title="Parking Spaces"
         actions={
@@ -367,24 +545,60 @@ const ParkingSpacesPageBody = () => {
         }
       />
 
-      <Stack spacing={2}>
+      <Stack spacing={2} sx={{ flex: 1, minHeight: 0 }}>
         {list.isLoading ? (
-          <>
+          <DsCard sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1.5, p: 2 }}>
             <Skeleton variant="rectangular" height={96} />
             <Skeleton variant="rectangular" height={96} />
-          </>
+            <Skeleton variant="rectangular" sx={{ flex: 1, minHeight: 96 }} />
+          </DsCard>
         ) : spaces.length === 0 ? (
-          <DsCard sx={{ textAlign: 'center', py: 6 }}>
-            <Typography variant="body2" color="text.disabled">
-              No parking spaces yet. Add your first one above.
+          <DsCard sx={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textAlign: 'center',
+            p: { xs: 4, md: 6 },
+            minHeight: 320,
+          }}>
+            <Box sx={{
+              width: 72, height: 72, borderRadius: 2,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              bgcolor: 'action.hover', color: 'text.disabled', mb: 2,
+            }}>
+              <MapPin size={32} />
+            </Box>
+            <Typography variant="h6" fontWeight={700} sx={{ mb: 0.5 }}>
+              No parking spaces yet
             </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 360, mb: 2.5 }}>
+              Add your first space to start accepting bookings. It takes about 3 minutes.
+            </Typography>
+            <DsButton variant="solid" tone="primary" onClick={() => navigate('/spaces/add')}>
+              + Add your first space
+            </DsButton>
           </DsCard>
         ) : (
           spaces.map((space) => {
             const meta = STATUS_META[space.approvalStatus];
             const isApproved = space.approvalStatus === 'APPROVED';
             const isRejected = space.approvalStatus === 'REJECTED';
-            const hasPendingEdits = Boolean(space.pendingData);
+            const pendingRequests: PendingEditRequest[] =
+              space.pendingEdits && space.pendingEdits.length > 0
+                ? space.pendingEdits
+                : (() => {
+                    if (!space.pendingData) return [];
+                    try {
+                      const parsed = JSON.parse(space.pendingData);
+                      if (Array.isArray(parsed)) return parsed.filter((e) => e && e.data);
+                      if (parsed && typeof parsed === 'object') return [{ data: parsed, submittedAt: '' }];
+                    } catch { /* ignore */ }
+                    return [];
+                  })();
+            const hasPendingEdits = pendingRequests.length > 0;
+            const hasRejectedEdits = Boolean(space.lastEditRejectionNote);
             const isExpanded = expandedId === space.id;
             const isEditingSpace = editingSpaceId === space.id;
 
@@ -394,6 +608,13 @@ const ParkingSpacesPageBody = () => {
                   flexWrap="wrap" gap={1.5} sx={{ p: 2 }}>
                   <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+                      {space.displayId && (
+                        <Typography variant="caption" fontWeight={700}
+                          sx={{ px: 0.75, py: 0.25, borderRadius: 1, bgcolor: 'action.hover',
+                                color: 'text.secondary', fontFamily: 'monospace', letterSpacing: 0.3 }}>
+                          {space.displayId}
+                        </Typography>
+                      )}
                       <Typography variant="subtitle1" fontWeight={700}>{space.name}</Typography>
                       <StatusChip tone={meta.tone}
                         label={<Stack component="span" direction="row" alignItems="center" spacing={0.5}>{meta.icon} {meta.label}</Stack>} />
@@ -460,10 +681,16 @@ const ParkingSpacesPageBody = () => {
                     <strong style={{ marginLeft: 4 }}>Edit the details below and resubmit.</strong>
                   </InfoBanner>
                 )}
+                {hasRejectedEdits && isApproved && (
+                  <RejectedEditsBanner
+                    note={space.lastEditRejectionNote!}
+                    rejectedAt={space.lastEditRejectedAt}
+                    onDismiss={() => dismissEditRejection.mutate(space.id)}
+                    dismissing={dismissEditRejection.isPending && dismissEditRejection.variables === space.id}
+                  />
+                )}
                 {hasPendingEdits && isApproved && (
-                  <InfoBanner tone="info">
-                    Your edits are awaiting admin approval. The current live version is unchanged until then.
-                  </InfoBanner>
+                  <PendingEditsBanner space={space} requests={pendingRequests} />
                 )}
 
                 {isEditingSpace && (
@@ -677,7 +904,8 @@ const ParkingSpacesPageBody = () => {
                                           </Stack>
                                           <Typography variant="caption" color="text.disabled">
                                             ₹{slot.hourlyPrice}/hr
-                                            {slot.monthlyPrice != null && <> · ₹{slot.monthlyPrice}/mo</>}
+                                            {slot.dailyPrice   != null && Number(slot.dailyPrice)   > 0 && <> · ₹{slot.dailyPrice}/day</>}
+                                            {slot.monthlyPrice != null && Number(slot.monthlyPrice) > 0 && <> · ₹{slot.monthlyPrice}/mo</>}
                                           </Typography>
                                         </Box>
                                       </Stack>

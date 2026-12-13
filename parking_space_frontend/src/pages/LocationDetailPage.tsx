@@ -43,6 +43,7 @@ interface Slot {
   code: string;
   vehicleType: string;
   hourlyPrice: number;
+  dailyPrice?: number | null;
   monthlyPrice?: number | null;
   available?: boolean;
 }
@@ -178,6 +179,12 @@ export const LocationDetailPage = () => {
   const availMap = new Map((availability.data?.items ?? []).map((s) => [s.id, s.available]));
 
   const minHour = loc.slots.length ? Math.min(...loc.slots.map((s) => Number(s.hourlyPrice))) : 0;
+
+  // Cheapest daily across slots that have a positive daily price; null if none.
+  const dailyPrices = loc.slots
+    .map((s) => (s.dailyPrice != null ? Number(s.dailyPrice) : 0))
+    .filter((p) => p > 0);
+  const minDay = dailyPrices.length ? Math.min(...dailyPrices) : null;
 
   // Cheapest monthly across slots that have a positive monthly price; null if none.
   const monthlyPrices = loc.slots
@@ -364,6 +371,7 @@ export const LocationDetailPage = () => {
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:hidden">
           <SpaceSidebar
             minHour={minHour}
+            minDay={minDay}
             minMonth={minMonth}
             slotsCount={loc.slots.length}
             vehicleTypes={vehicleTypes}
@@ -518,6 +526,9 @@ export const LocationDetailPage = () => {
                             </div>
                             <div className="text-[11px] text-slate-500">
                               {inr(Number(s.hourlyPrice))}/hr
+                              {s.dailyPrice != null && Number(s.dailyPrice) > 0 && (
+                                <> · {inr(Number(s.dailyPrice))}/day</>
+                              )}
                               {s.monthlyPrice != null && Number(s.monthlyPrice) > 0 && (
                                 <> · {inr(Number(s.monthlyPrice))}/mo</>
                               )}
@@ -790,6 +801,7 @@ export const LocationDetailPage = () => {
 
             <SpaceSidebar
               minHour={minHour}
+              minDay={minDay}
               minMonth={minMonth}
               slotsCount={loc.slots.length}
               vehicleTypes={vehicleTypes}
@@ -810,12 +822,14 @@ export const LocationDetailPage = () => {
  */
 const SpaceSidebar = ({
   minHour,
+  minDay,
   minMonth,
   slotsCount,
   vehicleTypes,
   vendor,
 }: {
   minHour: number;
+  minDay: number | null;
   minMonth: number | null;
   slotsCount: number;
   vehicleTypes: { label: string; Icon: typeof Car }[];
@@ -840,6 +854,13 @@ const SpaceSidebar = ({
         <span className="font-display text-4xl font-bold text-brand-700 dark:text-brand-300">{inr(minHour)}</span>
         <span className="text-sm font-semibold text-slate-500">/hr</span>
       </div>
+      {minDay != null && (
+        <div className="mt-1 flex items-baseline gap-1 text-sm">
+          <span className="text-xs text-slate-500">Daily from</span>
+          <span className="font-bold text-slate-900 dark:text-slate-100">{inr(minDay)}</span>
+          <span className="text-xs text-slate-500">/day</span>
+        </div>
+      )}
       {minMonth != null && (
         <div className="mt-1 flex items-baseline gap-1 text-sm">
           <span className="text-xs text-slate-500">Monthly pass from</span>

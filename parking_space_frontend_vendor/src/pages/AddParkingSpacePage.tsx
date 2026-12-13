@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, Controller } from 'react-hook-form';
@@ -7,11 +7,12 @@ import {
   Plus, Trash2, X, Bike, Car, Truck,
 } from 'lucide-react';
 import {
-  DesignSystemProvider, ToastProvider,
+  ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatusChip, FormRow, TextField, Select,
   Stack, Box, Typography, Grid, Skeleton,
 } from '@ps/ui/mui';
+import { DesignSystemProvider } from '@/lib/ds';
 import { InputAdornment } from '@mui/material';
 import { api } from '@/lib/api';
 import { Dropzone, AmenityIcon } from '@ps/ui';
@@ -29,6 +30,7 @@ interface SlotDraft {
   vehicleType: VehicleType;
   code: string;
   hourlyPrice: number;
+  dailyPrice?: number | null;
   monthlyPrice?: number | null;
 }
 
@@ -332,6 +334,7 @@ const Step2 = ({
   const [vehicleType, setVehicleType] = useState<VehicleType>('FOUR_WHEELER');
   const [code, setCode] = useState('');
   const [price, setPrice] = useState('');
+  const [daily, setDaily] = useState('');
   const [monthly, setMonthly] = useState('');
   const [err, setErr] = useState('');
 
@@ -339,15 +342,17 @@ const Step2 = ({
     const trimmedCode = code.trim().toUpperCase();
     if (!trimmedCode) return setErr('Slot code is required');
     if (!price || Number(price) <= 0) return setErr('Enter a valid hourly price (must be > 0)');
+    if (daily   && Number(daily)   < 0) return setErr('Daily price cannot be negative');
     if (monthly && Number(monthly) < 0) return setErr('Monthly price cannot be negative');
     if (slots.some((s) => s.code === trimmedCode)) return setErr(`Slot "${trimmedCode}" already exists`);
     onAddSlot({
       uid: Math.random().toString(36).slice(2),
       vehicleType, code: trimmedCode,
-      hourlyPrice: Number(price),
+      hourlyPrice:  Number(price),
+      dailyPrice:   daily   ? Number(daily)   : null,
       monthlyPrice: monthly ? Number(monthly) : null,
     });
-    setCode(''); setPrice(''); setMonthly(''); setErr('');
+    setCode(''); setPrice(''); setDaily(''); setMonthly(''); setErr('');
   };
 
   const handleKey = (e: React.KeyboardEvent) => {
@@ -391,7 +396,7 @@ const Step2 = ({
         </FormRow>
 
         <Grid container spacing={1.5} sx={{ mt: 1 }}>
-          <Grid item xs={4}>
+          <Grid item xs={12} sm={3}>
             <FormRow label="Slot Code" required>
               <TextField fullWidth size="small" placeholder="e.g. A1, B2"
                 value={code}
@@ -399,7 +404,7 @@ const Step2 = ({
                 onKeyDown={handleKey} />
             </FormRow>
           </Grid>
-          <Grid item xs={4}>
+          <Grid item xs={4} sm={3}>
             <FormRow label="Hourly Rate (₹)" required>
               <TextField fullWidth size="small" type="number"
                 inputProps={{ step: 'any', min: 1 }} placeholder="e.g. 30"
@@ -408,7 +413,16 @@ const Step2 = ({
                 onKeyDown={handleKey} />
             </FormRow>
           </Grid>
-          <Grid item xs={4}>
+          <Grid item xs={4} sm={3}>
+            <FormRow label="Daily Rate (₹)">
+              <TextField fullWidth size="small" type="number"
+                inputProps={{ step: 'any', min: 0 }} placeholder="Optional"
+                value={daily}
+                onChange={(e) => { setDaily(e.target.value); setErr(''); }}
+                onKeyDown={handleKey} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={4} sm={3}>
             <FormRow label="Monthly Pass (₹)">
               <TextField fullWidth size="small" type="number"
                 inputProps={{ step: 'any', min: 0 }} placeholder="Optional"
@@ -420,7 +434,7 @@ const Step2 = ({
         </Grid>
 
         <Typography sx={{ fontSize: 10, color: 'text.disabled', mt: 1.5 }}>
-          Monthly Pass enables a 30-day subscription option for this slot. Leave blank for hourly-only.
+          Hourly is required. Add Daily for full-day tariffs and Monthly for 30-day subscription passes. Both are optional.
         </Typography>
 
         {err && <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 1 }}>{err}</Typography>}
@@ -454,6 +468,7 @@ const Step2 = ({
                     <Typography variant="body2" fontWeight={700}>{s.code}</Typography>
                     <Typography variant="caption" color="text.disabled">
                       {vt.label} · ₹{s.hourlyPrice}/hr
+                      {s.dailyPrice   != null && s.dailyPrice   > 0 && <> · ₹{s.dailyPrice}/day</>}
                       {s.monthlyPrice != null && s.monthlyPrice > 0 && <> · ₹{s.monthlyPrice}/mo</>}
                     </Typography>
                   </Box>
@@ -707,7 +722,11 @@ const Step4 = ({
                 </Box>
                 <Box sx={{ flex: 1 }}>
                   <Typography variant="body2" fontWeight={700}>{s.code}</Typography>
-                  <Typography variant="caption" color="text.disabled">{vt.label} · ₹{s.hourlyPrice}/hr</Typography>
+                  <Typography variant="caption" color="text.disabled">
+                    {vt.label} · ₹{s.hourlyPrice}/hr
+                    {s.dailyPrice   != null && s.dailyPrice   > 0 && <> · ₹{s.dailyPrice}/day</>}
+                    {s.monthlyPrice != null && s.monthlyPrice > 0 && <> · ₹{s.monthlyPrice}/mo</>}
+                  </Typography>
                 </Box>
               </Stack>
             );
@@ -813,7 +832,7 @@ const AddParkingSpacePageBody = () => {
           code: slot.code,
           vehicleType: slot.vehicleType,
           hourlyPrice: slot.hourlyPrice,
-          dailyPrice: 0,
+          dailyPrice:  slot.dailyPrice   && slot.dailyPrice   > 0 ? slot.dailyPrice   : 0,
           ...(slot.monthlyPrice && slot.monthlyPrice > 0 ? { monthlyPrice: slot.monthlyPrice } : {}),
         });
       }

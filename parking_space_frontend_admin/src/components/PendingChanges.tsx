@@ -46,26 +46,30 @@ export const PendingChanges = ({ space, requestedBy }: { space: any; requestedBy
   const multiple = requests.length > 1;
 
   return (
-    <>
+    <Box sx={{ p: 2 }}>
       <Stack
-        direction="row" flexWrap="wrap" alignItems="center" spacing={1}
+        direction="row" flexWrap="wrap" alignItems="center"
+        useFlexGap
+        gap={1.5}
         sx={{
           borderRadius: 1.5,
           border: '1px solid', borderColor: 'warning.light',
           bgcolor: 'rgba(245,158,11,0.08)',
-          px: 1.5, py: 1,
+          px: 2, py: 1.25,
+          mb: 2,
         }}
       >
         <Box sx={{
           borderRadius: 999,
           bgcolor: 'warning.main', color: '#fff',
-          px: 1, py: 0.25, fontSize: '0.75rem', fontWeight: 700,
+          px: 1.25, py: 0.5, fontSize: '0.75rem', fontWeight: 700,
+          lineHeight: 1.2,
         }}>
           {requests.length} Pending Change{requests.length === 1 ? '' : 's'}
         </Box>
         {requestedBy && (
-          <Typography variant="caption" color="warning.dark">
-            Requested by <Box component="span" sx={{ fontWeight: 600 }}>{requestedBy}</Box>
+          <Typography variant="caption" color="warning.dark" sx={{ fontSize: '0.8rem' }}>
+            Requested by <Box component="span" sx={{ fontWeight: 700 }}>{requestedBy}</Box>
           </Typography>
         )}
         <Box sx={{ ml: 'auto' }}>
@@ -91,6 +95,6 @@ export const PendingChanges = ({ space, requestedBy }: { space: any; requestedBy
           />
         );
       })}
-    </>
+    </Box>
   );
 };

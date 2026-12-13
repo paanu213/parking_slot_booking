@@ -39,7 +39,7 @@ const SPACE_EDIT_FIELDS = [
  *  accumulate-pending-requests flow as space edits. */
 export const PROFILE_EDIT_FIELDS = [
   'fullName', 'phone', 'email', 'businessName', 'contactPhone', 'address',
-  'gstNumber', 'panNumber', 'payoutUpiId', 'aadharNumber', 'aadharDocUrl',
+  'aadharNumber', 'aadharDocUrl',
 ] as const;
 
 export const sameValue = (a: unknown, b: unknown): boolean => {

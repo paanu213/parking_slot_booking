@@ -9,6 +9,7 @@
 import crypto from 'node:crypto';
 import Razorpay from 'razorpay';
 import { prisma } from '../../lib/prisma.js';
+import { DISPLAY_ID_PREFIX, nextDisplayId } from '../../lib/displayId.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { BadRequest, Forbidden, NotFound, ServerError } from '../../lib/http.js';
@@ -41,6 +42,11 @@ export const createOrder = async (userId: string, bookingId: string) => {
     amount:   Math.round(Number(booking.totalAmount) * 100),
     currency: booking.currency,
     receipt:  booking.reference,
+    notes:    {
+      bookingId:        booking.id,
+      bookingDisplayId: booking.displayId ?? '',
+      bookingReference: booking.reference,
+    },
   });
 
   // Reuse an existing CREATED payment row (e.g. user retried) instead of
@@ -57,6 +63,7 @@ export const createOrder = async (userId: string, bookingId: string) => {
   } else {
     await prisma.payment.create({
       data: {
+        displayId:       await nextDisplayId(DISPLAY_ID_PREFIX.PAYMENT),
         bookingId:       booking.id,
         providerOrderId: order.id,
         amount:          booking.totalAmount,

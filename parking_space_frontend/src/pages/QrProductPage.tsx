@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, Bike, Car, Check, ChevronLeft, ChevronRight, Minus, Plus, RefreshCcw, ShieldCheck, Truck,
+  ArrowRight, Bike, Car, Check, ChevronLeft, ChevronRight, Minus, Plus, Quote, RefreshCcw, ShieldCheck, Star, Truck,
 } from 'lucide-react';
 import { Footer } from '@/components/Footer';
 import { cn } from '@/lib/cn';
@@ -26,6 +26,27 @@ const PROMISES = [
   { icon: ShieldCheck, title: `${QR_VALIDITY_YEARS}-year validity`, sub: 'No renewals' },
   { icon: RefreshCcw, title: '7-day replacement', sub: 'If it arrives damaged' },
   { icon: Truck, title: '3 to 7 days', sub: 'Delivered to your door' },
+];
+
+const TESTIMONIALS = [
+  {
+    name: 'Rakesh T.',
+    role: 'Car owner · Kondapur',
+    body: 'Someone blocked my car at a wedding hall. One scan and I got a call in 20 seconds. My number stays private · that was the clincher.',
+    rating: 5,
+  },
+  {
+    name: 'Priya N.',
+    role: 'Bike owner · Madhapur',
+    body: 'Stuck the sticker on my scooter, forgot about it. A month later I got a polite call about a bent mirror in a mall parking. No arguments, no drama.',
+    rating: 5,
+  },
+  {
+    name: 'Arjun D.',
+    role: 'Fleet owner · Secunderabad',
+    body: 'We put these on 12 company cars. Drivers no longer share personal numbers with strangers, and I can see every call in one dashboard. Worth it.',
+    rating: 5,
+  },
 ];
 
 const HIGHLIGHTS = [
@@ -400,6 +421,33 @@ export const QrProductPage = () => {
                 <Disclosure key={q} title={q} defaultOpen={i === 0}>{a}</Disclosure>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* ── Testimonials ──────────────────────────────────────────── */}
+        <section className="mx-auto mt-20 max-w-6xl px-4 sm:mt-24">
+          <SectionTitle kicker="Owners talk back" title="What the sticker actually does on the road" />
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {TESTIMONIALS.map((t) => (
+              <figure
+                key={t.name}
+                className="card relative flex h-full flex-col p-6 transition hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <Quote className="h-6 w-6 text-emerald-500/60" />
+                <blockquote className="mt-3 flex-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  "{t.body}"
+                </blockquote>
+                <div className="mt-4 flex items-center gap-1 text-amber-500" aria-label={`${t.rating} out of 5 stars`}>
+                  {Array.from({ length: t.rating }).map((_, i) => (
+                    <Star key={i} className="h-3.5 w-3.5 fill-current" />
+                  ))}
+                </div>
+                <figcaption className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+                  <div className="text-sm font-semibold">{t.name}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{t.role}</div>
+                </figcaption>
+              </figure>
+            ))}
           </div>
         </section>
 
