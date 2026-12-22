@@ -33,7 +33,7 @@ const HydrateSession = () => {
   const setSession = useAuth((s) => s.setSession);
   useEffect(() => {
     api
-      .get('/auth/me')
+      .get('/auth/session') // one request: user, refreshed user, or null for guests
       .then((r) => setSession(r.data?.user ?? null))
       .catch(() => setSession(null));
   }, [setSession]);
@@ -56,8 +56,9 @@ const DashboardBody = () => {
     queryFn: async () => (await api.get('/vendor/locations')).data,
   });
   const { data: bookingData, isLoading: bookingLoading } = useQuery({
-    queryKey: ['vendor-bookings'],
-    queryFn: async () => (await api.get('/vendor/bookings')).data,
+    // Latest 5 rows + server-computed totals: never the vendor's full history.
+    queryKey: ['vendor-bookings', 'dashboard'],
+    queryFn: async () => (await api.get('/vendor/bookings', { params: { page: 1, pageSize: 5 } })).data,
   });
   const { data: commission } = useQuery({
     queryKey: ['vendor-commission-summary', { period: 'month' }],
@@ -66,11 +67,6 @@ const DashboardBody = () => {
 
   const locations: any[] = locData?.items ?? [];
   const bookings: any[] = bookingData?.items ?? [];
-  const now = Date.now();
-
-  // Today's window
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-  const todayEnd   = new Date(); todayEnd.setHours(23, 59, 59, 999);
 
   // Location stats
   const pendingSubmissions = locations.filter((l) => l.approvalStatus === 'PENDING_REVIEW').length;
@@ -80,40 +76,24 @@ const DashboardBody = () => {
   );
   const activeSlotIds = new Set(allActiveSlots.map((s: any) => s.id));
 
-  // Reserved = CONFIRMED bookings whose window covers right now
-  const reservedSlotIds = new Set(
-    bookings
-      .filter(
-        (b) =>
-          b.status === 'CONFIRMED' &&
-          new Date(b.startAt).getTime() <= now &&
-          new Date(b.endAt).getTime() >= now,
-      )
-      .map((b) => b.slot?.id)
-      .filter((id: string | undefined) => id && activeSlotIds.has(id)),
+  const stats = bookingData?.stats;
+
+  // Reserved = slots with a CONFIRMED booking covering right now (from the server).
+  const reservedSlotIds = new Set<string>(
+    (stats?.reservedSlotIds ?? []).filter((id: string) => activeSlotIds.has(id)),
   );
 
   const totalActive   = allActiveSlots.length;
   const totalReserved = reservedSlotIds.size;
   const totalFree     = totalActive - totalReserved;
 
-  // Booking revenue stats
-  const confirmedBookings = bookings.filter((b) => b.status === 'CONFIRMED');
-  const revenue = confirmedBookings.reduce((sum: number, b: any) => sum + Number(b.totalAmount), 0);
+  // Booking revenue stats (computed by the database)
+  const revenue = Number(stats?.confirmedRevenue ?? 0);
+  const todayRevenue = Number(stats?.todayRevenue ?? 0);
+  const todayCount = Number(stats?.todayCount ?? 0);
 
-  // Today's stats
-  const todayBookings = bookings.filter((b) => {
-    const t = new Date(b.createdAt).getTime();
-    return t >= todayStart.getTime() && t <= todayEnd.getTime();
-  });
-  const todayRevenue = todayBookings
-    .filter((b) => b.status === 'CONFIRMED')
-    .reduce((sum: number, b: any) => sum + Number(b.totalAmount), 0);
-
-  // Recent bookings (last 5)
-  const recentBookings = [...bookings]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 5);
+  // Recent bookings (server returns newest first)
+  const recentBookings = bookings;
 
   const loading = locLoading || bookingLoading;
 
@@ -234,7 +214,7 @@ const DashboardBody = () => {
       <Grid container spacing={2} sx={{ mb: 3 }} alignItems="stretch">
         <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
           <StatTile icon={<CalendarCheck size={16} />} iconTone="secondary"
-            label="Confirmed Bookings" value={confirmedBookings.length}
+            label="Confirmed Bookings" value={Number(stats?.confirmedCount ?? 0)}
             caption="all time" linkTo="/bookings"
           />
         </Grid>
@@ -256,7 +236,7 @@ const DashboardBody = () => {
           <StatTile icon={<TrendingUp size={16} />} iconTone="secondary"
             label="Today's Earnings"
             value={`₹${todayRevenue.toLocaleString('en-IN')}`}
-            caption={`${todayBookings.length} booking${todayBookings.length !== 1 ? 's' : ''} today`}
+            caption={`${todayCount} booking${todayCount !== 1 ? 's' : ''} today`}
           />
         </Grid>
       </Grid>

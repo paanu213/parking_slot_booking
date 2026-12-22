@@ -28,7 +28,7 @@ import { recordDetailChanges, getDetailsHistory } from '../../lib/detailsChangeL
 import { getStickerPricePaise, setStickerPricePaise } from '../../lib/qrPricing.js';
 import { activeStickerOf, lockVehicle, parseStickerCode, REPLACEMENT_BATCH_LABEL } from '../../lib/qrStickerRules.js';
 import { pageMeta, readPage, type PageInput } from '../../lib/paginate.js';
-import { cachedRead } from '../../lib/readCache.js';
+import { cachedRead, invalidatePrefix } from '../../lib/readCache.js';
 import { Prisma } from '@prisma/client';
 import type {
   UpdateVendorInput,
@@ -2142,10 +2142,18 @@ export const setBookingCommissionStatus = async (
   await prisma.auditLog.create({
     data: { actorId, action: 'COMMISSION_MARK', entity: 'Booking', entityId: updated.id, metadata: JSON.stringify({ status }) },
   });
+  invalidatePrefix('commission:'); // show the change on dashboards immediately
   return updated;
 };
 
-export const commissionSummary = async (period?: string, from?: string, to?: string) => {
+// Commission totals scan every booking in the range, and the admin dashboard
+// re-requests them every minute, so they're cached briefly (cleared on "mark paid").
+const COMMISSION_TTL_MS = 30_000;
+
+export const commissionSummary = (period?: string, from?: string, to?: string) =>
+  cachedRead(`commission:admin:summary:${period}:${from}:${to}`, () => runCommissionSummary(period, from, to), COMMISSION_TTL_MS);
+
+const runCommissionSummary = async (period?: string, from?: string, to?: string) => {
   // Optional date filter (?period=day|month|year|fy|custom[&from&to]). When NO
   // filter param is passed, return all-time (keeps the Bookings page summary intact).
   const hasFilter = Boolean(period || from || to);
@@ -2194,7 +2202,17 @@ export const commissionSummary = async (period?: string, from?: string, to?: str
   };
 };
 
-export const commissionByVendor = async (
+export const commissionByVendor = (
+  period?: string, from?: string, to?: string,
+  pageRaw?: string, pageSizeRaw?: string,
+) =>
+  cachedRead(
+    `commission:admin:byVendor:${period}:${from}:${to}:${pageRaw}:${pageSizeRaw}`,
+    () => runCommissionByVendor(period, from, to, pageRaw, pageSizeRaw),
+    COMMISSION_TTL_MS,
+  );
+
+const runCommissionByVendor = async (
   period?: string, from?: string, to?: string,
   pageRaw?: string, pageSizeRaw?: string,
 ) => {
@@ -2342,29 +2360,45 @@ export const qrOverview = async () => {
     }),
   ]);
 
-  const busiestCars = await Promise.all(
-    busiestCarsRaw.map(async (g) => {
-      const reg = await prisma.vehicleRegistration.findUnique({ where: { id: g.registrationId } });
-      return { registrationId: g.registrationId, plate: reg ? decryptField(reg.plateNumber) : '-', calls: g._count._all };
+  // Two batched lookups instead of one query per row.
+  const callerHashes = topCallersRaw
+    .map((g) => g.callerPhoneHash)
+    .filter((h): h is string => !!h);
+  const [busiestRegs, callerSamples] = await Promise.all([
+    prisma.vehicleRegistration.findMany({
+      where:  { id: { in: busiestCarsRaw.map((g) => g.registrationId) } },
+      select: { id: true, plateNumber: true },
     }),
-  );
-
-  const topCallers = await Promise.all(
-    topCallersRaw
-      .filter((g): g is typeof g & { callerPhoneHash: string } => !!g.callerPhoneHash)
-      .map(async (g) => {
-        const sample = await prisma.callSession.findFirst({
-          where:   { callerPhoneHash: g.callerPhoneHash },
+    callerHashes.length
+      ? prisma.callSession.findMany({
+          where:   { callerPhoneHash: { in: callerHashes } },
           orderBy: { createdAt: 'desc' },
-        });
-        return {
-          callerPhoneHash: g.callerPhoneHash,
-          callerMasked:    sample ? qrMaskPhone(decryptField(sample.callerPhone)) : '••••',
-          calls:           g._count._all,
-          sampleCallId:    sample?.id ?? null,
-        };
-      }),
-  );
+          select:  { id: true, callerPhone: true, callerPhoneHash: true },
+        })
+      : Promise.resolve([] as { id: string; callerPhone: string; callerPhoneHash: string | null }[]),
+  ]);
+  const regById = new Map(busiestRegs.map((r) => [r.id, r]));
+  const latestByHash = new Map<string, { id: string; callerPhone: string }>();
+  for (const c of callerSamples) {
+    if (c.callerPhoneHash && !latestByHash.has(c.callerPhoneHash)) latestByHash.set(c.callerPhoneHash, c);
+  }
+
+  const busiestCars = busiestCarsRaw.map((g) => {
+    const reg = regById.get(g.registrationId);
+    return { registrationId: g.registrationId, plate: reg ? decryptField(reg.plateNumber) : '-', calls: g._count._all };
+  });
+
+  const topCallers = topCallersRaw
+    .filter((g): g is typeof g & { callerPhoneHash: string } => !!g.callerPhoneHash)
+    .map((g) => {
+      const sample = latestByHash.get(g.callerPhoneHash);
+      return {
+        callerPhoneHash: g.callerPhoneHash,
+        callerMasked:    sample ? qrMaskPhone(decryptField(sample.callerPhone)) : '••••',
+        calls:           g._count._all,
+        sampleCallId:    sample?.id ?? null,
+      };
+    });
 
   return {
     totalRegistrations, activeRegistrations, pausedRegistrations, emergencyEnabled,

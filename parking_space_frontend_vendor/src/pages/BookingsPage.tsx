@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm, Controller } from 'react-hook-form';
 import {
   CheckCircle2, XCircle, User, Ban, Pencil, Plus, Clock,
@@ -120,13 +120,6 @@ const toDateOnly = (iso: string) => {
 };
 
 const canCancel = (status: string) => ['CONFIRMED', 'PENDING_PAYMENT'].includes(status);
-const isActiveMonthly = (b: Booking) => {
-  if (b.bookingType !== 'MONTHLY') return false;
-  if (!['CONFIRMED', 'COMPLETED'].includes(b.status)) return false;
-  const now = Date.now();
-  return now >= new Date(b.startAt).getTime() && now <= new Date(b.endAt).getTime();
-};
-const isRevenue = (b: Booking) => ['CONFIRMED', 'COMPLETED'].includes(b.status);
 
 const BookingTypeToggle = ({
   value, onChange, monthlyAvailable,
@@ -742,9 +735,12 @@ const BookingsPageBody = () => {
   const [commFrom, setCommFrom] = useState('');
   const [commTo, setCommTo] = useState('');
 
+  // Paged + filtered on the server; headline stats come back with it.
   const { data: bookingsData, isLoading } = useQuery({
-    queryKey: ['vendor-bookings'],
-    queryFn: async () => (await api.get('/vendor/bookings')).data,
+    queryKey: ['vendor-bookings', { page, pageSize, plan: planFilter }],
+    queryFn: async () =>
+      (await api.get('/vendor/bookings', { params: { page: page + 1, pageSize, plan: planFilter } })).data,
+    placeholderData: keepPreviousData,
   });
 
   const { data: spacesData } = useQuery({
@@ -803,23 +799,16 @@ const BookingsPageBody = () => {
     (s: any) => s.approvalStatus === 'APPROVED',
   );
 
-  const bookings: Booking[] = bookingsData?.items ?? [];
+  const pagedBookings: Booking[] = bookingsData?.items ?? [];
+  const filteredTotal: number = bookingsData?.total ?? 0;
+  const stats = bookingsData?.stats;
 
-  const filtered = bookings.filter((b) =>
-    planFilter === 'ALL' ||
-    (planFilter === 'MONTHLY' && b.bookingType === 'MONTHLY') ||
-    (planFilter === 'HOURLY' && b.bookingType !== 'MONTHLY'),
-  );
-  const pagedBookings = filtered.slice(page * pageSize, (page + 1) * pageSize);
-
-  const monthlyCount = bookings.filter((b) => b.bookingType === 'MONTHLY').length;
-  const hourlyCount = bookings.length - monthlyCount;
-  const activeMonthly = bookings.filter(isActiveMonthly).length;
-  const revenueBookings = bookings.filter(isRevenue);
-  const totalRevenue = revenueBookings.reduce((sum, b) => sum + Number(b.totalAmount), 0);
-  const monthlyRevenue = revenueBookings
-    .filter((b) => b.bookingType === 'MONTHLY')
-    .reduce((sum, b) => sum + Number(b.totalAmount), 0);
+  const allCount: number = stats?.total ?? 0;
+  const monthlyCount: number = stats?.monthly ?? 0;
+  const hourlyCount: number = stats?.hourly ?? 0;
+  const activeMonthly: number = stats?.activeMonthly ?? 0;
+  const totalRevenue: number = stats?.totalRevenue ?? 0;
+  const monthlyRevenue: number = stats?.monthlyRevenue ?? 0;
 
   const columns: ColumnDef<Booking>[] = [
     { key: 'ref', header: 'Reference',
@@ -981,10 +970,10 @@ const BookingsPageBody = () => {
           }
         />
 
-        {!isLoading && bookings.length > 0 && (
+        {!isLoading && allCount > 0 && (
           <Grid container spacing={2} sx={{ mb: 2.5 }}>
             <Grid item xs={12} sm={6} lg={3}>
-              <StatCard label="Total Bookings" value={bookings.length}
+              <StatCard label="Total Bookings" value={allCount}
                 caption={`${hourlyCount} hourly · ${monthlyCount} monthly`}
                 icon={<CalendarCheck size={16} />} iconTone="primary" />
             </Grid>
@@ -1008,7 +997,7 @@ const BookingsPageBody = () => {
           </Grid>
         )}
 
-        {!isLoading && bookings.length > 0 && commissionData && (
+        {!isLoading && allCount > 0 && commissionData && (
           <DsCard sx={{ mb: 2.5 }}>
             <Stack direction="row" alignItems="flex-start" justifyContent="space-between" flexWrap="wrap" gap={1.5} sx={{ mb: 2 }}>
               <Stack direction="row" alignItems="center" spacing={1}>
@@ -1089,7 +1078,7 @@ const BookingsPageBody = () => {
           </DsCard>
         )}
 
-        {!isLoading && bookings.length > 0 && (
+        {!isLoading && allCount > 0 && (
           <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', mb: 2.5 }}>
             <Tabs
               value={planFilter}
@@ -1110,12 +1099,12 @@ const BookingsPageBody = () => {
             columns={columns}
             loading={isLoading}
             pagination={{
-              page, pageSize, total: filtered.length,
+              page, pageSize, total: filteredTotal,
               onPageChange: setPage,
               onPageSizeChange: (s) => { setPageSize(s); setPage(0); },
             }}
             emptyText={
-              bookings.length === 0 ? (
+              allCount === 0 ? (
                 <Stack alignItems="center" spacing={1.5} sx={{ py: 6 }}>
                   <Box sx={{
                     width: 56, height: 56, borderRadius: '50%',

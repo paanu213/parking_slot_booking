@@ -4,7 +4,7 @@ import { validate } from '../../middleware/validate.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { authLimiter, otpSendIpLimiter } from '../../middleware/rateLimit.js';
 import { loginSchema, registerSchema } from './auth.schema.js';
-import { login, logout, me, refresh, register, sendSession } from './auth.controller.js';
+import { login, logout, me, refresh, register, sendSession, session } from './auth.controller.js';
 import { prisma } from '../../lib/prisma.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { BadRequest, HttpError, Unauthorized } from '../../lib/http.js';
@@ -24,6 +24,7 @@ r.post('/login', authLimiter, validate(loginSchema), login);
 r.post('/refresh', refresh);
 r.post('/logout', logout);
 r.get('/me', requireAuth, me);
+r.get('/session', session);
 
 // Update own profile (name / phone)
 const updateMeSchema = z.object({

@@ -160,41 +160,6 @@ export const PackOfTwoVisual = () => (
   </div>
 );
 
-/** Gallery slide — where the two stickers go on a car (side-view illustration). */
-export const FrontBackVisual = () => (
-  <div className="relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-sky-50 to-white px-4">
-    <svg viewBox="0 0 400 170" className="w-full max-w-md" aria-hidden>
-      {/* road */}
-      <rect x="0" y="150" width="400" height="6" rx="3" fill="#cbd5e1" />
-      {/* body */}
-      <path d="M30 120 Q30 95 55 92 L110 88 L150 52 Q160 44 175 44 L265 44 Q282 44 292 54 L325 88 L360 94 Q378 98 378 118 L378 128 Q378 134 372 134 L36 134 Q30 134 30 128 Z" fill="#ffffff" stroke="#0f172a" strokeWidth="3" />
-      {/* windows */}
-      <path d="M122 88 L156 58 Q162 52 172 52 L212 52 L212 88 Z" fill="#bae6fd" stroke="#0f172a" strokeWidth="2" />
-      <path d="M220 52 L262 52 Q274 52 282 60 L310 88 L220 88 Z" fill="#bae6fd" stroke="#0f172a" strokeWidth="2" />
-      {/* lights */}
-      <rect x="32" y="104" width="14" height="8" rx="3" fill="#fde68a" />
-      <rect x="362" y="104" width="14" height="8" rx="3" fill="#f87171" />
-      {/* wheels */}
-      <circle cx="105" cy="136" r="20" fill="#0f172a" /><circle cx="105" cy="136" r="8" fill="#94a3b8" />
-      <circle cx="300" cy="136" r="20" fill="#0f172a" /><circle cx="300" cy="136" r="8" fill="#94a3b8" />
-      {/* sticker spots: front windshield + rear window */}
-      <rect x="134" y="66" width="18" height="18" rx="3" fill="#10b981" stroke="#fff" strokeWidth="2" />
-      <rect x="282" y="66" width="18" height="18" rx="3" fill="#10b981" stroke="#fff" strokeWidth="2" />
-    </svg>
-    <div className="mt-4 grid w-full max-w-md grid-cols-2 gap-3 text-center">
-      <div className="rounded-xl bg-white p-3 shadow ring-1 ring-slate-200">
-        <p className="text-xs font-bold uppercase tracking-wide text-emerald-600">Front</p>
-        <p className="text-xs text-slate-600">Windshield corner, seen when someone faces your car</p>
-      </div>
-      <div className="rounded-xl bg-white p-3 shadow ring-1 ring-slate-200">
-        <p className="text-xs font-bold uppercase tracking-wide text-emerald-600">Back</p>
-        <p className="text-xs text-slate-600">Rear window or bumper, seen from behind</p>
-      </div>
-    </div>
-    <p className="mt-3 text-[11px] text-slate-400">On a bike: one on the front visor, one at the back.</p>
-  </div>
-);
-
 /** Gallery slide — the real product photo, full frame. */
 export const ProductPhotoVisual = () => (
   <img

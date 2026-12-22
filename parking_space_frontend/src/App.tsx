@@ -47,7 +47,7 @@ const HydrateSession = () => {
   const setSession = useAuth((s) => s.setSession);
   useEffect(() => {
     api
-      .get('/auth/me')
+      .get('/auth/session') // one request: user, refreshed user, or null for guests
       .then((r) => setSession(r.data?.user ?? null))
       .catch(() => setSession(null));
   }, [setSession]);

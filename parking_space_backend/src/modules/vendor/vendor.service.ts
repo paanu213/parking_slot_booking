@@ -1,9 +1,12 @@
+import type { Prisma } from '@prisma/client';
 /**
  * Vendor service — business logic for the vendor portal: profile, locations,
  * slots, images, amenities, commission summary and direct (walk-in) bookings.
  * All persistence goes through Prisma; no HTTP concerns live here.
  */
 import { prisma } from '../../lib/prisma.js';
+import { pageMeta, readPage } from '../../lib/paginate.js';
+import { cachedRead } from '../../lib/readCache.js';
 import { DISPLAY_ID_PREFIX, nextDisplayId } from '../../lib/displayId.js';
 import { nextSlotCode } from '../../lib/slotCode.js';
 import { BadRequest, Conflict, Forbidden, NotFound } from '../../lib/http.js';
@@ -461,16 +464,85 @@ export const setLocationAmenities = async (
 };
 
 // ── Bookings & commission ─────────────────────────────────────────────────
-export const listBookings = async (userId: string) => {
-  const items = await prisma.booking.findMany({
-    where: { slot: { location: { vendor: { userId } } } },
-    include: { slot: { include: { location: true } }, user: { select: { fullName: true, email: true } } },
-    orderBy: { createdAt: 'desc' },
-  });
-  return { items };
+// Only what the bookings table shows: no full location rows repeated per booking.
+const vendorBookingInclude = {
+  slot: { select: { id: true, code: true, hourlyPrice: true, monthlyPrice: true, location: { select: { name: true } } } },
+  user: { select: { fullName: true, email: true } },
+} as const;
+
+/**
+ * Vendor bookings, paged on the server.
+ * `plan` narrows the rows (ALL | HOURLY | MONTHLY); the headline stats always
+ * cover all of the vendor's bookings and are computed by the database
+ * (counts + sums), so no request ever loads the vendor's whole history.
+ */
+export const listBookings = async (userId: string, q: { page?: unknown; pageSize?: unknown; plan?: unknown } = {}) => {
+  const { page, pageSize, skip, take } = readPage(q, 15);
+  const mine: Prisma.BookingWhereInput = { slot: { location: { vendor: { userId } } } };
+  const plan = String(q.plan ?? 'ALL').toUpperCase();
+  const where: Prisma.BookingWhereInput =
+    plan === 'MONTHLY' ? { ...mine, bookingType: 'MONTHLY' }
+    : plan === 'HOURLY' ? { ...mine, bookingType: { not: 'MONTHLY' } }
+    : mine;
+
+  const revenueStatuses: Prisma.BookingWhereInput = { status: { in: ['CONFIRMED', 'COMPLETED'] } };
+  const now = new Date();
+
+  // "Today" in India time, whatever timezone the server runs in.
+  const IST_MS = 5.5 * 60 * 60 * 1000;
+  const istMidnight = Math.floor((now.getTime() + IST_MS) / 86_400_000) * 86_400_000 - IST_MS;
+  const today = { gte: new Date(istMidnight), lte: new Date(istMidnight + 86_400_000 - 1) };
+  const [items, total, all, monthly, activeMonthly, revenue, monthlyRevenue, confirmedRevenue, todayRows, reserved] = await Promise.all([
+    prisma.booking.findMany({ where, include: vendorBookingInclude, orderBy: { createdAt: 'desc' }, skip, take }),
+    prisma.booking.count({ where }),
+    prisma.booking.count({ where: mine }),
+    prisma.booking.count({ where: { ...mine, bookingType: 'MONTHLY' } }),
+    prisma.booking.count({
+      where: { ...mine, ...revenueStatuses, bookingType: 'MONTHLY', startAt: { lte: now }, endAt: { gte: now } },
+    }),
+    prisma.booking.aggregate({ where: { ...mine, ...revenueStatuses }, _sum: { totalAmount: true } }),
+    prisma.booking.aggregate({ where: { ...mine, ...revenueStatuses, bookingType: 'MONTHLY' }, _sum: { totalAmount: true } }),
+    // Dashboard numbers
+    prisma.booking.aggregate({ where: { ...mine, status: 'CONFIRMED' }, _sum: { totalAmount: true }, _count: { _all: true } }),
+    prisma.booking.findMany({
+      where: { ...mine, createdAt: { gte: today.gte, lte: today.lte } },
+      select: { status: true, totalAmount: true },
+    }),
+    // Slots occupied right now (bounded by the vendor's slot count).
+    prisma.booking.findMany({
+      where: { ...mine, status: 'CONFIRMED', startAt: { lte: now }, endAt: { gte: now } },
+      select: { slotId: true },
+      distinct: ['slotId'],
+    }),
+  ]);
+
+  return {
+    items,
+    ...pageMeta(total, page, pageSize),
+    stats: {
+      total:          all,
+      monthly,
+      hourly:         all - monthly,
+      activeMonthly,
+      totalRevenue:   Number(revenue._sum.totalAmount ?? 0),
+      monthlyRevenue: Number(monthlyRevenue._sum.totalAmount ?? 0),
+      confirmedRevenue: Number(confirmedRevenue._sum.totalAmount ?? 0),
+      confirmedCount: confirmedRevenue._count._all,
+      todayCount:     todayRows.length,
+      todayRevenue:   todayRows.filter((b) => b.status === 'CONFIRMED').reduce((sum, b) => sum + Number(b.totalAmount), 0),
+      reservedSlotIds: reserved.map((r) => r.slotId),
+    },
+  };
 };
 
-export const commissionSummary = async (
+export const commissionSummary = (userId: string, period?: string, from?: string, to?: string) =>
+  cachedRead(
+    `commission:vendor:${userId}:${period}:${from}:${to}`,
+    () => runCommissionSummary(userId, period, from, to),
+    30_000,
+  );
+
+const runCommissionSummary = async (
   userId: string,
   period?: string,
   from?: string,

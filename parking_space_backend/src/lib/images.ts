@@ -4,7 +4,15 @@ import type SharpType from 'sharp';
 // binary ever fails to load on the host (e.g. Node too old for the installed
 // version), only image uploads fail, not the whole API.
 let sharpPromise: Promise<typeof SharpType> | null = null;
-const loadSharp = () => (sharpPromise ??= import('sharp').then((m) => m.default));
+const loadSharp = () => (sharpPromise ??= import('sharp').then((m) => {
+  // Shared hosting: by default sharp uses every CPU core for each image and
+  // keeps a large decode cache, which spikes CPU to 100% during uploads. One
+  // thread and no cache keeps an upload a slightly slower background task
+  // instead of starving every other request.
+  m.default.concurrency(1);
+  m.default.cache(false);
+  return m.default;
+}));
 import { nanoid } from 'nanoid';
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { env } from '../config/env.js';
@@ -38,6 +46,9 @@ const upload = async (key: string, body: Buffer, contentType: string): Promise<s
     Key:         key,
     Body:        body,
     ContentType: contentType,
+    // Every key is unique (nanoid), so a stored file never changes: let
+    // browsers and Cloudflare cache it for a year instead of re-downloading.
+    CacheControl: 'public, max-age=31536000, immutable',
   }));
   return `${env.R2_PUBLIC_URL}/${key}`;
 };
@@ -112,10 +123,17 @@ export const storeDocumentBuffer = async (
 };
 
 // ── Delete helpers — extract R2 key from the public URL and delete ────────────
+// Accepts URLs on the current public domain AND older rows saved under the
+// bucket's r2.dev address, so moving R2_PUBLIC_URL to a custom domain
+// (media.autosahay.com) never orphans files uploaded before the switch.
 const urlToKey = (url: string): string | null => {
   const prefix = `${env.R2_PUBLIC_URL}/`;
-  if (!url.startsWith(prefix)) return null;
-  return url.slice(prefix.length);
+  if (url.startsWith(prefix)) return url.slice(prefix.length);
+  try {
+    const u = new URL(url);
+    if (u.hostname.endsWith('.r2.dev')) return decodeURIComponent(u.pathname.replace(/^\/+/, '')) || null;
+  } catch { /* not a URL */ }
+  return null;
 };
 
 export const deleteImageByUrl = async (url: string): Promise<void> => {

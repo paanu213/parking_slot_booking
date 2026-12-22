@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import {
   Car, CheckCircle2, Clock, MapPin, Receipt, RotateCcw, XCircle,
 } from 'lucide-react';
@@ -68,7 +68,15 @@ const SERVICE: Record<ServiceType, { label: string; icon: typeof MapPin; cls: st
   OTHER:                 { label: 'Other',         icon: Receipt, cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200' },
 };
 
-const FILTERS: { key: 'ALL' | ServiceType; label: string }[] = [
+interface TransactionsPage {
+  items: Transaction[];
+  page: number;
+  pageCount: number;
+  total: number;
+  counts: Record<'ALL' | 'SPACE_BOOKING' | 'QR_CODE_REGISTRATION', number>;
+}
+
+const FILTERS: { key: 'ALL' | 'SPACE_BOOKING' | 'QR_CODE_REGISTRATION'; label: string }[] = [
   { key: 'ALL', label: 'All' },
   { key: 'SPACE_BOOKING', label: 'Space bookings' },
   { key: 'QR_CODE_REGISTRATION', label: 'QR sticker orders' },
@@ -80,18 +88,23 @@ const fmtDateTime = (d: string) =>
   new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export const TransactionsPage = () => {
-  const [filter, setFilter] = useState<'ALL' | ServiceType>('ALL');
+  const [filter, setFilter] = useState<'ALL' | 'SPACE_BOOKING' | 'QR_CODE_REGISTRATION'>('ALL');
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['my-transactions'],
-    queryFn: async () => (await api.get<{ items: Transaction[] }>('/customer/me/transactions')).data,
+  // 15 at a time, filtered on the server; "Show more" loads the next page.
+  const { data, isLoading, isError, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ['my-transactions', filter],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }) =>
+      (await api.get<TransactionsPage>('/customer/me/transactions', {
+        params: { page: pageParam, pageSize: 15, type: filter },
+      })).data,
+    getNextPageParam: (last) => (last.page < last.pageCount ? last.page + 1 : undefined),
+    placeholderData: keepPreviousData,
   });
 
-  const items = data?.items ?? [];
-  const filtered = useMemo(
-    () => (filter === 'ALL' ? items : items.filter((t) => t.serviceType === filter)),
-    [items, filter],
-  );
+  const filtered = useMemo(() => data?.pages.flatMap((pg) => pg.items) ?? [], [data]);
+  const counts = data?.pages[0]?.counts ?? { ALL: 0, SPACE_BOOKING: 0, QR_CODE_REGISTRATION: 0 };
+  const items = { length: counts.ALL }; // "has any transactions at all"
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
@@ -113,7 +126,7 @@ export const TransactionsPage = () => {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
               }`}
             >
-              {f.label} · {f.key === 'ALL' ? items.length : items.filter((t) => t.serviceType === f.key).length}
+              {f.label} · {counts[f.key]}
             </button>
           ))}
         </div>
@@ -145,7 +158,19 @@ export const TransactionsPage = () => {
             </p>
           </div>
         ) : (
-          filtered.map((t) => <TransactionRow key={t.id} t={t} />)
+          <>
+            {filtered.map((t) => <TransactionRow key={t.id} t={t} />)}
+            {hasNextPage && (
+              <button
+                type="button"
+                onClick={() => fetchNextPage()}
+                disabled={isFetchingNextPage}
+                className="btn-ghost w-full justify-center border border-slate-200 dark:border-slate-700"
+              >
+                {isFetchingNextPage ? 'Loading…' : 'Show more'}
+              </button>
+            )}
+          </>
         )}
       </div>
     </main>

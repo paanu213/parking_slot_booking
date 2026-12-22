@@ -2,6 +2,7 @@ import type { CookieOptions, RequestHandler, Response } from 'express';
 import { env } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
 import { Unauthorized } from '../../lib/http.js';
+import { verifyAccessToken } from '../../lib/jwt.js';
 import { issueTokens, loginUser, refreshSession, registerUser, revokeRefreshToken } from './auth.service.js';
 import { toUserDTO, userDtoSelect } from './auth.dto.js';
 
@@ -85,6 +86,42 @@ export const refresh: RequestHandler = async (req, res, next) => {
   } catch (e) {
     // If refresh failed, clear stale cookies so the client doesn't keep retrying with them.
     clearAuthCookies(res);
+    next(e);
+  }
+};
+
+/**
+ * App start-up: "who is signed in?" in ONE request, always 200.
+ *  - valid access cookie   -> the user (one indexed read)
+ *  - only a refresh cookie -> refresh in place, set new cookies, the user
+ *  - no cookies (guests)   -> { user: null } with no database work at all
+ * Replaces the old /me (401) -> /refresh (401) chain that cost every guest
+ * page load three requests. Lives under /api/auth so the refresh cookie
+ * (path=/api/auth) is sent with it.
+ */
+export const session: RequestHandler = async (req, res, next) => {
+  try {
+    const access = req.cookies?.access_token as string | undefined;
+    if (access) {
+      try {
+        const payload = verifyAccessToken(access);
+        const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: { ...userDtoSelect, status: true } });
+        if (user && user.status === 'ACTIVE') return res.json({ user: toUserDTO(user) });
+      } catch { /* expired or invalid: fall through to the refresh cookie */ }
+    }
+
+    const rt = req.cookies?.refresh_token as string | undefined;
+    if (!rt) return res.json({ user: null });
+
+    try {
+      const { accessToken, refreshToken, user } = await refreshSession(rt);
+      setAuthCookies(res, accessToken, refreshToken);
+      return res.json({ user: toUserDTO(await enrichedUser(user.id)) });
+    } catch {
+      clearAuthCookies(res);
+      return res.json({ user: null });
+    }
+  } catch (e) {
     next(e);
   }
 };
