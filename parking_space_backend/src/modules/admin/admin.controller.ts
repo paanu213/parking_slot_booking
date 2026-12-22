@@ -3,10 +3,12 @@ import * as service from './admin.service.js';
 import type {
   UpdateVendorInput,
   VendorLeadStatusInput,
+  EditVendorLeadInput,
   CreateVendorInput,
   UpdateSpaceInput,
   CreateLocationInput,
   AdminSlotInput,
+  AdminBulkSlotInput,
   UpdateSlotInput,
   RefundInput,
   AdminEditGuestInput,
@@ -42,7 +44,13 @@ export const getStats: RequestHandler = async (req, res, next) => {
 // ── Vendors ─────────────────────────────────────────────────────────────────
 export const listVendors: RequestHandler = async (req, res, next) => {
   try {
-    res.json(await service.listVendors(req.query.status as string | undefined));
+    res.json(
+      await service.listVendors(
+        req.query.status as string | undefined,
+        req.query,
+        req.query.search as string | undefined,
+      ),
+    );
   } catch (e) {
     next(e);
   }
@@ -120,9 +128,13 @@ export const rejectAadhaar: RequestHandler = async (req, res, next) => {
 // ── Vendor leads ────────────────────────────────────────────────────────────
 export const listVendorLeads: RequestHandler = async (req, res, next) => {
   try {
+    const page     = Math.max(1, Number(req.query.page)     || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize) || 15));
     res.json(await service.listVendorLeads(
       req.query.status as string | undefined,
-      req.query.type as string | undefined,
+      req.query.type   as string | undefined,
+      page,
+      pageSize,
     ));
   } catch (e) {
     next(e);
@@ -131,8 +143,16 @@ export const listVendorLeads: RequestHandler = async (req, res, next) => {
 
 export const updateVendorLead: RequestHandler = async (req, res, next) => {
   try {
-    const { status } = req.body as VendorLeadStatusInput;
-    res.json(await service.updateVendorLead(req.params.id, req.user!.sub, status));
+    const { status, rejectionNote } = req.body as VendorLeadStatusInput;
+    res.json(await service.updateVendorLead(req.params.id, req.user!.sub, status, rejectionNote));
+  } catch (e) {
+    next(e);
+  }
+};
+
+export const editVendorLead: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.editVendorLead(req.params.id, req.user!.sub, req.body as EditVendorLeadInput));
   } catch (e) {
     next(e);
   }
@@ -184,6 +204,9 @@ export const listSpaces: RequestHandler = async (req, res, next) => {
     res.json(await service.listSpaces(
       req.query.status   as string | undefined,
       req.query.vendorId as string | undefined,
+      req.query.q        as string | undefined,
+      req.query.page     as string | undefined,
+      req.query.pageSize as string | undefined,
     ));
   } catch (e) {
     next(e);
@@ -261,6 +284,14 @@ export const setLocationAmenities: RequestHandler = async (req, res, next) => {
 export const createSlot: RequestHandler = async (req, res, next) => {
   try {
     res.status(201).json(await service.createSlot(req.params.id, req.body as AdminSlotInput));
+  } catch (e) {
+    next(e);
+  }
+};
+
+export const createBulkSlots: RequestHandler = async (req, res, next) => {
+  try {
+    res.status(201).json(await service.createBulkSlots(req.params.id, req.body as AdminBulkSlotInput));
   } catch (e) {
     next(e);
   }
@@ -510,13 +541,29 @@ export const commissionSummary: RequestHandler = async (req, res, next) => {
   }
 };
 
+export const commissionByVendor: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await service.commissionByVendor(
+      req.query.period   as string | undefined,
+      req.query.from     as string | undefined,
+      req.query.to       as string | undefined,
+      req.query.page     as string | undefined,
+      req.query.pageSize as string | undefined,
+    ));
+  } catch (e) {
+    next(e);
+  }
+};
+
 export const commissionBookings: RequestHandler = async (req, res, next) => {
   try {
     res.json(await service.commissionBookings(
-      req.query.period as string | undefined,
-      req.query.from   as string | undefined,
-      req.query.to     as string | undefined,
-      req.query.status as string | undefined,
+      req.query.period   as string | undefined,
+      req.query.from     as string | undefined,
+      req.query.to       as string | undefined,
+      req.query.status   as string | undefined,
+      req.query.page     as string | undefined,
+      req.query.pageSize as string | undefined,
     ));
   } catch (e) {
     next(e);
@@ -616,7 +663,9 @@ export const updateQrVehicleContact: RequestHandler = async (req, res, next) => 
 
 export const listQrCalls: RequestHandler = async (req, res, next) => {
   try {
-    res.json(await service.listQrCalls(req.query.status as string | undefined));
+    const page = Number(req.query.page) || 1;
+    const pageSize = Math.min(100, Number(req.query.pageSize) || 15);
+    res.json(await service.listQrCalls(req.query.status as string | undefined, page, pageSize));
   } catch (e) { next(e); }
 };
 
@@ -633,9 +682,11 @@ export const revealQrCallerNumber: RequestHandler = async (req, res, next) => {
   } catch (e) { next(e); }
 };
 
-export const listQrBlockedNumbers: RequestHandler = async (_req, res, next) => {
+export const listQrBlockedNumbers: RequestHandler = async (req, res, next) => {
   try {
-    res.json(await service.listQrBlockedNumbers());
+    const page = Number(req.query.page) || 1;
+    const pageSize = Math.min(100, Number(req.query.pageSize) || 15);
+    res.json(await service.listQrBlockedNumbers(page, pageSize));
   } catch (e) { next(e); }
 };
 
@@ -686,9 +737,13 @@ export const adminUpdateQrOrderDetails: RequestHandler = async (req, res, next) 
 
 export const listQrPayments: RequestHandler = async (req, res, next) => {
   try {
+    const page = Number(req.query.page) || 1;
+    const pageSize = Math.min(100, Number(req.query.pageSize) || 15);
     res.json(await service.listQrPayments(
       req.query.status as string | undefined,
       req.query.q as string | undefined,
+      page,
+      pageSize,
     ));
   } catch (e) { next(e); }
 };
@@ -836,5 +891,24 @@ export const listAuditLogs: RequestHandler = async (req, res, next) => {
 export const listAuditLogEntities: RequestHandler = async (_req, res, next) => {
   try {
     res.json(await service.listAuditLogEntities());
+  } catch (e) { next(e); }
+};
+
+export const adminCreateDirectBooking: RequestHandler = async (req, res, next) => {
+  try {
+    const b = req.body;
+    res.status(201).json(await service.adminCreateDirectBooking({
+      slotId:             b.slotId,
+      guestName:          b.guestName,
+      guestEmail:         b.guestEmail,
+      guestPhone:         b.guestPhone,
+      guestVehicleNumber: b.guestVehicleNumber,
+      guestVehicleModel:  b.guestVehicleModel,
+      bookingType:        b.bookingType ?? 'HOURLY',
+      startAt:            new Date(b.startAt),
+      endAt:              b.endAt ? new Date(b.endAt) : undefined,
+      totalAmount:        b.totalAmount ? Number(b.totalAmount) : undefined,
+      paymentMethod:      b.paymentMethod,
+    }));
   } catch (e) { next(e); }
 };

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, Building2, Mail, Phone, MapPin, ShieldCheck,
@@ -7,12 +7,21 @@ import {
   CheckCircle2, Clock, XCircle, Pencil, ChevronDown, ChevronUp,
   Bike, Car, Truck, ToggleLeft, ToggleRight, Sparkles, Save, X, Percent,
   UserPlus, Upload, ExternalLink,
+  LayoutGrid, ParkingSquare, Receipt,
 } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton, StatCard, StatusChip,
+  Modal, FormRow, TextField, DataTable,
+  Stack, Box, Typography, Grid, Tabs, Tab,
+  type ColumnDef,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { KebabMenu, MenuItem } from '@/components/KebabMenu';
 import { EditSpaceSlideOver } from '@/components/EditSpaceSlideOver';
 import { PendingChanges } from '@/components/PendingChanges';
 import { VendorProfileChanges } from '@/components/VendorProfileChanges';
+import { KycSection } from '@/components/KycSection';
 import { AmenityIcon } from '@ps/ui';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -63,6 +72,15 @@ const fmtDate = (d?: string | null) =>
 
 const fmtINR = (n?: number | null) =>
   `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
+
+// ── Tabs ───────────────────────────────────────────────────────────────────────
+type TabKey = 'overview' | 'spaces' | 'bookings' | 'commission';
+const TABS: { key: TabKey; label: string; icon: typeof LayoutGrid }[] = [
+  { key: 'overview',   label: 'Overview',   icon: LayoutGrid },
+  { key: 'spaces',     label: 'Spaces',     icon: ParkingSquare },
+  { key: 'bookings',   label: 'Bookings',   icon: Receipt },
+  { key: 'commission', label: 'Commission', icon: Percent },
+];
 
 // ── Commission date-range filter ───────────────────────────────────────────────
 type CommissionPeriod = 'day' | 'month' | 'year' | 'fy' | 'custom';
@@ -121,7 +139,13 @@ const SlotRow = ({
 }: {
   slot: any;
   onToggleStatus: () => void;
-  onSaveEdit: (code: string, hourlyPrice: string, monthlyPrice: string, vehicleType: string) => void;
+  onSaveEdit: (
+    code: string,
+    hourlyPrice: string,
+    dailyPrice: string,
+    monthlyPrice: string,
+    vehicleType: string,
+  ) => void;
   onViewBookings: () => void;
   isToggling: boolean;
   isSaving: boolean;
@@ -129,18 +153,20 @@ const SlotRow = ({
   const [editing, setEditing]         = useState(false);
   const [code, setCode]               = useState(slot.code);
   const [price, setPrice]             = useState(String(slot.hourlyPrice ?? ''));
+  const [daily, setDaily]             = useState(slot.dailyPrice   != null ? String(slot.dailyPrice)   : '');
   const [monthly, setMonthly]         = useState(slot.monthlyPrice != null ? String(slot.monthlyPrice) : '');
   const [vehicleType, setVehicleType] = useState(normalizeVT(slot.vehicleType));
   const vt = VT_MAP[slot.vehicleType] ?? { Icon: Car, label: slot.vehicleType };
 
   const handleSave = () => {
-    onSaveEdit(code.trim(), price, monthly, vehicleType);
+    onSaveEdit(code.trim(), price, daily, monthly, vehicleType);
     setEditing(false);
   };
 
   const handleCancel = () => {
     setCode(slot.code);
     setPrice(String(slot.hourlyPrice ?? ''));
+    setDaily(slot.dailyPrice     != null ? String(slot.dailyPrice)   : '');
     setMonthly(slot.monthlyPrice != null ? String(slot.monthlyPrice) : '');
     setVehicleType(normalizeVT(slot.vehicleType));
     setEditing(false);
@@ -156,6 +182,9 @@ const SlotRow = ({
           <p className="text-sm font-semibold font-mono">{slot.code}</p>
           <p className="text-xs text-slate-400">
             {vt.label} · ₹{Number(slot.hourlyPrice ?? 0).toLocaleString('en-IN')}/hr
+            {slot.dailyPrice   != null && Number(slot.dailyPrice)   > 0 && (
+              <> · ₹{Number(slot.dailyPrice).toLocaleString('en-IN')}/day</>
+            )}
             {slot.monthlyPrice != null && Number(slot.monthlyPrice) > 0 && (
               <> · ₹{Number(slot.monthlyPrice).toLocaleString('en-IN')}/mo</>
             )}
@@ -228,11 +257,20 @@ const SlotRow = ({
               <label className="mb-1 block text-xs text-slate-500">Slot Code</label>
               <input className="input w-full text-sm" value={code} onChange={(e) => setCode(e.target.value)} />
             </div>
-            <div className="w-28">
-              <label className="mb-1 block text-xs text-slate-500">Price / hr (₹)</label>
+            <div className="w-24">
+              <label className="mb-1 block text-xs text-slate-500">Hourly (₹)</label>
               <input type="number" min="0" className="input w-full text-sm" value={price} onChange={(e) => setPrice(e.target.value)} />
             </div>
-            <div className="w-32">
+            <div className="w-28">
+              <label className="mb-1 block text-xs text-slate-500">Daily (₹)</label>
+              <input
+                type="number" min="0" placeholder="Optional"
+                className="input w-full text-sm"
+                value={daily}
+                onChange={(e) => setDaily(e.target.value)}
+              />
+            </div>
+            <div className="w-28">
               <label className="mb-1 block text-xs text-slate-500">Monthly (₹)</label>
               <input
                 type="number" min="0" placeholder="Optional"
@@ -241,13 +279,20 @@ const SlotRow = ({
                 onChange={(e) => setMonthly(e.target.value)}
               />
             </div>
-            <button className="btn-primary text-xs disabled:opacity-50" disabled={isSaving} onClick={handleSave}>
+            <button
+              className="btn-primary text-xs disabled:opacity-50"
+              // Hourly is required by the backend (`.positive()`). Disable
+              // Save when code or hourly is empty — prevents an invalid
+              // zero-hourly submission that would 400 silently.
+              disabled={isSaving || code.trim() === '' || price.trim() === '' || Number(price) <= 0}
+              onClick={handleSave}
+            >
               {isSaving ? 'Saving…' : 'Save'}
             </button>
             <button className="btn-ghost text-xs" onClick={handleCancel}>Cancel</button>
           </div>
           <p className="mt-1 text-[10px] text-slate-400">
-            Monthly = 30-day subscription pass. Leave blank to disable monthly bookings for this slot.
+            Hourly is required. Daily = 24-hour pass, Monthly = 30-day subscription — leave either blank to disable that tier for this slot.
           </p>
         </div>
       )}
@@ -295,7 +340,16 @@ const SpaceCard = ({
   const allAmenities: any[] = amenityListData?.items ?? [];
 
   // ── Mutations (scoped to a single space) ─────────────────────────────────
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['vendor-details'] });
+  // Prefix invalidation (no id in the key): URL params are display IDs like
+  // `SP0018` / `VN0012`, so a cache entry could be keyed by either the
+  // display ID or the CUID. Exact-key invalidation misses one of them and
+  // the view keeps showing stale data until a manual refresh.
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['vendor-details'] });
+    qc.invalidateQueries({ queryKey: ['space-details'] });
+    qc.invalidateQueries({ queryKey: ['admin-space'] });
+    qc.invalidateQueries({ queryKey: ['admin-spaces'] });
+  };
 
   const approve = useMutation({
     mutationFn: () => api.post(`/admin/spaces/${space.id}/approve`),
@@ -319,27 +373,33 @@ const SpaceCard = ({
     onSuccess: invalidate,
   });
   const updateSlot = useMutation({
-    mutationFn: ({ id, code, hourlyPrice, monthlyPrice, vehicleType }: {
+    mutationFn: ({ id, code, hourlyPrice, dailyPrice, monthlyPrice, vehicleType }: {
       id: string; code: string; hourlyPrice: number;
+      dailyPrice: number | null;
       monthlyPrice: number | null; vehicleType: string;
-    }) => api.patch(`/admin/slots/${id}`, { code, hourlyPrice, monthlyPrice, vehicleType }),
+    }) => api.patch(`/admin/slots/${id}`, { code, hourlyPrice, dailyPrice, monthlyPrice, vehicleType }),
     onSuccess: invalidate,
   });
-  // Add a slot directly (admin action — no approval step).
-  const [newSlot, setNewSlot] = useState({ code: '', vehicleType: 'FOUR_WHEELER', hourlyPrice: '', monthlyPrice: '' });
+  // Add a slot directly (admin action — no approval step). Slot code is
+  // generated server-side (`S01`, `S02`, …) based on the location, so the
+  // payload intentionally omits `code`.
+  const [newSlot, setNewSlot] = useState({
+    vehicleType: 'FOUR_WHEELER', hourlyPrice: '', dailyPrice: '', monthlyPrice: '',
+  });
   const addSlot = useMutation({
     mutationFn: () => {
+      const dp = newSlot.dailyPrice.trim();
       const mp = newSlot.monthlyPrice.trim();
       return api.post(`/admin/locations/${space.id}/slots`, {
-        code:        newSlot.code.trim(),
         vehicleType: newSlot.vehicleType,
         hourlyPrice: Number(newSlot.hourlyPrice),
+        ...(dp !== '' && Number(dp) > 0 ? { dailyPrice:   Number(dp) } : {}),
         ...(mp !== '' && Number(mp) > 0 ? { monthlyPrice: Number(mp) } : {}),
       });
     },
     onSuccess: () => {
       invalidate();
-      setNewSlot({ code: '', vehicleType: 'FOUR_WHEELER', hourlyPrice: '', monthlyPrice: '' });
+      setNewSlot({ vehicleType: 'FOUR_WHEELER', hourlyPrice: '', dailyPrice: '', monthlyPrice: '' });
     },
   });
   const saveAmenities = useMutation({
@@ -377,6 +437,11 @@ const SpaceCard = ({
         {/* Info */}
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
+            {space.displayId && (
+              <span className="rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wide text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-300">
+                {space.displayId}
+              </span>
+            )}
             <h3 className="font-semibold">{space.name}</h3>
             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${meta.cls}`}>
               <StatusIcon className="h-3 w-3" /> {meta.label}
@@ -395,7 +460,7 @@ const SpaceCard = ({
 
           <p className="inline-flex items-center gap-1 text-xs text-slate-500">
             <MapPin className="h-3 w-3" />
-            {space.addressLine}, {space.city}, {space.state}
+            {[space.addressLine, space.area, space.city, space.state, space.pincode].filter(Boolean).join(', ')}
           </p>
           <p className="text-xs text-slate-400">
             <Layers className="mr-1 inline h-3 w-3" />
@@ -472,11 +537,6 @@ const SpaceCard = ({
               : <ChevronDown className="h-3.5 w-3.5" />}
           </button>
 
-          <button onClick={() => onEdit(space)} className="btn-ghost text-xs">
-            <Pencil className="mr-1 h-3 w-3" />
-            Edit
-          </button>
-
           <KebabMenu>
             {isApproved && (
               <MenuItem
@@ -493,19 +553,37 @@ const SpaceCard = ({
       {/* Change comparison — shown whenever the space has pending vendor edits */}
       {hasPendingEdits && <PendingChanges space={space} />}
 
-      {/* Full details panel — everything captured for this space */}
+      {/* Details expander — identity + address + location + description +
+          photos. Amenities live in their own expander below (no duplicate
+          listing here). The Edit button opens the full slide-over scoped
+          to exactly these fields (name, description, address parts,
+          landmark), so the admin can edit what they see in one place. */}
       {detailsExpanded && (
         <div className="border-t border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/40">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Space details
+            </p>
+            <button
+              onClick={() => onEdit(space)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400"
+            >
+              <Pencil className="h-3 w-3" /> Edit details
+            </button>
+          </div>
+
           <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-            <SpaceField label="Name" value={space.name} />
-            <SpaceField label="Status" value={space.approvalStatus} />
-            <SpaceField label="Address" value={space.addressLine} full />
-            <SpaceField label="Landmark" value={space.landmark} full />
-            <SpaceField label="Area" value={space.area} />
-            <SpaceField label="City" value={space.city} />
-            <SpaceField label="District" value={space.district} />
-            <SpaceField label="State" value={space.state} />
-            <SpaceField label="Pincode" value={space.pincode} />
+            <SpaceField
+              full
+              label="Address"
+              value={
+                [space.addressLine, space.area, space.city, space.district, space.state, space.pincode]
+                  .map((p) => (typeof p === 'string' ? p.trim() : p))
+                  .filter(Boolean)
+                  .join(', ') || '-'
+              }
+            />
+            {space.landmark && <SpaceField label="Landmark" value={space.landmark} full />}
             {space.latitude != null && space.longitude != null && (
               <SpaceField
                 full
@@ -526,55 +604,43 @@ const SpaceCard = ({
                 }
               />
             )}
-            <SpaceField label="Active" value={space.isActive ? 'Yes' : 'No'} />
-            <SpaceField label="Description" value={space.description} full />
-            {(space.amenities?.length ?? 0) > 0 && (
-              <SpaceField
-                full
-                label="Amenities"
-                value={
-                  <span className="flex flex-wrap gap-1.5">
-                    {space.amenities.map((a: any) => (
-                      <span key={a.amenity?.id ?? a.amenityId}
-                            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {a.amenity?.icon} {a.amenity?.name}
-                      </span>
-                    ))}
-                  </span>
-                }
-              />
-            )}
+            {space.description && <SpaceField label="Description" value={space.description} full />}
           </dl>
 
-          {/* Photos */}
-          <p className="mb-2 mt-3 text-xs font-semibold text-slate-600 dark:text-slate-400">
-            Photos ({space.images?.length ?? 0})
-          </p>
-          {(space.images?.length ?? 0) === 0 ? (
-            <p className="text-xs text-slate-400">No photos uploaded.</p>
-          ) : (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-              {space.images.map((img: any) => (
-                <a key={img.id} href={img.url} target="_blank" rel="noreferrer"
-                   className="aspect-video overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
-                  <img src={img.url} alt="" loading="lazy" className="h-full w-full object-cover" />
-                </a>
-              ))}
-            </div>
-          )}
+          {/* Photos — part of the space's identity, grouped under Details. */}
+          <div className="mt-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Photos ({space.images?.length ?? 0})
+            </p>
+            {(space.images?.length ?? 0) === 0 ? (
+              <p className="text-xs text-slate-400">No photos uploaded.</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+                {space.images.map((img: any) => (
+                  <a key={img.id} href={img.url} target="_blank" rel="noreferrer"
+                     className="aspect-video overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+                    <img src={img.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
 
           {hasPendingEdits && (
             <p className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700 dark:border-blue-800/40 dark:bg-blue-900/20 dark:text-blue-300">
-              This space has vendor edits awaiting review, use Approve Changes / Reject Changes above. To modify it yourself, use Edit.
+              Vendor edits are waiting for your review above. Use Approve Changes / Reject Changes, or click Edit details to override them yourself.
             </p>
           )}
         </div>
       )}
 
-      {/* Slot management panel */}
+      {/* Slot management panel. Each row edits its own slot inline via
+          SlotRow; a dashed add-row at the bottom creates new slots. Slot
+          code is auto-generated server-side, so the form only asks for
+          vehicle type + prices. */}
       {slotsExpanded && (
         <div className="border-t border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/40">
-          <p className="mb-3 text-xs font-semibold text-slate-600 dark:text-slate-400">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Slots ({space.slots?.length ?? 0})
           </p>
           <div className="space-y-2">
@@ -593,12 +659,14 @@ const SpaceCard = ({
                     status: slot.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
                   })
                 }
-                onSaveEdit={(code, hourlyPrice, monthlyPrice, vehicleType) => {
+                onSaveEdit={(code, hourlyPrice, dailyPrice, monthlyPrice, vehicleType) => {
+                  const dp = dailyPrice.trim();
                   const mp = monthlyPrice.trim();
                   updateSlot.mutate({
                     id: slot.id,
                     code,
                     hourlyPrice: Number(hourlyPrice),
+                    dailyPrice:   dp === '' ? null : Number(dp),
                     monthlyPrice: mp === '' ? null : Number(mp),
                     vehicleType,
                   });
@@ -607,12 +675,13 @@ const SpaceCard = ({
             ))}
           </div>
 
-          {/* Add a slot directly (no approval needed) */}
+          {/* Add a slot directly (no approval needed). Code is assigned
+              server-side (`S01`, `S02`, …) so the admin no longer types it. */}
           <div className="mt-3 rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-700">
-            <p className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-400">Add New Slot</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Add New Slot
+            </p>
             <div className="grid gap-2 sm:grid-cols-5">
-              <input className="input text-sm" placeholder="Code (A1)" value={newSlot.code}
-                     onChange={(e) => setNewSlot((s) => ({ ...s, code: e.target.value }))} />
               <select className="input text-sm" value={newSlot.vehicleType}
                       onChange={(e) => setNewSlot((s) => ({ ...s, vehicleType: e.target.value }))}>
                 <option value="TWO_WHEELER">2-Wheeler</option>
@@ -621,16 +690,18 @@ const SpaceCard = ({
               </select>
               <input className="input text-sm" type="number" min="0" placeholder="Hourly ₹" value={newSlot.hourlyPrice}
                      onChange={(e) => setNewSlot((s) => ({ ...s, hourlyPrice: e.target.value }))} />
+              <input className="input text-sm" type="number" min="0" placeholder="Daily ₹ (optional)" value={newSlot.dailyPrice}
+                     onChange={(e) => setNewSlot((s) => ({ ...s, dailyPrice: e.target.value }))} />
               <input className="input text-sm" type="number" min="0" placeholder="Monthly ₹ (optional)" value={newSlot.monthlyPrice}
                      onChange={(e) => setNewSlot((s) => ({ ...s, monthlyPrice: e.target.value }))} />
               <button className="btn-primary text-sm"
-                      disabled={addSlot.isPending || !newSlot.code.trim() || newSlot.hourlyPrice.trim() === ''}
+                      disabled={addSlot.isPending || newSlot.hourlyPrice.trim() === ''}
                       onClick={() => addSlot.mutate()}>
                 {addSlot.isPending ? 'Adding…' : '+ Add Slot'}
               </button>
             </div>
-            {addSlot.isError && <p className="mt-1 text-xs text-red-500">Could not add slot. Check the code isn’t a duplicate.</p>}
-            <p className="mt-1 text-[10px] text-slate-400">Added directly, no separate approval.</p>
+            {addSlot.isError && <p className="mt-1 text-xs text-red-500">Could not add slot. Please try again.</p>}
+            <p className="mt-1 text-[10px] text-slate-400">Slot code is auto-generated. Added directly, no separate approval.</p>
           </div>
         </div>
       )}
@@ -639,7 +710,7 @@ const SpaceCard = ({
       {amenitiesExpanded && (
         <div className="border-t border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/40">
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Amenities ({space.amenities?.length ?? 0})
             </p>
             {!editingAmenities ? (
@@ -780,86 +851,141 @@ const SpaceCard = ({
   );
 };
 
-// Slide-over to edit a vendor's core details (business + owner account).
-const VendorEditSlideOver = ({
+// Shared refresh fan-out for anything that patches a vendor row. Prefix
+// invalidation (no id in the key) is required because URL params are
+// display IDs while mutations only know the CUID — exact-key invalidate
+// otherwise misses one of the cache entries.
+const useVendorMutationRefresh = () => {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ['vendor-details'] });
+    qc.invalidateQueries({ queryKey: ['vendors'] });
+    qc.invalidateQueries({ queryKey: ['admin-spaces'] });
+    qc.invalidateQueries({ queryKey: ['space-details'] });
+    qc.invalidateQueries({ queryKey: ['admin-bookings'] });
+  };
+};
+
+// Single modal covering both business-facing and owner-account fields.
+// Combined card → combined edit dialog — the admin never needs two trips.
+const VendorProfileEditModal = ({
   vendor, onClose,
 }: { vendor: any; onClose: () => void }) => {
-  const qc = useQueryClient();
+  const refresh = useVendorMutationRefresh();
   const [form, setForm] = useState({
     businessName: vendor.businessName ?? '',
     contactPhone: vendor.contactPhone ?? '',
-    address:      vendor.address ?? '',
     fullName:     vendor.user?.fullName ?? '',
     phone:        vendor.user?.phone ?? '',
     email:        vendor.user?.email ?? '',
   });
   const [err, setErr] = useState('');
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
-  const setPhone = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 10) }));
+  const set = (k: keyof typeof form) => (v: string) =>
+    setForm((f) => ({ ...f, [k]: v }));
+  const setPhone = (k: keyof typeof form) => (v: string) =>
+    setForm((f) => ({ ...f, [k]: v.replace(/\D/g, '').slice(0, 10) }));
 
   const save = useMutation({
     mutationFn: () => api.patch(`/admin/vendors/${vendor.id}`, {
       businessName: form.businessName.trim() || undefined,
       contactPhone: form.contactPhone.trim() || undefined,
-      address:      form.address.trim() || undefined,
-      fullName:     form.fullName.trim() || undefined,
-      phone:        form.phone.trim() || undefined,
-      email:        form.email.trim() || undefined,
+      fullName:     form.fullName.trim()     || undefined,
+      phone:        form.phone.trim()        || undefined,
+      email:        form.email.trim()        || undefined,
     }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['vendor-details', vendor.id] }); onClose(); },
-    onError: (e: any) => setErr(e?.response?.data?.error?.message ?? 'Could not save. Please try again.'),
+    onSuccess: () => { refresh(); onClose(); },
+    onError:   (e: any) => setErr(e?.response?.data?.error?.message ?? 'Could not save. Please try again.'),
   });
 
   return (
-    <>
-      <div className="fixed inset-0 z-40 bg-black/40" onClick={onClose} />
-      <div className="fixed inset-y-0 right-0 z-50 ml-auto flex h-full w-[420px] max-w-full flex-col bg-white shadow-xl dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold">Edit Vendor</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"><X className="h-4 w-4" /></button>
-        </div>
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          <Field label="Business Name"><input className="input w-full" value={form.businessName} onChange={set('businessName')} /></Field>
-          <Field label="Business Contact Phone"><input className="input w-full" type="tel" inputMode="numeric" maxLength={10} value={form.contactPhone} onChange={setPhone('contactPhone')} /></Field>
-          <Field label="Business Address"><input className="input w-full" value={form.address} onChange={set('address')} /></Field>
-          <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-            <p className="mb-2 text-xs font-semibold text-slate-500">Owner / Account</p>
-            <div className="space-y-4">
-              <Field label="Full Name"><input className="input w-full" value={form.fullName} onChange={set('fullName')} /></Field>
-              <Field label="Personal Phone"><input className="input w-full" type="tel" inputMode="numeric" maxLength={10} value={form.phone} onChange={setPhone('phone')} /></Field>
-              <Field label="Email"><input className="input w-full" type="email" value={form.email} onChange={set('email')} /></Field>
-            </div>
-          </div>
-          {err && <p className="text-xs text-red-500">{err}</p>}
-        </div>
-        <div className="flex gap-2 border-t border-slate-100 p-4 dark:border-slate-800">
-          <button onClick={onClose} className="btn-ghost flex-1 text-sm" disabled={save.isPending}>Cancel</button>
-          <button onClick={() => { setErr(''); save.mutate(); }} className="btn-primary flex-1 text-sm" disabled={save.isPending}>
-            <Save className="mr-1.5 h-4 w-4" /> {save.isPending ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </div>
-    </>
+    <Modal
+      open
+      onClose={onClose}
+      title="Edit Vendor & Owner"
+      maxWidth="sm"
+      footer={
+        <>
+          <DsButton variant="text" tone="neutral" onClick={onClose} disabled={save.isPending}>
+            Cancel
+          </DsButton>
+          <DsButton
+            startIcon={<Save size={14} />}
+            loading={save.isPending}
+            onClick={() => { setErr(''); save.mutate(); }}
+          >
+            Save
+          </DsButton>
+        </>
+      }
+    >
+      <Stack spacing={2}>
+        <Typography variant="caption" fontWeight={700} color="text.secondary"
+          sx={{ textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem' }}
+        >
+          Business
+        </Typography>
+        <FormRow label="Business Name">
+          <TextField fullWidth value={form.businessName} onChange={(e) => set('businessName')(e.target.value)} />
+        </FormRow>
+        <FormRow label="Business Contact Phone">
+          <TextField
+            fullWidth type="tel"
+            inputProps={{ inputMode: 'numeric', maxLength: 10 }}
+            value={form.contactPhone}
+            onChange={(e) => setPhone('contactPhone')(e.target.value)}
+          />
+        </FormRow>
+
+        <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: 2 }}>
+          <Typography variant="caption" fontWeight={700} color="text.secondary"
+            sx={{ textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem', mb: 1.5, display: 'block' }}
+          >
+            Owner / Account
+          </Typography>
+          <Stack spacing={2}>
+            <FormRow label="Full Name">
+              <TextField fullWidth value={form.fullName} onChange={(e) => set('fullName')(e.target.value)} />
+            </FormRow>
+            <FormRow label="Personal Phone">
+              <TextField
+                fullWidth type="tel"
+                inputProps={{ inputMode: 'numeric', maxLength: 10 }}
+                value={form.phone}
+                onChange={(e) => setPhone('phone')(e.target.value)}
+              />
+            </FormRow>
+            <FormRow label="Email">
+              <TextField fullWidth type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} />
+            </FormRow>
+          </Stack>
+        </Box>
+        {err && <Typography variant="caption" color="error.main">{err}</Typography>}
+      </Stack>
+    </Modal>
   );
 };
 
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div>
-    <label className="mb-1 block text-xs font-medium text-slate-500">{label}</label>
-    {children}
-  </div>
-);
-
 // ── Main page ────────────────────────────────────────────────────────────────
-export const VendorDetailsPage = () => {
+const VendorDetailsPageBody = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Go back to the previous page when there's a real history entry (e.g.
+  // navigated from a Space Details page's "View vendor" link). When the
+  // vendor URL was opened directly (bookmark, hard refresh), fall back to
+  // the vendors list so the user doesn't get a dead button.
+  const goBack = () => {
+    if ((location.key ?? 'default') !== 'default') navigate(-1);
+    else navigate('/vendors');
+  };
   const qc = useQueryClient();
   const [editSpace, setEditSpace] = useState<any | null>(null);
-  const [editingVendor, setEditingVendor] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
   const [profileFlash, setProfileFlash] = useState<string | null>(null);
+  // Tabbed layout — only the active tab renders its heavy content (spaces
+  // with slot management, booking table, commission fetch), keeping the
+  // page responsive on vendors with lots of inventory.
+  const [tab, setTab] = useState<TabKey>('overview');
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['vendor-details', id],
@@ -869,7 +995,10 @@ export const VendorDetailsPage = () => {
 
   const toggleStatus = useMutation({
     mutationFn: (status: 'INACTIVE' | 'APPROVED') => api.patch(`/admin/vendors/${id}/status`, { status }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['vendor-details', id] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['vendor-details'] });
+      qc.invalidateQueries({ queryKey: ['vendors'] });
+    },
   });
 
   const [commPeriod, setCommPeriod] = useState<CommissionPeriod>('month');
@@ -882,7 +1011,9 @@ export const VendorDetailsPage = () => {
   const { data: commData } = useQuery({
     queryKey: ['vendor-commission', id, commissionParams],
     queryFn: async () => (await api.get(`/admin/vendors/${id}/commission`, { params: commissionParams })).data,
-    enabled: Boolean(id),
+    // Only fetch when the Commission tab is open — this endpoint aggregates
+    // over bookings and can be slow for large vendors.
+    enabled: Boolean(id) && tab === 'commission',
   });
 
   if (isLoading) {
@@ -899,11 +1030,11 @@ export const VendorDetailsPage = () => {
     return (
       <section className="p-6">
         <button
-          onClick={() => navigate('/vendors')}
+          onClick={goBack}
           className="mb-4 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
         >
           <ArrowLeft className="h-3 w-3" />
-          Back to Vendors
+          Back
         </button>
         <div className="card p-10 text-center text-sm text-red-500">
           Vendor not found.
@@ -917,68 +1048,68 @@ export const VendorDetailsPage = () => {
   const stats            = data.stats ?? {};
   const locations: any[] = v.locations ?? [];
   const bookings: any[]  = data.bookings ?? [];
-  const statusCls        = VENDOR_STATUS_CLS[v.status] ?? VENDOR_STATUS_CLS.INACTIVE;
+  const statusTone: React.ComponentProps<typeof StatusChip>['tone'] =
+    v.status === 'APPROVED' ? 'success'
+    : v.status === 'PENDING'  ? 'warning'
+    : v.status === 'REJECTED' ? 'danger'
+    : 'neutral';
 
   return (
-    <section className="space-y-5 p-6">
-      {/* ── Top bar ── */}
-      <div>
-        <button
-          onClick={() => navigate('/vendors')}
-          className="mb-3 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-        >
-          <ArrowLeft className="h-3 w-3" />
-          Back to Vendors
-        </button>
+    <Box sx={{ p: 3 }}>
+      {/* Back link */}
+      <DsButton
+        variant="text" tone="neutral" size="small"
+        startIcon={<ArrowLeft size={14} />}
+        onClick={goBack}
+        sx={{ mb: 1.5, ml: -1 }}
+      >
+        Back
+      </DsButton>
 
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold">{v.businessName}</h1>
-              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusCls}`}>
-                {v.status}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-slate-500">
-              Joined {fmtDate(v.createdAt)} · Vendor ID <span className="font-mono">{v.id}</span>
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              onClick={() => setEditingVendor(true)}
-              className="btn-ghost flex items-center gap-1.5 text-xs"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              Edit Vendor
-            </button>
+      <PageHeader
+        title={
+          <Stack direction="row" alignItems="center" spacing={1.5}>
+            {/* Display ID intentionally omitted here — subtitle below already
+                shows "Vendor ID VN0015" alongside the joined date. */}
+            <Box component="span">{v.businessName}</Box>
+            <StatusChip tone={statusTone} label={v.status} />
+          </Stack>
+        }
+        subtitle={
+          <>Joined {fmtDate(v.createdAt)} · Vendor ID <Box component="span" sx={{ fontFamily: 'monospace' }}>{v.displayId ?? v.id}</Box></>
+        }
+        actions={
+          <>
+            {/* Per-section edit lives on each card; no top-level "Edit Vendor" here. */}
             {v.status === 'INACTIVE' ? (
-              <button
+              <DsButton
+                size="small" tone="secondary"
+                startIcon={<ToggleRight size={14} />}
+                loading={toggleStatus.isPending}
                 onClick={() => toggleStatus.mutate('APPROVED')}
-                disabled={toggleStatus.isPending}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
               >
-                <ToggleRight className="h-3.5 w-3.5" /> {toggleStatus.isPending ? 'Activating…' : 'Activate'}
-              </button>
+                Activate
+              </DsButton>
             ) : v.status === 'APPROVED' ? (
-              <button
+              <DsButton
+                size="small" variant="outline" tone="danger"
+                startIcon={<ToggleLeft size={14} />}
+                loading={toggleStatus.isPending}
                 onClick={() => toggleStatus.mutate('INACTIVE')}
-                disabled={toggleStatus.isPending}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-60 dark:border-amber-700/50 dark:text-amber-300 dark:hover:bg-amber-900/20"
               >
-                <ToggleLeft className="h-3.5 w-3.5" /> {toggleStatus.isPending ? 'Deactivating…' : 'Deactivate'}
-              </button>
+                Deactivate
+              </DsButton>
             ) : null}
-            <button
+            <DsButton
+              size="small"
+              startIcon={<Plus size={14} />}
               onClick={() => navigate(`/spaces/add?vendorId=${v.id}&vendorName=${encodeURIComponent(v.businessName ?? '')}`)}
-              className="btn-primary flex items-center gap-1.5 text-xs"
             >
-              <Plus className="h-3.5 w-3.5" />
               Add Parking Space
-            </button>
-          </div>
-        </div>
-      </div>
+            </DsButton>
+          </>
+        }
+      />
 
       {/* ── Pending profile-edit request (current vs requested) ── */}
       {profileFlash && (
@@ -990,99 +1121,267 @@ export const VendorDetailsPage = () => {
       {v.pendingProfileData && (
         <VendorProfileChanges
           vendor={v}
-          onDone={(msg) => { setProfileFlash(msg); qc.invalidateQueries({ queryKey: ['vendor-details', id] }); }}
+          onDone={(msg) => {
+            setProfileFlash(msg);
+            // Approving/rejecting profile edits rewrites the vendor's visible
+            // fields; refresh every list and detail view that renders them.
+            qc.invalidateQueries({ queryKey: ['vendor-details'] });
+            qc.invalidateQueries({ queryKey: ['vendors'] });
+            qc.invalidateQueries({ queryKey: ['admin-spaces'] });
+            qc.invalidateQueries({ queryKey: ['space-details'] });
+          }}
         />
       )}
 
-      {/* ── Quick stats ── */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile icon={<Building2 className="h-4 w-4 text-brand-500" />}
-                  label="Parking Spaces" value={stats.spaces ?? 0} />
-        <StatTile icon={<Layers className="h-4 w-4 text-indigo-500" />}
-                  label="Total Slots" value={stats.slots ?? 0} />
-        <StatTile icon={<CalendarCheck className="h-4 w-4 text-emerald-500" />}
-                  label="Confirmed Bookings" value={stats.bookingsConfirmed ?? 0}
-                  sub={`${stats.bookingsTotal ?? 0} total`} />
-        <StatTile icon={<IndianRupee className="h-4 w-4 text-amber-500" />}
-                  label="Revenue" value={fmtINR(stats.revenue)} />
-      </div>
+      {/* ── Quick stats (always visible across tabs) ── */}
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid item xs={6} lg={3}>
+          <StatCard
+            label="Parking Spaces"
+            value={stats.spaces ?? 0}
+            icon={<Building2 size={16} />}
+            iconTone="primary"
+          />
+        </Grid>
+        <Grid item xs={6} lg={3}>
+          <StatCard
+            label="Total Slots"
+            value={stats.slots ?? 0}
+            icon={<Layers size={16} />}
+            iconTone="primary"
+          />
+        </Grid>
+        <Grid item xs={6} lg={3}>
+          <StatCard
+            label="Confirmed Bookings"
+            value={stats.bookingsConfirmed ?? 0}
+            caption={`${stats.bookingsTotal ?? 0} total`}
+            icon={<CalendarCheck size={16} />}
+            iconTone="secondary"
+          />
+        </Grid>
+        <Grid item xs={6} lg={3}>
+          <StatCard
+            label="Revenue"
+            value={fmtINR(stats.revenue)}
+            icon={<IndianRupee size={16} />}
+            iconTone="warning"
+          />
+        </Grid>
+      </Grid>
 
-      {/* ── Commission ── */}
-      <div className="card border-amber-200 bg-amber-50/40 p-5 dark:border-amber-900/40 dark:bg-amber-900/10">
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Percent className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-            <h2 className="text-sm font-semibold">Commission Owed by this Vendor</h2>
-          </div>
+      {/* ── Tab bar ── */}
+      <Box sx={{
+        mb: 2.5,
+        borderBottom: '1px solid', borderColor: 'divider',
+        position: 'sticky', top: 0, bgcolor: 'background.default', zIndex: 2,
+      }}>
+        <Tabs
+          value={tab}
+          onChange={(_, v) => setTab(v as TabKey)}
+          variant="scrollable" scrollButtons="auto"
+          sx={{ minHeight: 40, '& .MuiTab-root': { minHeight: 40, textTransform: 'none', fontWeight: 600 } }}
+        >
+          {TABS.map(({ key, label, icon: Icon }) => {
+            const count =
+              key === 'spaces'   ? locations.length :
+              key === 'bookings' ? (stats.bookingsTotal ?? bookings.length) :
+              undefined;
+            return (
+              <Tab
+                key={key}
+                value={key}
+                iconPosition="start"
+                icon={<Icon size={14} />}
+                label={count != null ? `${label} (${count})` : label}
+              />
+            );
+          })}
+        </Tabs>
+      </Box>
+
+      {tab === 'commission' && (
+      <DsCard
+        sx={{ mb: 2.5, borderColor: 'warning.light', bgcolor: 'rgba(245,158,11,0.04)' }}
+        title={
+          <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
+            <Percent size={16} color="var(--mui-palette-warning-main, #b45309)" />
+            <Typography variant="subtitle2" fontWeight={700}>
+              Commission Owed by this Vendor
+            </Typography>
+            {commData?.rate != null && (
+              <Box
+                component="span"
+                sx={{
+                  display: 'inline-flex', alignItems: 'center', gap: 0.5,
+                  px: 1.25, py: 0.4, borderRadius: '999px',
+                  bgcolor: '#d97706', color: '#fff',
+                  fontSize: '0.75rem', fontWeight: 700, lineHeight: 1.4,
+                  letterSpacing: '0.01em',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.15)',
+                }}
+              >
+                <Percent size={12} />
+                Platform fee: {commData.rate}%
+              </Box>
+            )}
+          </Stack>
+        }
+        action={
           <CommissionFilterBar
             period={commPeriod} onPeriod={setCommPeriod}
             from={commFrom} to={commTo} onFrom={setCommFrom} onTo={setCommTo}
           />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-3">
-          <StatTile icon={<Percent className="h-4 w-4 text-amber-500" />}
-                    label="Total Commission" value={fmtINR(commData?.total ?? 0)} />
-          <StatTile icon={<CheckCircle2 className="h-4 w-4 text-emerald-500" />}
-                    label="Received" value={fmtINR(commData?.paid ?? 0)} />
-          <StatTile icon={<Clock className="h-4 w-4 text-red-500" />}
-                    label="Pending Collection" value={fmtINR(commData?.pending ?? 0)} />
-        </div>
-
-        {/* Per-space breakdown */}
-        {(commData?.bySpace?.length ?? 0) > 0 && (
-          <div className="mt-4 overflow-x-auto rounded-lg border border-amber-100 bg-white dark:border-amber-900/30 dark:bg-slate-900">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Space</th>
-                  <th>Total</th>
-                  <th>Received</th>
-                  <th>Pending</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(commData?.bySpace ?? []).map((s: any) => (
-                  <tr key={s.locationId}>
-                    <td className="text-sm">
-                      <p className="font-medium">{s.name}</p>
-                      {s.city && <p className="text-xs text-slate-400">{s.city}</p>}
-                    </td>
-                    <td className="font-semibold">{fmtINR(s.total)}</td>
-                    <td className="text-emerald-600 dark:text-emerald-400">{fmtINR(s.paid)}</td>
-                    <td className={s.pending > 0 ? 'font-semibold text-red-600 dark:text-red-400' : 'text-slate-400'}>
-                      {fmtINR(s.pending)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* ── Vendor & owner details ── */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="card p-5">
-          <h2 className="mb-3 text-sm font-semibold">Business Details</h2>
-          <dl className="space-y-2 text-sm">
-            <DetailRow icon={<Building2 className="h-3.5 w-3.5" />} label="Business Name" value={v.businessName} />
-            <DetailRow icon={<Phone className="h-3.5 w-3.5" />}     label="Contact Phone" value={v.contactPhone} />
-            <DetailRow icon={<MapPin className="h-3.5 w-3.5" />}    label="Address"       value={v.address} multi />
-            {v.aadharNumber && (
-              <DetailRow icon={<ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />}
-                         label="Aadhar Number" value={v.aadharNumber} mono />
-            )}
-            {v.gstNumber   && <DetailRow icon={<ShieldCheck className="h-3.5 w-3.5" />} label="GST Number" value={v.gstNumber} mono />}
-            {v.panNumber   && <DetailRow icon={<ShieldCheck className="h-3.5 w-3.5" />} label="PAN Number" value={v.panNumber} mono />}
-            {v.payoutUpiId && <DetailRow icon={<IndianRupee className="h-3.5 w-3.5" />} label="Payout UPI" value={v.payoutUpiId} mono />}
-            <DetailRow
-              icon={<ShieldCheck className={`h-3.5 w-3.5 ${v.aadharVerifiedAt ? 'text-emerald-500' : 'text-amber-500'}`} />}
-              label="Aadhar Doc"
-              value={<AadharStatus vendor={v} />}
+        }
+      >
+        <Grid container spacing={2}>
+          <Grid item xs={12} sm={4}>
+            <StatCard
+              label="Total Commission"
+              value={fmtINR(commData?.total ?? 0)}
+              icon={<Percent size={16} />}
+              iconTone="warning"
             />
-            {/* ── Status timeline — created / approved / rejected / deactivated ── */}
-            {/* "Joined" is already shown in the page header subtitle, no duplicate here. */}
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <StatCard
+              label="Received"
+              value={fmtINR(commData?.paid ?? 0)}
+              icon={<CheckCircle2 size={16} />}
+              iconTone="secondary"
+            />
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <StatCard
+              label="Pending Collection"
+              value={fmtINR(commData?.pending ?? 0)}
+              icon={<Clock size={16} />}
+              iconTone="error"
+            />
+          </Grid>
+        </Grid>
+
+        {(commData?.bySpace?.length ?? 0) > 0 && (
+          <Box sx={{ mt: 2 }}>
+            <DataTable
+              rows={commData?.bySpace ?? []}
+              rowKey={(s: any) => s.locationId}
+              flush
+              columns={[
+                {
+                  key: 'name', header: 'Space',
+                  render: (s: any) => (
+                    <Box>
+                      <Typography variant="body2" fontWeight={600}>{s.name}</Typography>
+                      {s.city && <Typography variant="caption" color="text.secondary">{s.city}</Typography>}
+                    </Box>
+                  ),
+                },
+                { key: 'total', header: 'Total', align: 'right',
+                  render: (s: any) => <Typography variant="body2" fontWeight={700}>{fmtINR(s.total)}</Typography> },
+                { key: 'paid', header: 'Received', align: 'right',
+                  render: (s: any) => <Typography variant="body2" color="success.dark">{fmtINR(s.paid)}</Typography> },
+                { key: 'pending', header: 'Pending', align: 'right',
+                  render: (s: any) => (
+                    <Typography variant="body2"
+                      color={s.pending > 0 ? 'error.main' : 'text.disabled'}
+                      fontWeight={s.pending > 0 ? 700 : 400}
+                    >
+                      {fmtINR(s.pending)}
+                    </Typography>
+                  ),
+                },
+              ]}
+            />
+          </Box>
+        )}
+      </DsCard>
+      )}
+
+      {tab === 'overview' && (
+      <>
+      {/* ── Vendor profile (business + owner combined into one card) ── */}
+      <DsCard
+        title="Vendor Details"
+        sx={{ mb: 2.5 }}
+        action={
+          <DsButton
+            size="small" variant="text" tone="primary"
+            startIcon={<Pencil size={12} />}
+            onClick={() => setEditingProfile(true)}
+          >
+            Edit
+          </DsButton>
+        }
+      >
+        {/* Avatar banner — profile photo + owner name/email as a quick header. */}
+        {v.user?.avatarUrl && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 2 }}>
+            <Box
+              component="img"
+              src={v.user.avatarUrl}
+              alt={v.user?.fullName ?? 'Owner'}
+              sx={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }}
+            />
+            <Typography variant="caption" color="text.disabled">Owner profile photo</Typography>
+          </Box>
+        )}
+
+        <Grid container spacing={{ xs: 2, md: 4 }}>
+          {/* Business column */}
+          <Grid item xs={12} md={6}>
+            <Typography variant="caption" fontWeight={700} color="text.disabled"
+              sx={{ textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem', mb: 1.25, display: 'block' }}
+            >
+              Business
+            </Typography>
+            <dl className="space-y-2 text-sm">
+              <DetailRow icon={<Building2 className="h-3.5 w-3.5" />} label="Business Name" value={v.businessName} />
+              <DetailRow icon={<Phone className="h-3.5 w-3.5" />}     label="Contact Phone" value={v.contactPhone} />
+            </dl>
+          </Grid>
+
+          {/* Owner column */}
+          <Grid item xs={12} md={6}>
+            <Typography variant="caption" fontWeight={700} color="text.disabled"
+              sx={{ textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem', mb: 1.25, display: 'block' }}
+            >
+              Owner / Account
+            </Typography>
+            <dl className="space-y-2 text-sm">
+              <DetailRow icon={<Building2 className="h-3.5 w-3.5" />} label="Full Name" value={v.user?.fullName} />
+              <DetailRow icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={
+                <span className="inline-flex items-center gap-1.5">
+                  {v.user?.email}
+                  {v.user?.emailVerified
+                    ? <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                        <CheckCircle2 className="h-2.5 w-2.5" /> Verified
+                      </span>
+                    : <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                        Unverified
+                      </span>}
+                </span>
+              } />
+              <DetailRow icon={<Phone className="h-3.5 w-3.5" />} label="Phone" value={v.user?.phone} />
+              {v.user?.provider && v.user.provider !== 'EMAIL' && (
+                <DetailRow
+                  icon={<Sparkles className="h-3.5 w-3.5" />}
+                  label="Sign-in method"
+                  value={`${String(v.user.provider).charAt(0) + String(v.user.provider).slice(1).toLowerCase()}`}
+                />
+              )}
+            </dl>
+          </Grid>
+        </Grid>
+
+        {/* ── Status timeline — created / approved / rejected / deactivated ── */}
+        <Box sx={{ mt: 2.5, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+          <Typography variant="caption" fontWeight={700} color="text.disabled"
+            sx={{ textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem', mb: 1.25, display: 'block' }}
+          >
+            Account Timeline
+          </Typography>
+          <dl className="space-y-2 text-sm">
             <DetailRow
               icon={<UserPlus className="h-3.5 w-3.5 text-slate-500" />}
               label="Account created"
@@ -1113,67 +1412,64 @@ export const VendorDetailsPage = () => {
                 value={`${fmtDate(v.deactivatedAt)}${origin.deactivatedBy?.fullName ? ` · by ${origin.deactivatedBy.fullName}` : ''}`}
               />
             )}
-            {v.status === 'REJECTED' && v.rejectionNote && (
-              <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
-                <span className="font-medium">Rejection reason:</span> {v.rejectionNote}
-              </div>
-            )}
-            {v.status === 'INACTIVE' && v.deactivatedAt && (
-              <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
-                <span className="font-medium">Inactive:</span> this vendor stopped working with us on {fmtDate(v.deactivatedAt)}.
-              </div>
-            )}
           </dl>
-        </div>
+          {v.status === 'REJECTED' && v.rejectionNote && (
+            <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
+              <span className="font-medium">Rejection reason:</span> {v.rejectionNote}
+            </div>
+          )}
+          {v.status === 'INACTIVE' && v.deactivatedAt && (
+            <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+              <span className="font-medium">Inactive:</span> this vendor stopped working with us on {fmtDate(v.deactivatedAt)}.
+            </div>
+          )}
+        </Box>
+      </DsCard>
 
-        <div className="card p-5">
-          <h2 className="mb-3 text-sm font-semibold">Owner / Account</h2>
-          <dl className="space-y-2 text-sm">
-            <DetailRow icon={<Building2 className="h-3.5 w-3.5" />} label="Full Name"  value={v.user?.fullName} />
-            <DetailRow icon={<Mail className="h-3.5 w-3.5" />}      label="Email"      value={
-              <span className="inline-flex items-center gap-1.5">
-                {v.user?.email}
-                {v.user?.emailVerified
-                  ? <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                      <CheckCircle2 className="h-2.5 w-2.5" /> Verified
-                    </span>
-                  : <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-                      Unverified
-                    </span>}
-              </span>
-            } />
-            <DetailRow icon={<Phone className="h-3.5 w-3.5" />}     label="Phone"      value={v.user?.phone} />
-            <DetailRow icon={<Calendar className="h-3.5 w-3.5" />}  label="Registered" value={fmtDate(v.user?.createdAt)} />
-            {v.user?.status && (
-              <DetailRow icon={<ShieldCheck className="h-3.5 w-3.5" />} label="Account Status" value={v.user.status} />
-            )}
-          </dl>
-        </div>
-      </div>
+      {/* ── KYC Verification ── */}
+      <DsCard
+        sx={{ mb: 2.5 }}
+        title={
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <ShieldCheck size={16} color="var(--mui-palette-primary-main, #6366f1)" />
+            <Typography variant="subtitle2" fontWeight={700}>KYC Verification</Typography>
+          </Stack>
+        }
+      >
+        <KycSection vendor={v} invalidateKeys={[['vendor-details']]} />
+      </DsCard>
+      </>
+      )}
 
-      {/* ── Parking spaces (fully interactive) ── */}
-      <div className="card">
-        <div className="border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold">
-            Parking Spaces <span className="text-slate-400">({locations.length})</span>
-          </h2>
-        </div>
-
+      {tab === 'spaces' && (
+      <DsCard
+        sx={{ mb: 2.5 }}
+        disableContentPadding
+        title={
+          <Typography variant="subtitle2" fontWeight={700}>
+            Parking Spaces <Typography component="span" color="text.disabled">({locations.length})</Typography>
+          </Typography>
+        }
+      >
         {locations.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-400">
-            This vendor hasn't added any parking spaces yet.
-          </div>
+          <Box sx={{ p: 4, textAlign: 'center' }}>
+            <Typography variant="body2" color="text.disabled">
+              This vendor hasn't added any parking spaces yet.
+            </Typography>
+          </Box>
         ) : (
-          <div>
+          <Box>
             {locations.map((loc: any) => (
               <SpaceCard key={loc.id} space={loc} onEdit={setEditSpace} />
             ))}
-          </div>
+          </Box>
         )}
-      </div>
+      </DsCard>
+      )}
 
-      {/* ── Bookings under this vendor (most recent 50) ── */}
-      <VendorBookingsCard bookings={bookings} total={stats.bookingsTotal ?? 0} />
+      {tab === 'bookings' && (
+        <VendorBookingsCard bookings={bookings} total={stats.bookingsTotal ?? 0} />
+      )}
 
       {/* ── Edit space slide-over ── */}
       {editSpace && (
@@ -1184,93 +1480,22 @@ export const VendorDetailsPage = () => {
       )}
 
       {/* ── Edit vendor slide-over ── */}
-      {editingVendor && (
-        <VendorEditSlideOver vendor={v} onClose={() => setEditingVendor(false)} />
+      {editingProfile && (
+        <VendorProfileEditModal vendor={v} onClose={() => setEditingProfile(false)} />
       )}
-    </section>
+    </Box>
   );
 };
+
+export const VendorDetailsPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <VendorDetailsPageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
+);
 
 // ── Presentational pieces ────────────────────────────────────────────────────
-// Aadhaar doc status + actions. Three states:
-//   • verified              → "View document" + Verified badge
-//   • uploaded, unverified  → "View document" + Pending badge + Approve / Reject
-//   • not uploaded          → Pending badge + admin direct-upload (auto-verified)
-const AadharStatus = ({ vendor }: { vendor: any }) => {
-  const qc = useQueryClient();
-  const ref = useRef<HTMLInputElement>(null);
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['vendor-details', vendor.id] });
-
-  const upload = useMutation({
-    mutationFn: async (file: File) => {
-      const fd = new FormData();
-      fd.append('file', file);
-      const { data } = await api.post<{ url: string }>('/uploads/documents', fd);
-      await api.patch(`/admin/vendors/${vendor.id}`, { aadharDocUrl: data.url });
-    },
-    onSuccess: invalidate,
-  });
-  const approve = useMutation({
-    mutationFn: () => api.post(`/admin/vendors/${vendor.id}/aadhaar/approve`),
-    onSuccess: invalidate,
-  });
-  const reject = useMutation({
-    mutationFn: () => api.post(`/admin/vendors/${vendor.id}/aadhaar/reject`),
-    onSuccess: invalidate,
-  });
-
-  const viewLink = (
-    <a href={vendor.aadharDocUrl} target="_blank" rel="noreferrer"
-       className="text-brand-600 underline dark:text-brand-400">View document</a>
-  );
-
-  // State 1 & 2 — a doc exists.
-  if (vendor.aadharDocUrl) {
-    if (vendor.aadharVerifiedAt) {
-      return (
-        <span className="inline-flex flex-wrap items-center gap-2">
-          {viewLink}
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-            <CheckCircle2 className="h-3 w-3" /> Verified
-          </span>
-        </span>
-      );
-    }
-    return (
-      <div className="flex flex-wrap items-center gap-2">
-        {viewLink}
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-          Pending verification
-        </span>
-        <button type="button" onClick={() => approve.mutate()} disabled={approve.isPending}
-          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60">
-          <CheckCircle2 className="h-3 w-3" /> {approve.isPending ? 'Approving…' : 'Approve'}
-        </button>
-        <button type="button" onClick={() => reject.mutate()} disabled={reject.isPending}
-          className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60 dark:border-red-800/50 dark:hover:bg-red-900/20">
-          <XCircle className="h-3 w-3" /> Reject
-        </button>
-      </div>
-    );
-  }
-
-  // State 3 — nothing uploaded; admin can upload directly (auto-verified).
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-        Pending, not uploaded
-      </span>
-      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ''; }} />
-      <button type="button" onClick={() => ref.current?.click()} disabled={upload.isPending}
-        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
-        <Upload className="h-3 w-3" />
-        {upload.isPending ? 'Uploading…' : 'Upload Aadhaar'}
-      </button>
-      {upload.isError && <span className="text-xs text-red-500">Upload failed</span>}
-    </div>
-  );
-};
 
 const StatTile = ({
   icon, label, value, sub,
@@ -1319,88 +1544,130 @@ const BOOKING_STATUS_CLS: Record<string, string> = {
 const fmtDateTime = (d?: string | null) =>
   d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
 
-const VendorBookingsCard = ({ bookings, total }: { bookings: any[]; total: number }) => (
-  <div className="card">
-    <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-      <h2 className="text-sm font-semibold">
-        Bookings <span className="text-slate-400">({bookings.length}{total > bookings.length ? ` of ${total}` : ''})</span>
-      </h2>
-      {total > bookings.length && (
-        <span className="text-xs text-slate-400">Showing most recent {bookings.length}</span>
-      )}
-    </div>
+const bookingStatusTone = (s: string): 'success' | 'warning' | 'danger' | 'neutral' => {
+  if (s === 'CONFIRMED') return 'success';
+  if (s === 'PENDING_PAYMENT') return 'warning';
+  if (s === 'CANCELLED' || s === 'FAILED') return 'danger';
+  return 'neutral';
+};
 
-    {bookings.length === 0 ? (
-      <div className="p-8 text-center text-sm text-slate-400">
-        No bookings yet for this vendor.
-      </div>
-    ) : (
-      <div className="overflow-x-auto">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Booked On</th>
-              <th>Customer</th>
-              <th>Space · Slot</th>
-              <th>Start</th>
-              <th>End</th>
-              <th>Type</th>
-              <th>Amount</th>
-              <th>Payment</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bookings.map((b) => {
-              const customerName = b.isDirectBooking
-                ? (b.guestName ?? 'Walk-in Guest')
-                : (b.user?.fullName ?? '-');
-              const customerSub = b.isDirectBooking
-                ? (b.guestPhone ?? 'Direct booking')
-                : (b.user?.email ?? '');
-              const payment = b.payments?.[0];
-              return (
-                <tr key={b.id}>
-                  <td className="whitespace-nowrap text-xs text-slate-500">{fmtDateTime(b.createdAt)}</td>
-                  <td>
-                    <p className="text-sm font-medium">{customerName}</p>
-                    <p className="text-xs text-slate-400">{customerSub}</p>
-                  </td>
-                  <td className="text-sm">
-                    {b.slot?.location?.name}
-                    <span className="ml-1 font-mono text-xs text-slate-400">· {b.slot?.code}</span>
-                    {b.slot?.location?.city && (
-                      <p className="text-xs text-slate-400">{b.slot.location.city}</p>
-                    )}
-                  </td>
-                  <td className="text-xs text-slate-500">{fmtDateTime(b.startAt)}</td>
-                  <td className="text-xs text-slate-500">{fmtDateTime(b.endAt)}</td>
-                  <td className="text-xs">
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      {b.bookingType ?? 'HOURLY'}
-                    </span>
-                  </td>
-                  <td className="font-semibold">{fmtINR(Number(b.totalAmount))}</td>
-                  <td className="text-xs text-slate-500">
-                    {b.isDirectBooking
-                      ? (b.paymentMethod ?? 'Direct')
-                      : (payment?.status ?? '-')}
-                  </td>
-                  <td>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                        BOOKING_STATUS_CLS[b.status] ?? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                      }`}
-                    >
-                      {b.status}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    )}
-  </div>
-);
+const VendorBookingsCard = ({ bookings, total }: { bookings: any[]; total: number }) => {
+  // Client-side pagination at 15 per page. The backend already caps this
+  // vendor's bookings payload at the most-recent 50, so slicing locally is
+  // cheap and avoids an extra round-trip per page turn.
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(15);
+  const pageRows = bookings.slice(page * pageSize, page * pageSize + pageSize);
+
+  return (
+  <DsCard
+    sx={{ mb: 2.5 }}
+    disableContentPadding
+    title={
+      <Typography variant="subtitle2" fontWeight={700}>
+        Bookings <Typography component="span" color="text.disabled">
+          ({bookings.length}{total > bookings.length ? ` of ${total}` : ''})
+        </Typography>
+      </Typography>
+    }
+    action={
+      total > bookings.length ? (
+        <Typography variant="caption" color="text.disabled">
+          Showing most recent {bookings.length}
+        </Typography>
+      ) : undefined
+    }
+  >
+    <DataTable
+      rows={pageRows}
+      rowKey={(b: any) => b.id}
+      flush
+      emptyText="No bookings yet for this vendor."
+      pagination={{
+        page,
+        pageSize,
+        total: bookings.length,
+        onPageChange: setPage,
+        onPageSizeChange: (s) => { setPageSize(s); setPage(0); },
+        pageSizeOptions: [15, 25, 50],
+      }}
+      columns={[
+        {
+          key: 'createdAt', header: 'Booked On',
+          render: (b: any) => (
+            <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+              {fmtDateTime(b.createdAt)}
+            </Typography>
+          ),
+        },
+        {
+          key: 'customer', header: 'Customer',
+          render: (b: any) => {
+            const name = b.isDirectBooking ? (b.guestName ?? 'Walk-in Guest') : (b.user?.fullName ?? '-');
+            const sub = b.isDirectBooking ? (b.guestPhone ?? 'Direct booking') : (b.user?.email ?? '');
+            return (
+              <Box>
+                <Typography variant="body2" fontWeight={600}>{name}</Typography>
+                <Typography variant="caption" color="text.disabled">{sub}</Typography>
+              </Box>
+            );
+          },
+        },
+        {
+          key: 'space', header: 'Space · Slot',
+          render: (b: any) => (
+            <Box>
+              <Typography variant="body2" component="span">{b.slot?.location?.name}</Typography>
+              <Typography variant="caption" color="text.disabled" sx={{ ml: 0.5, fontFamily: 'monospace' }}>
+                · {b.slot?.code}
+              </Typography>
+              {b.slot?.location?.city && (
+                <Typography variant="caption" color="text.disabled" display="block">
+                  {b.slot.location.city}
+                </Typography>
+              )}
+            </Box>
+          ),
+        },
+        {
+          key: 'startAt', header: 'Start',
+          render: (b: any) => (
+            <Typography variant="caption" color="text.secondary">{fmtDateTime(b.startAt)}</Typography>
+          ),
+        },
+        {
+          key: 'endAt', header: 'End',
+          render: (b: any) => (
+            <Typography variant="caption" color="text.secondary">{fmtDateTime(b.endAt)}</Typography>
+          ),
+        },
+        {
+          key: 'type', header: 'Type',
+          render: (b: any) => <StatusChip tone="neutral" label={b.bookingType ?? 'HOURLY'} />,
+        },
+        {
+          key: 'amount', header: 'Amount', align: 'right',
+          render: (b: any) => (
+            <Typography variant="body2" fontWeight={700}>{fmtINR(Number(b.totalAmount))}</Typography>
+          ),
+        },
+        {
+          key: 'payment', header: 'Payment',
+          render: (b: any) => {
+            const p = b.payments?.[0];
+            return (
+              <Typography variant="caption" color="text.secondary">
+                {b.isDirectBooking ? (b.paymentMethod ?? 'Direct') : (p?.status ?? '-')}
+              </Typography>
+            );
+          },
+        },
+        {
+          key: 'status', header: 'Status',
+          render: (b: any) => <StatusChip tone={bookingStatusTone(b.status)} label={b.status} />,
+        },
+      ]}
+    />
+  </DsCard>
+  );
+};

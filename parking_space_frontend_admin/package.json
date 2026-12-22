@@ -10,11 +10,13 @@
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
+    "@mui/x-date-pickers": "7",
     "@ps/types": "*",
     "@ps/ui": "*",
     "@tanstack/react-query": "^5.51.23",
     "axios": "^1.7.4",
     "clsx": "^2.1.1",
+    "dayjs": "^1.11.23",
     "jszip": "^3.10.2",
     "lucide-react": "^0.427.0",
     "qrcode": "^1.5.4",

@@ -42,7 +42,7 @@ const CALL_LOG_STATUS_LABEL: Record<string, string> = {
   OWNER_REJECTED:  'Declined',
   FAILED:          'Failed',
   BLOCKED:         'Blocked',
-  CANCELLED:       'Cancelled',
+  CANCELLED:       'Missed, caller hung up',
 };
 
 export interface Vehicle {

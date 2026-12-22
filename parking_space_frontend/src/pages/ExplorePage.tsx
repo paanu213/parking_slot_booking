@@ -19,7 +19,6 @@ import {
   Star,
   ChevronDown,
   ArrowRight,
-  Quote,
   Wrench,
   Cog,
   Droplets,
@@ -38,7 +37,6 @@ import { SaveButton } from '@/components/SaveButton';
 import { ScrollToParkingHint } from '@/components/ScrollToParkingHint';
 import { useCities } from '@/hooks/useCities';
 import { cn } from '@/lib/cn';
-import { VENDOR_URL } from '@/lib/config';
 
 export interface Location {
   id: string;
@@ -87,27 +85,6 @@ const STEPS = [
   { icon: Search, title: 'Search', desc: 'Tell us where and when, we find nearby verified spots.' },
   { icon: Calendar, title: 'Reserve', desc: 'Pick a slot, lock in the price, pay securely.' },
   { icon: Car, title: 'Park & go', desc: 'Show the QR at entry. We handle the rest.' },
-];
-
-const TESTIMONIALS = [
-  {
-    name: 'Anitha R.',
-    role: 'Daily commuter · HITEC City',
-    body: 'I used to circle the office block for 20 minutes. Now I book my slot on the cab ride and walk straight in.',
-    rating: 5,
-  },
-  {
-    name: 'Vikram S.',
-    role: 'Weekender · Banjara Hills',
-    body: 'Grabbed a monthly pass at GVK One, covered, valet, and cheaper than the mall rate. Brilliant.',
-    rating: 5,
-  },
-  {
-    name: 'Meera K.',
-    role: 'EV owner · Gachibowli',
-    body: 'Finding an EV-friendly slot used to be a chore. AutoSahay literally filters for it. Instant fan.',
-    rating: 5,
-  },
 ];
 
 const FAQS = [
@@ -249,7 +226,7 @@ export const ExplorePage = () => {
         <ScrollToParkingHint target={parkingRef} />
 
         {/* ── Desktop hero (unchanged design) ─────────────────────────── */}
-        <div className="theme-qr mx-auto hidden max-w-6xl items-center gap-10 px-4 py-14 md:grid md:grid-cols-[1.15fr,1fr] md:gap-8 lg:gap-12">
+        <div className="theme-qr mx-auto hidden max-w-6xl items-center gap-10 px-4 py-14 md:grid md:grid-cols-[1fr,1.1fr] md:gap-8 lg:gap-12">
           {/* Left: copy */}
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -299,11 +276,11 @@ export const ExplorePage = () => {
           </div>
 
           {/* Right: product photo + floating badges (desktop only — on mobile the photo is the background) */}
-          <div className="relative mx-auto w-full max-w-md">
+          <div className="relative mx-auto w-full max-w-md lg:max-w-xl">
             <img
               src="/images/qr-hero-scan.jpg"
               srcSet="/images/qr-hero-scan.jpg 900w, /images/qr-hero-scan@2x.jpg 1400w"
-              sizes="(min-width: 768px) 480px, 90vw"
+              sizes="(min-width: 1024px) 560px, (min-width: 768px) 480px, 90vw"
               alt="Scanning an AutoSahay QR sticker on a car to place a masked call"
               width={1400}
               height={933}
@@ -311,30 +288,6 @@ export const ExplorePage = () => {
               loading="eager"
               {...{ fetchpriority: "high" }} // lowercase: React 18 only knows the DOM spelling
             />
-
-            {/* Top-left floating badge */}
-            <div className="absolute -top-4 left-4 flex items-center gap-2 rounded-2xl bg-white px-3 py-2 shadow-lg ring-1 ring-slate-900/5 sm:left-6 dark:bg-slate-900 dark:ring-white/10">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
-                <ShieldCheck className="h-4 w-4" />
-              </span>
-              <p className="text-[11px] font-bold leading-tight text-slate-900 dark:text-slate-100">
-                Private.
-                <br />
-                Secure.
-                <br />
-                Connected.
-              </p>
-            </div>
-
-            {/* Bottom-right floating badge */}
-            <div className="absolute bottom-3 right-3 max-w-[140px] rounded-xl bg-brand-600 p-2.5 text-white shadow-lg sm:bottom-4 sm:right-6 sm:max-w-[190px] sm:rounded-2xl sm:p-3">
-              <div className="flex items-center gap-1.5">
-                <Car className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <Bike className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              </div>
-              <p className="mt-1.5 text-[11px] font-bold leading-tight sm:text-xs">One QR. Any vehicle.</p>
-              <p className="text-[11px] leading-tight text-white/80 sm:text-xs">Always reachable.</p>
-            </div>
           </div>
         </div>
       </section>
@@ -528,68 +481,124 @@ export const ExplorePage = () => {
 
 
       
-      {/* SERVICE PARTNERS — recruit partners for upcoming auto-service verticals.
-          Sits right below the "List your space" CTA (both are partner pitches). */}
-      <section className="mx-auto max-w-6xl px-4 pb-2">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-slate-900 p-8 text-white sm:p-12">
-          {/* soft light accent, matching the hero / parking CTA */}
-          <div
-            aria-hidden
-            className="absolute inset-0 opacity-25 [background:radial-gradient(600px_300px_at_0%_0%,rgba(255,255,255,0.5),transparent_60%)]"
-          />
-          <div className="relative grid items-center gap-8 lg:grid-cols-[1fr,1.1fr] lg:gap-10">
-            {/* Left: pitch + partner CTA */}
-            <div className="flex flex-col gap-5">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white ring-1 ring-white/20 backdrop-blur">
-                <Sparkles className="h-3.5 w-3.5" /> Coming soon
+      {/* ── SERVICE PARTNERS ────────────────────────────────────────────
+          Stays inside the site's vocabulary: standard eyebrow + headline,
+          `.card` tiles, `bg-gradient-to-br from-brand-500/15 to-brand-500/5`
+          icon tiles, same hover lift the HIGHLIGHTS grid above uses. */}
+      <section className="mx-auto max-w-6xl px-4 pb-4 pt-10">
+        <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-xl">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-brand-600">
+              <span aria-hidden className="relative flex h-2 w-2">
+                <span className="absolute inset-0 animate-ping rounded-full bg-brand-500 opacity-60" />
+                <span className="relative h-2 w-2 rounded-full bg-brand-500" />
               </span>
-              <div>
-                <h2 className="font-display text-2xl font-bold sm:text-3xl">
-                  Your car's other needs, covered soon
-                </h2>
-                <p className="mt-2 max-w-md text-sm text-white/80 sm:text-base">
-                  We're expanding beyond parking into a trusted network of on-demand auto
-                  services. Run one of these businesses? Join AutoSahay early and grow with us.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <Link
-                  to="/become-partner"
-                  className="btn gap-2 bg-white text-brand-700 hover:bg-slate-100"
-                >
-                  <Handshake className="h-4 w-4" /> Become a partner
-                </Link>
-                <a
-                  href={`tel:${PARTNER_PHONE.replace(/\s+/g, '')}`}
-                  className="btn gap-2 border border-white/30 bg-white/10 text-white backdrop-blur hover:bg-white/20"
-                >
-                  <Phone className="h-4 w-4" /> {PARTNER_PHONE}
-                </a>
-              </div>
-            </div>
-
-            {/* Right: service grid */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {SERVICES.map(({ icon: Icon, label }) => (
-                <div
-                  key={label}
-                  className="group flex flex-col items-start gap-2.5 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur transition hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/20"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/20 transition group-hover:scale-110">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <span className="text-sm font-semibold leading-snug text-white">
-                    {label}
-                  </span>
-                </div>
-              ))}
-              {/* trailing "and more" tile */}
-              <div className="flex flex-col items-start justify-center gap-1 rounded-2xl border border-dashed border-white/25 p-4 text-white/70">
-                <span className="text-sm font-semibold">+ more</span>
-                <span className="text-xs">services on the way</span>
-              </div>
-            </div>
+              Coming soon
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">
+              Your car's other needs, covered soon
+            </h2>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+              We're expanding beyond parking into a trusted network of on-demand auto
+              services. Run one of these businesses? Partner with us early and grow together.
+            </p>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/become-partner"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow transition hover:bg-brand-700"
+            >
+              <Handshake className="h-4 w-4" /> Become a partner
+            </Link>
+            <a
+              href={`tel:${PARTNER_PHONE.replace(/\s+/g, '')}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <Phone className="h-3.5 w-3.5" /> {PARTNER_PHONE}
+            </a>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {SERVICES.map(({ icon: Icon, label }) => (
+            <div
+              key={label}
+              className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-xl hover:shadow-brand-500/15 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-500/40 dark:hover:shadow-brand-500/20"
+            >
+              {/* Top accent bar — slides in on hover */}
+              <span
+                aria-hidden
+                className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-brand-500 via-brand-600 to-brand-500 transition-transform duration-300 group-hover:scale-x-100"
+              />
+              {/* Soft corner glow — reveals on hover for depth */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-brand-500/0 blur-2xl transition-colors duration-500 group-hover:bg-brand-500/15"
+              />
+
+              {/* Icon tile — larger, richer gradient, soft ambient shadow */}
+              <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-500/25 ring-1 ring-brand-500/30 transition-all duration-300 group-hover:scale-110 group-hover:shadow-xl group-hover:shadow-brand-500/35">
+                <Icon className="h-6 w-6" />
+                {/* Inner highlight */}
+                <span
+                  aria-hidden
+                  className="absolute inset-0 rounded-2xl bg-gradient-to-br from-white/25 to-transparent"
+                />
+              </span>
+
+              <h3 className="relative mt-5 text-[15px] font-bold text-slate-900 dark:text-slate-100">
+                {label}
+              </h3>
+              <p className="relative mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Partner slots open
+              </p>
+
+              {/* Status pip — top-right */}
+              <span
+                aria-hidden
+                className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700 ring-1 ring-brand-500/20 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30"
+              >
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inset-0 animate-ping rounded-full bg-brand-500 opacity-60" />
+                  <span className="relative h-1.5 w-1.5 rounded-full bg-brand-500" />
+                </span>
+                Soon
+              </span>
+            </div>
+          ))}
+
+          {/* Trailing "+ more verticals" tile — clickable, routes to /help.
+              Uses accent (green) palette so it reads as "different / inviting"
+              against the brand-blue service cards. */}
+          <Link
+            to="/help"
+            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-brand-400/50 bg-gradient-to-br from-brand-50 via-white to-accent-50/50 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-solid hover:border-brand-500 hover:shadow-xl hover:shadow-brand-500/20 dark:border-brand-500/40 dark:from-brand-500/10 dark:via-slate-900 dark:to-accent-500/10 dark:hover:border-brand-400"
+            aria-label="Tell us what service you're missing"
+          >
+            {/* Decorative glow */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-brand-400/15 blur-2xl transition-colors duration-500 group-hover:bg-brand-500/30"
+            />
+
+            <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-dashed border-brand-400 bg-white/70 text-brand-600 backdrop-blur-sm transition-all duration-300 group-hover:border-solid group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-900/60 dark:text-brand-300 dark:group-hover:bg-brand-500">
+              <ArrowRight className="h-6 w-6 transition-transform duration-300 group-hover:translate-x-0.5" />
+            </span>
+
+            <div className="relative mt-5">
+              <h3 className="text-[15px] font-bold text-slate-900 dark:text-slate-100">
+                More verticals
+              </h3>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Tell us what we're missing
+              </p>
+              <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-brand-600 dark:text-brand-400">
+                Contact us
+                <ArrowRight className="h-3 w-3 transition-transform duration-300 group-hover:translate-x-1" />
+              </span>
+            </div>
+          </Link>
         </div>
       </section>
 
@@ -617,74 +626,118 @@ export const ExplorePage = () => {
         </div>
       </section>
 
-       {/* List Your Space BANNER */}
-      <section className="mx-auto max-w-6xl px-4 py-10">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-slate-900 p-8 text-white sm:p-12">
+      {/* ── List Your Space BANNER ─────────────────────────────────────
+          Two-column premium banner: deep brand-green canvas (uses the
+          `accent` palette so it stays green across all per-page themes),
+          polished copy + benefit list on the left, parking hero photo
+          with floating stat pills on the right. */}
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
+        <div className="relative overflow-hidden rounded-3xl bg-[rgb(var(--accent-900))] text-white shadow-[0_30px_80px_-30px_rgba(6,78,59,0.55)]">
+          {/* Decorative glows */}
           <div
             aria-hidden
-            className="absolute inset-0 opacity-25 [background:radial-gradient(600px_300px_at_0%_0%,rgba(255,255,255,0.6),transparent_60%)]"
+            className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[rgb(var(--accent-400))]/25 blur-3xl"
           />
-          <div className="relative grid items-center gap-6 md:grid-cols-[1.5fr,1fr]">
-            <div>
-              <h2 className="font-display text-2xl font-bold sm:text-3xl">Own a parking lot? Start earning today.</h2>
-              <p className="mt-2 max-w-lg text-sm text-white/80 sm:text-base">
-                List your slot in minutes. We bring the customers, handle payments, and payout weekly.
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-20 bottom-0 h-80 w-[520px] rounded-full bg-[rgb(var(--accent-500))]/20 blur-3xl"
+          />
+          {/* Fine grid overlay */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(to_right,rgba(255,255,255,0.4)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.4)_1px,transparent_1px)] [background-size:28px_28px]"
+          />
+
+          <div className="relative grid gap-10 p-6 sm:p-10 lg:grid-cols-[1.1fr,1fr] lg:gap-14 lg:p-14">
+            {/* ── Left: copy + benefits + CTA ── */}
+            <div className="flex flex-col justify-center">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ring-1 ring-white/20 backdrop-blur-sm">
+                <Handshake className="h-3.5 w-3.5" /> For parking owners
+              </span>
+
+              <h2 className="mt-5 font-display text-3xl font-bold leading-[1.15] tracking-tight sm:text-4xl lg:text-[2.75rem]">
+                Own a parking lot?
+                {/* `bg-clip-text` crops at the line-box, so descenders (y, g) get
+                    sheared when leading is tight. Give the gradient span its
+                    own looser leading + a hair of bottom padding so the clip
+                    region extends past the glyph bottoms. */}
+                <span className="mt-1 block bg-gradient-to-r from-white via-emerald-100 to-emerald-200 bg-clip-text pb-2 leading-[1.25] text-transparent">
+                  Start earning today.
+                </span>
+              </h2>
+
+              <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/80 sm:text-base">
+                List your slot in minutes. We bring the customers, handle payments, and send a
+                weekly payout straight to your UPI. You keep full control of pricing and timings.
               </p>
-              <div className="mt-5 flex flex-wrap gap-3">
-                <Link to="/list-your-space" className="btn bg-white text-brand-700 hover:bg-slate-100">
-                  <Building2 className="mr-2 h-4 w-4" /> List your space
-                </Link>
-                {/* <a
-                  href={VENDOR_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn border border-white/30 bg-white/10 text-white hover:bg-white/20"
-                >
-                  Partner login
-                </a> */}
-              </div>
-            </div>
-            <div className="rounded-2xl bg-white/10 p-5 ring-1 ring-white/20 backdrop-blur">
-              <ul className="space-y-2 text-sm">
+
+              {/* Benefits grid */}
+              <ul className="mt-7 grid gap-3 sm:grid-cols-2">
                 {[
-                  'Weekly payouts via UPI',
-                  'Zero setup cost',
-                  'Dynamic pricing handled for you',
-                  'You stay fully in control',
-                ].map((t) => (
-                  <li key={t} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-300" />
-                    {t}
+                  { icon: BadgePercent, label: 'Weekly UPI payouts', desc: 'Direct to your bank' },
+                  { icon: Sparkles,     label: 'Zero setup cost',     desc: 'Free to list, always' },
+                  { icon: TrendingUp,   label: 'Dynamic pricing',      desc: 'Handled for you' },
+                  { icon: ShieldCheck,  label: 'You stay in control',  desc: 'Pause or edit anytime' },
+                ].map(({ icon: Icon, label, desc }) => (
+                  <li
+                    key={label}
+                    className="flex items-start gap-3 rounded-xl bg-white/[0.06] p-3 ring-1 ring-white/10 backdrop-blur-sm transition hover:bg-white/10"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15 text-emerald-200 ring-1 ring-white/20">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-white">{label}</span>
+                      <span className="block text-[12.5px] text-white/65">{desc}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
+
+              {/* CTA */}
+              <div className="mt-8">
+                <Link
+                  to="/list-your-space"
+                  className="group inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-[rgb(var(--accent-900))] shadow-[0_10px_30px_-10px_rgba(0,0,0,0.4)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.5)]"
+                >
+                  <Building2 className="h-4 w-4" />
+                  List your space
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </div>
+
+              {/* Trust row */}
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-white/60">
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5" /> 5-minute setup
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5" /> Verified owners only
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> No lock-in
+                </span>
+              </div>
+            </div>
+
+            {/* ── Right: hero image with floating pills ── */}
+            <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+              <figure className="relative rounded-[1.75rem] bg-white/5 p-2 ring-1 ring-white/15 backdrop-blur-sm">
+                <picture>
+                  <source srcSet="/images/list-space-hero.webp" type="image/webp" />
+                  <img
+                    src="/images/list-space-hero.jpg"
+                    alt="A busy parking lot ready to welcome customers"
+                    width={1254}
+                    height={1254}
+                    loading="lazy"
+                    decoding="async"
+                    className="block h-auto w-full rounded-[1.25rem] object-cover"
+                  />
+                </picture>
+              </figure>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* TESTIMONIALS */}
-      <section className="mx-auto max-w-6xl px-4 py-12">
-        <div className="mb-8 text-center">
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Loved by Owners</p>
-          <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">What people are saying</h2>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {TESTIMONIALS.map((t) => (
-            <div key={t.name} className="card p-6 transition hover:shadow-md">
-              <Quote className="h-6 w-6 text-brand-500/60" />
-              <p className="mt-3 text-sm text-slate-700 dark:text-slate-300">{t.body}</p>
-              <div className="mt-4 flex items-center gap-1 text-amber-500">
-                {Array.from({ length: t.rating }).map((_, i) => (
-                  <Star key={i} className="h-3.5 w-3.5 fill-current" />
-                ))}
-              </div>
-              <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
-                <p className="text-sm font-semibold">{t.name}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{t.role}</p>
-              </div>
-            </div>
-          ))}
         </div>
       </section>
 

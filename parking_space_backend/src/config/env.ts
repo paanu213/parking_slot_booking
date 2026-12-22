@@ -100,6 +100,14 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().optional(),
+
+  // Amazon SES — required for email OTP login. Optional so server boots
+  // without them in local dev; the OTP endpoint throws at request time
+  // if any of these are missing.
+  SES_REGION: z.string().optional(),
+  SES_ACCESS_KEY_ID: z.string().optional(),
+  SES_SECRET_ACCESS_KEY: z.string().optional(),
+  SES_FROM_EMAIL: z.string().email().optional(),
 });
 
 const parsed = schema.safeParse(process.env);

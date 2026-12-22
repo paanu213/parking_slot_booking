@@ -13,9 +13,6 @@ export const updateProfileSchema = z.object({
   businessName: z.string().min(2).max(120).optional(),
   contactPhone: z.string().min(7).max(20).optional(),
   address:      z.string().min(3).max(255).optional(),
-  gstNumber:    z.string().max(32).optional(),
-  panNumber:    z.string().max(16).optional(),
-  payoutUpiId:  z.string().max(64).optional(),
   aadharNumber: z.string().max(20).nullish(),
   aadharDocUrl: z.union([z.string().url(), z.literal('')]).nullish(),
 }).partial();
@@ -25,25 +22,37 @@ export const aadhaarUploadSchema = z.object({
   aadharDocUrl: z.string().url(),
 });
 
+/**
+ * User-level KYC (UserKyc table) — works for lead-only users too, since
+ * KYC is attached to User, not Vendor. Both fields are optional so the
+ * user can submit a number first and a doc later (or vice-versa).
+ */
+export const userKycUpdateSchema = z.object({
+  aadharNumber: z.string().trim().max(20).optional(),
+  aadharDocUrl: z.union([z.string().url(), z.literal('')]).optional(),
+});
+
 export const locationSchema = z.object({
   name: z.string().min(2).max(120),
-  description: z.string().max(2000).optional(),
+  description: z.string().max(2000).nullish(),
   addressLine: z.string().min(3).max(255),
-  landmark: z.string().trim().max(160).optional(),
-  district: z.string().trim().max(80).optional(),
+  landmark: z.string().trim().max(160).nullish(),
+  district: z.string().trim().max(80).nullish(),
   city: z.string().trim().min(2).max(80),
   state: z.string().trim().min(2).max(80),
   pincode: z.string().trim().min(3).max(12),
-  area: z.string().trim().max(100).optional(),
+  area: z.string().trim().max(100).nullish(),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
 });
 
 export const slotSchema = z.object({
-  code: z.string().min(1).max(32),
+  // Optional — auto-generated server-side (`S01`, `S02`, …) when the UI omits it.
+  code: z.string().min(1).max(32).optional(),
   vehicleType: z.string().default('FOUR_WHEELER'),
   hourlyPrice: z.number().nonnegative(),
-  dailyPrice: z.number().nonnegative().default(0),   // kept for DB compat; UI no longer collects it
+  // Daily tariff. Defaults to 0 when omitted; the vendor UI now collects it.
+  dailyPrice: z.number().nonnegative().default(0),
   monthlyPrice: z.number().nonnegative().nullish(),
 });
 
@@ -51,7 +60,7 @@ export const slotUpdateSchema = z.object({
   code: z.string().min(1).max(32).optional(),
   vehicleType: z.string().optional(),
   hourlyPrice: z.number().nonnegative().optional(),
-  dailyPrice: z.number().nonnegative().optional(),
+  dailyPrice: z.number().nonnegative().nullable().optional(),
   monthlyPrice: z.number().nonnegative().nullish(),
 });
 
@@ -90,6 +99,7 @@ export const editGuestSchema = z.object({
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type AadhaarUploadInput = z.infer<typeof aadhaarUploadSchema>;
+export type UserKycUpdateInput = z.infer<typeof userKycUpdateSchema>;
 export type LocationInput = z.infer<typeof locationSchema>;
 export type SlotInput = z.infer<typeof slotSchema>;
 export type SlotUpdateInput = z.infer<typeof slotUpdateSchema>;

@@ -151,6 +151,20 @@ export const ListYourSpacePage = () => {
   const [uploadErr, setUploadErr] = useState<string | null>(null);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
 
+  // Existing KYC (UserKyc) — a user who already submitted a lead doesn't need
+  // to upload Aadhaar again. `/vendor/me/kyc` requires a prior lead or Vendor
+  // row, so first-time submitters simply get null and see the inputs.
+  const { data: existingKyc } = useQuery<{ aadharNumber: string | null; aadharDocUrl: string | null; verifiedAt: string | null } | null>({
+    queryKey: ['my-kyc'],
+    queryFn:  async () => {
+      try { return (await api.get('/vendor/me/kyc')).data ?? null; }
+      catch { return null; }
+    },
+    enabled:  !!user,
+    retry:    false,
+  });
+  const hasKycOnFile = !!(existingKyc?.aadharDocUrl || existingKyc?.aadharNumber);
+
   // Prefill from the signed-in account on step 2.
   useEffect(() => {
     if (!user) return;
@@ -416,37 +430,6 @@ export const ListYourSpacePage = () => {
         </div>
       </section>
 
-      {/* BENEFITS */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
-        <SectionHeader eyebrow="Why partner with us" title="The easiest way to put your bays to work" desc="No setup fee, no long contracts. You stay in control of pricing and bookings, we bring the drivers." />
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {BENEFITS.map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="card group p-6 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-500/10">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500/15 to-brand-500/5 text-brand-600 ring-1 ring-brand-500/20 transition group-hover:scale-105"><Icon className="h-5 w-5" /></span>
-              <h3 className="mt-6 text-base font-semibold leading-snug">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* HOW IT WORKS */}
-      <section className="border-t border-slate-200/60 bg-slate-50 py-16 sm:py-24 dark:border-slate-800/60 dark:bg-slate-900/40">
-        <div className="mx-auto max-w-6xl px-4">
-          <SectionHeader eyebrow="Three steps" title="How it works" desc="From first message to your first booking, usually within a day." />
-          <ol className="relative mt-12 grid gap-5 sm:grid-cols-3">
-            <span aria-hidden className="absolute left-[16%] right-[16%] top-11 hidden h-px bg-gradient-to-r from-brand-200 via-brand-300 to-brand-200 sm:block dark:from-brand-500/20 dark:via-brand-500/40 dark:to-brand-500/20" />
-            {STEPS.map((s) => (
-              <li key={s.n} className="card relative p-6">
-                <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-400 font-display text-lg font-bold text-slate-900 shadow-md shadow-brand-500/30">{s.n}</span>
-                <h3 className="mt-6 text-base font-semibold leading-snug">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{s.desc}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
       {/* LEAD FORM (WIZARD) */}
       <section id="lead-form" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-16 sm:py-24">
         <div ref={wizardTop} aria-hidden className="scroll-mt-24" />
@@ -495,6 +478,11 @@ export const ListYourSpacePage = () => {
                     aadharDoc={aadharDoc}
                     onAadharUpload={uploadAadhar}
                     onAadharRemove={() => setAadharDoc(null)}
+                    kycOnFile={hasKycOnFile ? {
+                      verified:   !!existingKyc?.verifiedAt,
+                      hasDoc:     !!existingKyc?.aadharDocUrl,
+                      hasNumber:  !!existingKyc?.aadharNumber,
+                    } : null}
                   />
                 </div>
                 <div className={cn(step !== 2 && 'hidden')}>
@@ -557,6 +545,37 @@ export const ListYourSpacePage = () => {
         )}
       </section>
 
+      {/* BENEFITS */}
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
+        <SectionHeader eyebrow="Why partner with us" title="The easiest way to put your bays to work" desc="No setup fee, no long contracts. You stay in control of pricing and bookings, we bring the drivers." />
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {BENEFITS.map(({ icon: Icon, title, desc }) => (
+            <div key={title} className="card group p-6 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-500/10">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500/15 to-brand-500/5 text-brand-600 ring-1 ring-brand-500/20 transition group-hover:scale-105"><Icon className="h-5 w-5" /></span>
+              <h3 className="mt-6 text-base font-semibold leading-snug">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section className="border-t border-slate-200/60 bg-slate-50 py-16 sm:py-24 dark:border-slate-800/60 dark:bg-slate-900/40">
+        <div className="mx-auto max-w-6xl px-4">
+          <SectionHeader eyebrow="Three steps" title="How it works" desc="From first message to your first booking, usually within a day." />
+          <ol className="relative mt-12 grid gap-5 sm:grid-cols-3">
+            <span aria-hidden className="absolute left-[16%] right-[16%] top-11 hidden h-px bg-gradient-to-r from-brand-200 via-brand-300 to-brand-200 sm:block dark:from-brand-500/20 dark:via-brand-500/40 dark:to-brand-500/20" />
+            {STEPS.map((s) => (
+              <li key={s.n} className="card relative p-6">
+                <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-400 font-display text-lg font-bold text-slate-900 shadow-md shadow-brand-500/30">{s.n}</span>
+                <h3 className="mt-6 text-base font-semibold leading-snug">{s.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{s.desc}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
       <Footer />
       </div>
     </>
@@ -572,13 +591,14 @@ type ErrorsMap = FieldErrors<LeadForm>;
 
 // ── Step 1: Owner + business + KYC ──────────────────────────────────────────
 const Step1Fields = ({
-  register, errors, accountEmail, aadharDoc, onAadharUpload, onAadharRemove,
+  register, errors, accountEmail, aadharDoc, onAadharUpload, onAadharRemove, kycOnFile,
 }: {
   register: RegisterFn; errors: ErrorsMap;
   accountEmail: string | undefined;
   aadharDoc: { url: string } | null;
   onAadharUpload: (f: File) => void;
   onAadharRemove: () => void;
+  kycOnFile: { verified: boolean; hasDoc: boolean; hasNumber: boolean } | null;
 }) => (
   <div className="space-y-6">
     <div>
@@ -629,33 +649,59 @@ const Step1Fields = ({
       </div>
     </div>
 
-    <div>
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">KYC <span className="ml-1 font-normal text-slate-400 normal-case">Optional, helps us verify faster</span></p>
-      <div className="mt-2 grid gap-x-5 gap-y-5 sm:grid-cols-2">
-        <Field label="Aadhaar number" error={errors.aadharNumber?.message}>
-          <input type="tel" inputMode="numeric" maxLength={12} className={cn('input mt-1', errors.aadharNumber && 'border-rose-500')} placeholder="12 digits"
-            {...register('aadharNumber', {
-              pattern: { value: /^\d{12}$/, message: 'Aadhaar must be 12 digits' },
-              onChange: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 12); },
-            })} />
-        </Field>
-        <Field label="Aadhaar document" hint="JPEG, PNG, WebP or PDF · ≤10 MB">
-          {aadharDoc ? (
-            <div className="mt-1 flex items-center gap-3 rounded-xl border border-accent-300 bg-accent-50/60 px-3 py-2 dark:border-accent-500/30 dark:bg-accent-500/10">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-accent-600" />
-              <a href={aadharDoc.url} target="_blank" rel="noopener noreferrer" className="flex-1 truncate text-xs font-medium text-accent-700 underline dark:text-accent-300">Uploaded</a>
-              <button type="button" onClick={onAadharRemove} className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-3.5 w-3.5" /></button>
-            </div>
-          ) : (
-            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-500 hover:border-brand-400 dark:border-slate-700 dark:bg-slate-900">
-              <Upload className="h-4 w-4" />
-              Choose file
-              <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onAadharUpload(f); e.target.value = ''; }} />
-            </label>
-          )}
-        </Field>
+    {kycOnFile ? (
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">KYC</p>
+        <div className={cn(
+          'mt-2 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm',
+          kycOnFile.verified
+            ? 'border-accent-300 bg-accent-50/60 text-accent-800 dark:border-accent-500/30 dark:bg-accent-500/10 dark:text-accent-200'
+            : 'border-amber-300 bg-amber-50/60 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200',
+        )}>
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p className="font-semibold">
+              {kycOnFile.verified ? 'Aadhaar verified · on file' : 'Aadhaar already submitted'}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed">
+              {kycOnFile.verified
+                ? "Your KYC is approved, so this request will reuse it. No need to re-upload."
+                : "We already have your Aadhaar from an earlier request. We'll reuse it here."}
+            </p>
+          </div>
+        </div>
+        {/* Keep the fields registered but empty so the backend reads KYC from UserKyc. */}
+        <input type="hidden" {...register('aadharNumber')} />
       </div>
-    </div>
+    ) : (
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">KYC <span className="ml-1 font-normal text-slate-400 normal-case">Optional, helps us verify faster</span></p>
+        <div className="mt-2 grid gap-x-5 gap-y-5 sm:grid-cols-2">
+          <Field label="Aadhaar number" error={errors.aadharNumber?.message}>
+            <input type="tel" inputMode="numeric" maxLength={12} className={cn('input mt-1', errors.aadharNumber && 'border-rose-500')} placeholder="12 digits"
+              {...register('aadharNumber', {
+                pattern: { value: /^\d{12}$/, message: 'Aadhaar must be 12 digits' },
+                onChange: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 12); },
+              })} />
+          </Field>
+          <Field label="Aadhaar document" hint="JPEG, PNG, WebP or PDF · ≤10 MB">
+            {aadharDoc ? (
+              <div className="mt-1 flex items-center gap-3 rounded-xl border border-accent-300 bg-accent-50/60 px-3 py-2 dark:border-accent-500/30 dark:bg-accent-500/10">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-accent-600" />
+                <a href={aadharDoc.url} target="_blank" rel="noopener noreferrer" className="flex-1 truncate text-xs font-medium text-accent-700 underline dark:text-accent-300">Uploaded</a>
+                <button type="button" onClick={onAadharRemove} className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-3.5 w-3.5" /></button>
+              </div>
+            ) : (
+              <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-500 hover:border-brand-400 dark:border-slate-700 dark:bg-slate-900">
+                <Upload className="h-4 w-4" />
+                Choose file
+                <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onAadharUpload(f); e.target.value = ''; }} />
+              </label>
+            )}
+          </Field>
+        </div>
+      </div>
+    )}
   </div>
 );
 
@@ -932,7 +978,7 @@ const LockedField = ({ label, value, className }: { label: string; value: string
       </span>
     </div>
     <div className="mt-1 flex h-10 items-center rounded-xl border border-slate-200 bg-slate-100/60 px-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300">
-      {value || <span className="text-slate-400">—</span>}
+      {value || <span className="text-slate-400">·</span>}
     </div>
   </div>
 );

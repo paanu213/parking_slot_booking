@@ -5,6 +5,13 @@ import {
   ArrowLeft, Building2, User, Phone, Mail, MapPin,
   Lock, CheckCircle2, Eye, EyeOff, ShieldCheck, UploadCloud, FileText, X,
 } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  FormRow, TextField,
+  Stack, Box, Typography, Grid, IconButton,
+} from '@ps/ui/mui';
+import { InputAdornment } from '@mui/material';
 import { api } from '@/lib/api';
 
 interface VendorForm {
@@ -29,36 +36,26 @@ const EMPTY: VendorForm = {
   tempPassword: '',
 };
 
-// ── Field component ────────────────────────────────────────────────────────────
-const Field = ({
-  label, required, hint, error, children,
-}: {
-  label: string; required?: boolean; hint?: string; error?: string; children: React.ReactNode;
-}) => (
-  <div className="space-y-1">
-    <label className="block text-sm font-medium">
-      {label}
-      {required && <span className="ml-0.5 text-red-500">*</span>}
-    </label>
-    {children}
-    {hint  && !error && <p className="text-xs text-slate-400">{hint}</p>}
-    {error && <p className="text-xs text-red-500">{error}</p>}
-  </div>
-);
-
-// ── Section wrapper ────────────────────────────────────────────────────────────
 const Section = ({
   icon: Icon, title, children,
 }: {
-  icon: React.ComponentType<{ className?: string }>; title: string; children: React.ReactNode;
+  icon: React.ComponentType<any>;
+  title: string;
+  children: React.ReactNode;
 }) => (
-  <div className="card p-5">
-    <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-      <Icon className="h-4 w-4 text-brand-500" />
-      <h2 className="text-sm font-semibold">{title}</h2>
-    </div>
-    <div className="space-y-4">{children}</div>
-  </div>
+  <DsCard
+    sx={{ mb: 2.5 }}
+    title={
+      <Stack direction="row" alignItems="center" spacing={1}>
+        <Box sx={{ color: 'primary.main', display: 'flex' }}>
+          <Icon size={16} />
+        </Box>
+        <Typography variant="subtitle2" fontWeight={700}>{title}</Typography>
+      </Stack>
+    }
+  >
+    <Stack spacing={2}>{children}</Stack>
+  </DsCard>
 );
 
 // ── Aadhar doc picker ──────────────────────────────────────────────────────────
@@ -74,56 +71,82 @@ const DocPicker = ({
 
   if (url) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-800/40 dark:bg-emerald-900/20">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-900/40">
-          {isPdf
-            ? <FileText className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-            : <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+      <Stack
+        direction="row"
+        alignItems="center"
+        spacing={1.5}
+        sx={{
+          borderRadius: 2,
+          border: '1px solid',
+          borderColor: 'success.light',
+          bgcolor: 'rgba(34,197,94,0.08)',
+          px: 2, py: 1.5,
+        }}
+      >
+        <Box sx={{
+          width: 36, height: 36, borderRadius: 1.5,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          bgcolor: 'rgba(34,197,94,0.15)', color: 'success.dark', flexShrink: 0,
+        }}>
+          {isPdf ? <FileText size={18} /> : <CheckCircle2 size={18} />}
+        </Box>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography variant="body2" fontWeight={600} color="success.dark">
             {file ? file.name : 'Document uploaded'}
-          </p>
-          <a href={url} target="_blank" rel="noreferrer"
-            className="text-xs text-emerald-600 underline dark:text-emerald-400">
+          </Typography>
+          <Typography
+            component="a" href={url} target="_blank" rel="noreferrer"
+            variant="caption" color="success.dark"
+            sx={{ textDecoration: 'underline' }}
+          >
             View document
-          </a>
-        </div>
-        <button type="button" onClick={onClear}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+          </Typography>
+        </Box>
+        <IconButton size="small" onClick={onClear} aria-label="Remove document">
+          <X size={16} />
+        </IconButton>
+      </Stack>
     );
   }
 
   return (
-    <div
-      onClick={() => ref.current?.click()}
-      className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-5 text-center transition
-        ${uploading ? 'pointer-events-none opacity-60' : 'border-slate-300 hover:border-brand-500 dark:border-slate-700'}`}
+    <Box
+      onClick={() => !uploading && ref.current?.click()}
+      sx={{
+        cursor: uploading ? 'not-allowed' : 'pointer',
+        opacity: uploading ? 0.6 : 1,
+        borderRadius: 2,
+        border: '2px dashed',
+        borderColor: 'divider',
+        p: 2.5,
+        textAlign: 'center',
+        transition: 'border-color 120ms ease',
+        '&:hover': uploading ? undefined : { borderColor: 'primary.main' },
+      }}
     >
-      <UploadCloud className="mb-2 h-6 w-6 text-slate-400" />
-      <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-        {uploading ? 'Uploading…' : 'Click to upload Aadhar document'}
-      </p>
-      <p className="mt-1 text-xs text-slate-400">JPEG, PNG, WebP or PDF · max 10 MB</p>
+      <Box sx={{ color: 'text.disabled', display: 'flex', justifyContent: 'center', mb: 1 }}>
+        <UploadCloud size={24} />
+      </Box>
+      <Typography variant="body2" fontWeight={600} color="text.secondary">
+        {uploading ? 'Uploading...' : 'Click to upload Aadhar document'}
+      </Typography>
+      <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 0.5 }}>
+        JPEG, PNG, WebP or PDF, max 10 MB
+      </Typography>
       <input
         ref={ref}
         type="file"
         accept="image/jpeg,image/png,image/webp,application/pdf"
-        className="hidden"
+        style={{ display: 'none' }}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }}
       />
-    </div>
+    </Box>
   );
 };
 
-// ── Page ──────────────────────────────────────────────────────────────────────
-export const AddVendorPage = () => {
+// ── Page body ────────────────────────────────────────────────────────────────
+const AddVendorPageBody = () => {
   const navigate = useNavigate();
-  // When converting a "List your space" request, the form is pre-filled from the
-  // lead and the lead is marked approved on success.
   const [params] = useSearchParams();
   const leadId = params.get('leadId');
   const [form, setForm]         = useState<VendorForm>(() => ({
@@ -140,20 +163,16 @@ export const AddVendorPage = () => {
   const [aadharDocUrl, setAadharDocUrl] = useState<string | null>(null);
   const [uploadErr, setUploadErr]   = useState('');
 
-  const set = (key: keyof VendorForm) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setForm((f) => ({ ...f, [key]: e.target.value }));
-      setErrors((err) => ({ ...err, [key]: undefined }));
-    };
+  const set = (key: keyof VendorForm) => (value: string) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setErrors((err) => ({ ...err, [key]: undefined }));
+  };
 
-  // Phone fields: digits only, capped at 10.
-  const setPhone = (key: keyof VendorForm) =>
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setForm((f) => ({ ...f, [key]: e.target.value.replace(/\D/g, '').slice(0, 10) }));
-      setErrors((err) => ({ ...err, [key]: undefined }));
-    };
+  const setPhone = (key: keyof VendorForm) => (value: string) => {
+    setForm((f) => ({ ...f, [key]: value.replace(/\D/g, '').slice(0, 10) }));
+    setErrors((err) => ({ ...err, [key]: undefined }));
+  };
 
-  // ── Upload doc mutation ────────────────────────────────────────────────────
   const uploadDoc = useMutation({
     mutationFn: (file: File) => {
       const fd = new FormData();
@@ -176,7 +195,6 @@ export const AddVendorPage = () => {
     setUploadErr('');
   };
 
-  // ── Validate ───────────────────────────────────────────────────────────────
   const validate = (): boolean => {
     const e: Partial<Record<keyof VendorForm, string>> = {};
     if (!form.businessName.trim())                e.businessName = 'Business name is required';
@@ -192,7 +210,6 @@ export const AddVendorPage = () => {
     return Object.keys(e).length === 0;
   };
 
-  // ── Create mutation ────────────────────────────────────────────────────────
   const create = useMutation({
     mutationFn: (body: VendorForm & { aadharDocUrl?: string }) =>
       api.post('/admin/vendors', {
@@ -207,7 +224,6 @@ export const AddVendorPage = () => {
         tempPassword: body.tempPassword,
       }),
     onSuccess: () => {
-      // Mark the originating request as approved/converted (best-effort).
       if (leadId) api.patch(`/admin/vendor-leads/${leadId}`, { status: 'APPROVED' }).catch(() => {});
       setTimeout(() => navigate(leadId ? '/requests' : '/vendors'), 1500);
     },
@@ -221,170 +237,219 @@ export const AddVendorPage = () => {
   };
 
   return (
-    <section className="mx-auto max-w-2xl p-6">
-      {/* Header */}
-      <div className="mb-6 flex items-center gap-3">
-        <button
-          onClick={() => navigate('/vendors')}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 transition"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold">Add Vendor</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Create a vendor account directly, it will be marked as approved immediately.
-          </p>
-        </div>
-      </div>
+    <Box sx={{ p: 3, maxWidth: 720, mx: 'auto' }}>
+      <DsButton
+        variant="text" tone="neutral" size="small"
+        startIcon={<ArrowLeft size={14} />}
+        onClick={() => navigate('/vendors')}
+        sx={{ mb: 1.5, ml: -1 }}
+      >
+        Back to Vendors
+      </DsButton>
+
+      <PageHeader
+        title="Add Vendor"
+        subtitle="Create a vendor account directly; it will be marked approved immediately."
+      />
 
       {/* Success */}
       {create.isSuccess && (
-        <div className="mb-5 flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">
-          <CheckCircle2 className="h-5 w-5 shrink-0" />
-          <div>
-            <p className="text-sm font-semibold">Vendor created successfully!</p>
-            <p className="text-xs opacity-75">Redirecting to vendors list…</p>
-          </div>
-        </div>
+        <Stack
+          direction="row" alignItems="center" spacing={1.5}
+          sx={{
+            mb: 2.5, px: 2, py: 1.5, borderRadius: 2,
+            bgcolor: 'rgba(34,197,94,0.1)', color: 'success.dark',
+          }}
+        >
+          <CheckCircle2 size={18} />
+          <Box>
+            <Typography variant="body2" fontWeight={700}>Vendor created successfully!</Typography>
+            <Typography variant="caption" sx={{ opacity: 0.8 }}>Redirecting to vendors list...</Typography>
+          </Box>
+        </Stack>
       )}
 
       {/* API error */}
       {create.isError && (
-        <div className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
-          {(create.error as any)?.response?.data?.message ?? (create.error as Error).message}
-        </div>
+        <Box sx={{
+          mb: 2.5, px: 2, py: 1.5, borderRadius: 2,
+          bgcolor: 'rgba(225,29,72,0.08)', color: 'error.dark',
+        }}>
+          <Typography variant="body2">
+            {(create.error as any)?.response?.data?.message ?? (create.error as Error).message}
+          </Typography>
+        </Box>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-
-        {/* ── Business Details ── */}
+      <Box component="form" onSubmit={handleSubmit}>
+        {/* Business Details */}
         <Section icon={Building2} title="Business Details">
-          <Field label="Business Name" required error={errors.businessName}>
-            <input
-              className={`input w-full ${errors.businessName ? 'border-red-400 focus:ring-red-400' : ''}`}
+          <FormRow label="Business Name" required error={errors.businessName}>
+            <TextField
+              fullWidth
               placeholder="e.g. City Park Pvt. Ltd."
               value={form.businessName}
-              onChange={set('businessName')}
+              onChange={(e) => set('businessName')(e.target.value)}
+              error={Boolean(errors.businessName)}
             />
-          </Field>
+          </FormRow>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Business Contact Phone" required error={errors.contactPhone}>
-              <div className="relative">
-                <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6}>
+              <FormRow label="Business Contact Phone" required error={errors.contactPhone}>
+                <TextField
+                  fullWidth
                   type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  className={`input w-full pl-9 ${errors.contactPhone ? 'border-red-400 focus:ring-red-400' : ''}`}
+                  inputProps={{ inputMode: 'numeric', maxLength: 10 }}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Phone size={14} />
+                      </InputAdornment>
+                    ),
+                  }}
                   placeholder="10-digit mobile"
                   value={form.contactPhone}
-                  onChange={setPhone('contactPhone')}
+                  onChange={(e) => setPhone('contactPhone')(e.target.value)}
+                  error={Boolean(errors.contactPhone)}
                 />
-              </div>
-            </Field>
+              </FormRow>
+            </Grid>
 
-            <Field label="Business Address" required error={errors.address}>
-              <div className="relative">
-                <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  className={`input w-full pl-9 ${errors.address ? 'border-red-400 focus:ring-red-400' : ''}`}
+            <Grid item xs={12} sm={6}>
+              <FormRow label="Business Address" required error={errors.address}>
+                <TextField
+                  fullWidth
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <MapPin size={14} />
+                      </InputAdornment>
+                    ),
+                  }}
                   placeholder="Business address"
                   value={form.address}
-                  onChange={set('address')}
+                  onChange={(e) => set('address')(e.target.value)}
+                  error={Boolean(errors.address)}
                 />
-              </div>
-            </Field>
-          </div>
+              </FormRow>
+            </Grid>
+          </Grid>
         </Section>
 
-        {/* ── Owner / Login Account ── */}
+        {/* Owner / Login Account */}
         <Section icon={User} title="Owner Account">
-          <p className="text-xs text-slate-500">These details create the login account for the vendor.</p>
+          <Typography variant="caption" color="text.secondary">
+            These details create the login account for the vendor.
+          </Typography>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Full Name" required error={errors.fullName}>
-              <div className="relative">
-                <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  className={`input w-full pl-9 ${errors.fullName ? 'border-red-400 focus:ring-red-400' : ''}`}
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6}>
+              <FormRow label="Full Name" required error={errors.fullName}>
+                <TextField
+                  fullWidth
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <User size={14} />
+                      </InputAdornment>
+                    ),
+                  }}
                   placeholder="Owner's full name"
                   value={form.fullName}
-                  onChange={set('fullName')}
+                  onChange={(e) => set('fullName')(e.target.value)}
+                  error={Boolean(errors.fullName)}
                 />
-              </div>
-            </Field>
+              </FormRow>
+            </Grid>
 
-            <Field label="Personal Phone" hint="Optional, personal contact number">
-              <div className="relative">
-                <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
+            <Grid item xs={12} sm={6}>
+              <FormRow label="Personal Phone" hint="Optional, personal contact number">
+                <TextField
+                  fullWidth
                   type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  className="input w-full pl-9"
+                  inputProps={{ inputMode: 'numeric', maxLength: 10 }}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Phone size={14} />
+                      </InputAdornment>
+                    ),
+                  }}
                   placeholder="Personal phone (optional)"
                   value={form.phone}
-                  onChange={setPhone('phone')}
+                  onChange={(e) => setPhone('phone')(e.target.value)}
                 />
-              </div>
-            </Field>
-          </div>
+              </FormRow>
+            </Grid>
+          </Grid>
 
-          <Field label="Email" required hint="Used to log in to the vendor portal" error={errors.email}>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="email"
-                className={`input w-full pl-9 ${errors.email ? 'border-red-400 focus:ring-red-400' : ''}`}
-                placeholder="vendor@example.com"
-                value={form.email}
-                onChange={set('email')}
-              />
-            </div>
-          </Field>
+          <FormRow label="Email" required hint="Used to log in to the vendor portal" error={errors.email}>
+            <TextField
+              fullWidth
+              type="email"
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Mail size={14} />
+                  </InputAdornment>
+                ),
+              }}
+              placeholder="vendor@example.com"
+              value={form.email}
+              onChange={(e) => set('email')(e.target.value)}
+              error={Boolean(errors.email)}
+            />
+          </FormRow>
 
-          <Field
+          <FormRow
             label="Temporary Password"
             required
-            hint="Share this with the vendor, they should change it on first login"
+            hint="Share this with the vendor; they should change it on first login."
             error={errors.tempPassword}
           >
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type={showPwd ? 'text' : 'password'}
-                className={`input w-full pl-9 pr-10 ${errors.tempPassword ? 'border-red-400 focus:ring-red-400' : ''}`}
-                placeholder="Min. 8 characters"
-                value={form.tempPassword}
-                onChange={set('tempPassword')}
-              />
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={() => setShowPwd((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition"
-              >
-                {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </Field>
+            <TextField
+              fullWidth
+              type={showPwd ? 'text' : 'password'}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Lock size={14} />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton size="small" tabIndex={-1} onClick={() => setShowPwd((v) => !v)} aria-label="Toggle password visibility">
+                      {showPwd ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+              placeholder="Min. 8 characters"
+              value={form.tempPassword}
+              onChange={(e) => set('tempPassword')(e.target.value)}
+              error={Boolean(errors.tempPassword)}
+            />
+          </FormRow>
         </Section>
 
-        {/* ── KYC / Aadhar ── */}
+        {/* KYC */}
         <Section icon={ShieldCheck} title="KYC Details">
-          <Field label="Aadhar Card Number" hint="12-digit Aadhar number (optional)">
-            <input
-              className="input w-full"
+          <FormRow label="Aadhar Card Number" hint="12-digit Aadhar number (optional)">
+            <TextField
+              fullWidth
               placeholder="XXXX XXXX XXXX"
-              maxLength={14}
+              inputProps={{ maxLength: 14 }}
               value={form.aadharNumber}
-              onChange={set('aadharNumber')}
+              onChange={(e) => set('aadharNumber')(e.target.value)}
             />
-          </Field>
+          </FormRow>
 
-          <Field label="Aadhar Card Document" hint="Upload a photo or PDF of the Aadhar card (optional)">
+          <FormRow
+            label="Aadhar Card Document"
+            hint="Upload a photo or PDF of the Aadhar card (optional)"
+            error={uploadErr || undefined}
+          >
             <DocPicker
               file={aadharFile}
               uploading={uploadDoc.isPending}
@@ -392,29 +457,39 @@ export const AddVendorPage = () => {
               onFile={handleFile}
               onClear={clearDoc}
             />
-            {uploadErr && <p className="mt-1 text-xs text-red-500">{uploadErr}</p>}
-          </Field>
+          </FormRow>
         </Section>
 
-        {/* ── Submit ── */}
-        <div className="flex gap-3">
-          <button
+        {/* Submit */}
+        <Stack direction="row" spacing={1.5}>
+          <DsButton
             type="button"
+            variant="outline"
+            tone="neutral"
+            fullWidth
             onClick={() => navigate('/vendors')}
-            className="btn-ghost flex-1"
             disabled={create.isPending}
           >
             Cancel
-          </button>
-          <button
+          </DsButton>
+          <DsButton
             type="submit"
-            className="btn-primary flex-1"
-            disabled={create.isPending || create.isSuccess || uploadDoc.isPending}
+            fullWidth
+            loading={create.isPending}
+            disabled={create.isSuccess || uploadDoc.isPending}
           >
-            {create.isPending ? 'Creating Vendor…' : 'Create Vendor'}
-          </button>
-        </div>
-      </form>
-    </section>
+            {create.isPending ? 'Creating Vendor...' : 'Create Vendor'}
+          </DsButton>
+        </Stack>
+      </Box>
+    </Box>
   );
 };
+
+export const AddVendorPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <AddVendorPageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
+);

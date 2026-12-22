@@ -5,7 +5,13 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import { BadRequest, NotFound } from '../../lib/http.js';
+import { cachedRead } from '../../lib/readCache.js';
 import type { SearchInput } from './locations.schema.js';
+
+// Public lists are read-mostly and change only when admin approves/edits a
+// space (reflected within the TTL). Caching them cuts repeated MySQL load on
+// the busiest customer endpoints. Availability is NOT cached (separate, live).
+const PUBLIC_LIST_TTL_MS = 60_000;
 
 /**
  * Customers must only see spaces that are truly bookable:
@@ -22,7 +28,10 @@ const publicLocationFilter: Prisma.ParkingLocationWhereInput = {
   slots:          { some: { status: 'ACTIVE' } },
 };
 
-export const searchLocations = async (input: SearchInput) => {
+export const searchLocations = (input: SearchInput) =>
+  cachedRead(`locations:search:${JSON.stringify(input)}`, () => runSearch(input), PUBLIC_LIST_TTL_MS);
+
+const runSearch = async (input: SearchInput) => {
   const { q, city, area, page, pageSize } = input;
 
   const where: Prisma.ParkingLocationWhereInput = {
@@ -87,7 +96,10 @@ export const searchLocations = async (input: SearchInput) => {
  * Counted in JS (Prisma groupBy + _count orderBy has surfaced MySQL engine
  * quirks on this host — same reason the areas list is de-duped in JS).
  */
-export const listCities = async (): Promise<string[]> => {
+export const listCities = (): Promise<string[]> =>
+  cachedRead('locations:cities', runListCities, PUBLIC_LIST_TTL_MS);
+
+const runListCities = async (): Promise<string[]> => {
   const rows = await prisma.parkingLocation.findMany({
     where: publicLocationFilter,
     select: { city: true },

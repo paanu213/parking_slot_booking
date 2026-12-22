@@ -13,6 +13,7 @@ type ServiceType = 'SPACE_BOOKING' | 'QR_CODE_REGISTRATION' | 'OTHER';
 
 interface BookingDetail {
   id: string;
+  displayId?: string | null;
   reference: string;
   status: string;
   bookingType: string;
@@ -29,6 +30,7 @@ interface BookingDetail {
 
 interface QrOrderDetail {
   id: string;
+  displayId?: string | null;
   status: string;
   plateNumber: string | null;
   shippingName: string;
@@ -38,6 +40,7 @@ interface QrOrderDetail {
 
 interface Transaction {
   id: string;
+  displayId?: string | null;
   provider: string;
   status: PaymentStatus;
   amount: number;
@@ -158,6 +161,11 @@ const TransactionRow = ({ t }: { t: Transaction }) => {
     <div className="card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
+          {t.displayId && (
+            <span className="rounded px-1.5 py-0.5 font-mono text-xs font-bold text-slate-700 bg-slate-100 dark:bg-slate-800 dark:text-slate-200">
+              {t.displayId}
+            </span>
+          )}
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${service.cls}`}>
             <ServiceIcon className="h-3 w-3" /> {service.label}
           </span>
@@ -180,7 +188,12 @@ const TransactionRow = ({ t }: { t: Transaction }) => {
               <Clock className="h-3 w-3" /> {fmtDateTime(t.booking.startAt)} → {fmtDateTime(t.booking.endAt)}
             </span>
           </div>
-          <p className="text-xs text-slate-400">Booking ref {t.booking.reference} · {t.booking.status}</p>
+          <p className="text-xs text-slate-400">
+            {t.booking.displayId && (
+              <span className="mr-1 font-mono font-semibold text-slate-600 dark:text-slate-300">{t.booking.displayId}</span>
+            )}
+            Booking ref {t.booking.reference} · {t.booking.status}
+          </p>
         </div>
       )}
 

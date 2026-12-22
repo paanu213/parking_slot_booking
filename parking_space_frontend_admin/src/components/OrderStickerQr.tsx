@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import QRCodeLib from 'qrcode';
 import { Download, FileText, QrCode } from 'lucide-react';
+import { StatusChip } from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { errMsg } from '@/lib/qrCallingFormat';
@@ -263,29 +264,11 @@ const CHANNEL_LABEL: Record<string, string> = Object.fromEntries(ORDER_TYPES.map
 /** Order type tag, shown for every order: "Website", or "Admin · Influencer" for admin-created ones. */
 export const OrderSourceBadge = ({ source, channel }: { source?: string; channel?: string | null }) =>
   source === 'ADMIN' ? (
-    <span className="mt-1 inline-flex rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30">
-      Admin{channel ? ` · ${CHANNEL_LABEL[channel] ?? channel}` : ''}
-    </span>
+    <StatusChip tone="primary" dot={false} sx={{ mt: 0.5 }}
+      label={`Admin${channel ? ` · ${CHANNEL_LABEL[channel] ?? channel}` : ''}`} />
   ) : (
-    <span className="mt-1 inline-flex rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-      Website
-    </span>
+    <StatusChip tone="neutral" dot={false} sx={{ mt: 0.5 }} label="Website" />
   );
-
-/** Order type filter for the order lists. */
-export const OrderTypeSelect = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-  <select value={value} onChange={(e) => onChange(e.target.value)} className="input h-9 w-44 py-0" aria-label="Order type">
-    <option value="">All order types</option>
-    {ORDER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-  </select>
-);
-
-/** Payment cell label: complimentary and offline payments read differently from online ones. */
-export const paymentLabel = (paymentStatus: string, paymentMode?: string) => {
-  if (paymentStatus === 'PAID' && paymentMode === 'COMPLIMENTARY') return 'COMPLIMENTARY';
-  if (paymentStatus === 'PAID' && paymentMode === 'OFFLINE') return 'PAID OFFLINE';
-  return paymentStatus;
-};
 
 /**
  * Phone numbers on a sticker order: the customer's account mobile, and the

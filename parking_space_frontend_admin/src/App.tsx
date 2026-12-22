@@ -46,6 +46,11 @@ const StickerOrdersPage = lazyPage(() => import('@/pages/StickerOrdersPage'));
 const NewStickerOrderPage = lazyPage(() => import('@/pages/NewStickerOrderPage'));
 const QrBatchesPage = lazyPage(() => import('@/pages/QrBatchesPage'));
 const QrSettingsPage = lazyPage(() => import('@/pages/QrSettingsPage'));
+const DesignSystemPage = lazyPage(() =>
+  import('@ps/ui/mui/Demo').then((m) => ({ default: m.DesignSystemDemo })),
+);
+const OverviewPage = lazyPage(() => import('@/pages/OverviewPage'));
+const VendorsPage = lazyPage(() => import('@/pages/VendorsPage'));
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'SUB_ADMIN'];
 
@@ -1343,15 +1348,13 @@ const Vendors = () => {
               const vendorCurrent: Record<string, string> = {
                 fullName: v.user?.fullName ?? '', phone: v.user?.phone ?? '', email: v.user?.email ?? '',
                 businessName: v.businessName ?? '', contactPhone: v.contactPhone ?? '', address: v.address ?? '',
-                gstNumber: v.gstNumber ?? '', panNumber: v.panNumber ?? '', payoutUpiId: v.payoutUpiId ?? '',
                 aadharNumber: v.aadharNumber ?? '', aadharDocUrl: v.aadharDocUrl ?? '',
               };
               const changedProfile: [string, string][] = pending
                 ? ([
                     ['Full Name', 'fullName'], ['Owner Phone', 'phone'], ['Email', 'email'],
                     ['Business Name', 'businessName'], ['Contact Phone', 'contactPhone'], ['Address', 'address'],
-                    ['Aadhar Number', 'aadharNumber'], ['GST Number', 'gstNumber'],
-                    ['PAN Number', 'panNumber'], ['Payout UPI ID', 'payoutUpiId'], ['Aadhar Document', 'aadharDocUrl'],
+                    ['Aadhar Number', 'aadharNumber'], ['Aadhar Document', 'aadharDocUrl'],
                   ] as [string, string][]).filter(([, k]) => {
                     const nx = String(pending[k] ?? '').trim();
                     return nx && nx !== String(vendorCurrent[k] ?? '').trim();
@@ -1905,6 +1908,7 @@ export default function App() {
         <HydrateSession />
         <Suspense fallback={<PageLoader />}>
 <Routes>
+          <Route path="/design-system" element={<DesignSystemPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route
             path="/*"
@@ -1913,8 +1917,8 @@ export default function App() {
                 <AppShell>
                   <Suspense fallback={<PageLoader />}>
 <Routes>
-                    <Route path="/" element={<Overview />} />
-                    <Route path="/vendors" element={<Vendors />} />
+                    <Route path="/" element={<OverviewPage />} />
+                    <Route path="/vendors" element={<VendorsPage />} />
                     <Route path="/requests" element={<RequestsPage />} />
                     <Route path="/vendors/add" element={<AddVendorPage />} />
                     <Route path="/vendors/:id" element={<VendorDetailsPage />} />

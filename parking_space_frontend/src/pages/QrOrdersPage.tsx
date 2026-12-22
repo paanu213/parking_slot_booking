@@ -15,6 +15,7 @@ type QrOrderStatus = 'PENDING' | 'CONFIRMED' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' 
 
 interface QrOrder {
   id: string;
+  displayId?: string | null;
   plate: string | null;
   status: QrOrderStatus;
   paymentStatus: 'PENDING' | 'PAID' | 'FAILED';
@@ -207,6 +208,11 @@ export const QrOrdersPage = () => {
               <div key={o.id} className="card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
+                    {o.displayId && (
+                      <span className="rounded px-1.5 py-0.5 font-mono text-xs font-bold text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-300">
+                        {o.displayId}
+                      </span>
+                    )}
                     {o.plate ? (
                       <span className="rounded-lg border-2 border-slate-800 bg-white px-2.5 py-1 font-mono text-sm font-bold tracking-wider text-slate-900 dark:border-slate-300 dark:bg-slate-800 dark:text-slate-100">
                         {o.plate}

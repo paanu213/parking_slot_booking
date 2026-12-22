@@ -47,11 +47,14 @@ export const leadSchema = z.object({
   leadType:        z.enum(['PARKING', 'SERVICE']).default('PARKING'),
   serviceCategory: z.string().trim().max(80).optional(),
 
-  // Owner (step 2)
+  // Owner (step 2). For authenticated vendor submissions the backend
+  // reads these from the signed-in User row, so the client no longer has
+  // to re-send them. Guest SERVICE leads still supply them inline — the
+  // controller enforces presence in that case.
   businessName: z.string().trim().min(2).max(120),
-  fullName:     z.string().trim().min(2).max(80),
-  email:        z.string().trim().email().max(120),
-  phone:        mobileSchema,
+  fullName:     z.string().trim().min(2).max(80).optional(),
+  email:        z.string().trim().email().max(120).optional(),
+  phone:        mobileSchema.optional(),
 
   // Business (step 2)
   businessPhone:   mobileSchema.optional(),

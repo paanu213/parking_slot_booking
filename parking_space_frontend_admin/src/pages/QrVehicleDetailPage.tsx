@@ -1,10 +1,19 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Pencil, Users } from 'lucide-react';
+import {
+  ArrowLeft, Bike, Car, Clock, History, Mail,
+  MapPin, Pencil, Phone, PhoneCall, QrCode,
+  ShieldCheck, Truck, Users,
+} from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  Card as DsCard, Button as DsButton, StatCard,
+  StatusChip, DataTable, type ColumnDef,
+  Stack, Box, Typography, Grid,
+} from '@ps/ui/mui';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/cn';
-import { statusCls, fmtDateTime } from '@/lib/qrCallingFormat';
+import { statusTone, statusLabel, fmtDateTime } from '@/lib/qrCallingFormat';
 import { MaskedPhone } from '@/components/MaskedPhone';
 import { VehicleTypeBadge } from '@/components/QrFilters';
 import { QrVehicleEditDrawer } from '@/components/QrVehicleEditDrawer';
@@ -28,16 +37,38 @@ interface VehicleDetail {
   createdAt: string; updatedAt: string;
 }
 
-/**
- * Full-page vehicle detail — was a modal opened from the Vehicles table;
- * moved to its own route (/qr-calling/vehicles/:id) so it's linkable,
- * back/forward-navigable, and has room to breathe.
- */
-export const QrVehicleDetailPage = () => {
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const fmtDate = (d?: string | null) =>
+  d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+
+const VT_ICONS: Record<string, typeof Car> = { CAR: Car, BIKE: Bike, FOUR_WHEELER: Car, TWO_WHEELER: Bike, HEAVY: Truck };
+
+// ── DetailRow ─────────────────────────────────────────────────────────────────
+const DetailRow = ({ icon, label, value }: { icon: React.ReactNode; label: string; value?: React.ReactNode }) => {
+  if (value == null || value === '' || value === '-') return null;
+  return (
+    <Stack direction="row" alignItems="flex-start" spacing={1.5}
+      sx={{ py: 0.75, borderBottom: '1px solid', borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}
+    >
+      <Stack direction="row" alignItems="center" spacing={0.75}
+        sx={{ width: 148, flexShrink: 0, color: 'text.disabled', pt: 0.1 }}
+      >
+        {icon}
+        <Typography variant="caption">{label}</Typography>
+      </Stack>
+      <Typography variant="body2" color="text.primary" sx={{ minWidth: 0, flex: 1 }}>{value}</Typography>
+    </Stack>
+  );
+};
+
+// ── Main ──────────────────────────────────────────────────────────────────────
+const QrVehicleDetailPageBody = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const [callsPage, setCallsPage] = useState(0);
+  const [callsPageSize, setCallsPageSize] = useState(15);
 
   const { data, isLoading } = useQuery<{ vehicle: VehicleDetail }>({
     queryKey: ['admin-qr-vehicle', id],
@@ -50,113 +81,310 @@ export const QrVehicleDetailPage = () => {
     qc.invalidateQueries({ queryKey: ['admin-qr-vehicles'] });
   };
 
-  const validityLabel = (validUntil: string | null, custom?: boolean) =>
-    validUntil
-      ? `${new Date(validUntil).getTime() < Date.now() ? 'Expired' : 'Valid until'} ${new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}${custom ? ' (custom date)' : ' (10-year default)'}`
-      : '10 years from registration';
+  const validityExpired = v?.validUntil ? new Date(v.validUntil).getTime() < Date.now() : false;
+  const validityText = v?.validUntil
+    ? `${validityExpired ? 'Expired' : 'Valid until'} ${fmtDate(v.validUntil)}${v.validityCustom ? ' (custom)' : ''}`
+    : '10 years from registration';
+
+  const hasIce = v ? !!(v.bloodGroup || v.medicalNotes || v.emergencyContacts.length) : false;
+  const completedCalls = v?.calls.filter((c) => c.status === 'COMPLETED' || c.status === 'BRIDGED').length ?? 0;
+
+  const allCalls = v?.calls ?? [];
+  const callSlice = allCalls.slice(callsPage * callsPageSize, (callsPage + 1) * callsPageSize);
+
+  const callColumns: readonly ColumnDef<any>[] = [
+    { key: 'caller', header: 'Caller',
+      render: (c) => <MaskedPhone masked={c.callerMasked} callId={c.id} /> },
+    { key: 'status', header: 'Status',
+      render: (c) => <StatusChip tone={statusTone(c.status)} label={statusLabel(c.status)} /> },
+    { key: 'when', header: 'When',
+      render: (c) => <Typography variant="caption" color="text.disabled" sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(c.initiatedAt)}</Typography> },
+    { key: 'duration', header: 'Duration',
+      render: (c) => <Typography variant="body2">{c.durationSec != null ? `${c.durationSec}s` : '-'}</Typography> },
+  ];
 
   return (
-    <section className="space-y-5 p-6">
-      <div>
-        <button
-          onClick={() => navigate('/qr-calling')}
-          className="mb-3 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-        >
-          <ArrowLeft className="h-3 w-3" />
-          Back to QR Calling
-        </button>
+    <Box sx={{ p: 3 }}>
+      {/* Back */}
+      <DsButton
+        variant="text" tone="neutral" size="small"
+        startIcon={<ArrowLeft size={14} />}
+        onClick={() => navigate('/qr-calling')}
+        sx={{ mb: 2, ml: -1 }}
+      >
+        QR Calling
+      </DsButton>
 
-        {isLoading || !v ? (
-          <p className="text-sm text-slate-500">Loading…</p>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg border-2 border-slate-800 bg-white px-3 py-1.5 font-mono text-lg font-bold tracking-wider dark:border-slate-300 dark:bg-slate-800">
-                {v.plateNumber}
-              </span>
-              <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(v.status))}>{v.status}</span>
-              <VehicleTypeBadge type={v.vehicleType} />
-            </div>
-            <button type="button" onClick={() => setEditing(true)} className="btn-ghost text-sm"><Pencil className="mr-1 h-4 w-4" /> Edit details</button>
-            <VehicleActionsMenu
-              vehicle={{ id: v.id, status: v.status, contactPhone: v.contactPhone, validUntil: v.validUntil, validityCustom: v.validityCustom }}
-              onChanged={refresh}
-            />
-          </div>
-        )}
-      </div>
+      {isLoading || !v ? (
+        <Box sx={{ py: 4, textAlign: 'center' }}>
+          <Typography variant="body2" color="text.secondary">Loading vehicle...</Typography>
+        </Box>
+      ) : (
+        <>
+          {/* Header card */}
+          <DsCard sx={{ mb: 2.5 }}>
+            <Stack direction="row" alignItems="flex-start" justifyContent="space-between" flexWrap="wrap" spacing={2}>
+              <Stack direction="row" alignItems="center" spacing={2} flexWrap="wrap">
+                {/* Plate badge */}
+                <Box sx={{
+                  border: '2px solid', borderColor: 'text.primary',
+                  bgcolor: 'background.paper', px: 2, py: 1, borderRadius: 1.5,
+                  fontFamily: 'monospace', fontSize: '1.25rem', fontWeight: 800,
+                  letterSpacing: '0.1em', flexShrink: 0,
+                }}>
+                  {v.plateNumber}
+                </Box>
 
-      {!isLoading && v && (
-        <div className="max-w-3xl space-y-5">
-          <div className="card grid grid-cols-2 gap-3 p-5 text-sm">
-            <Field label="Owner account" value={`${v.owner.fullName} · ${v.owner.email}`} />
-            <Field label="Contact number" value={v.contactPhone} />
-            <Field label="Owner phone" value={v.owner.phone ?? '-'} />
-            <Field label="Location" value={[v.city, v.state].filter(Boolean).join(', ') || '-'} />
-            <Field label="Owner name (ICE)" value={v.ownerName ?? '-'} />
-            <Field label="Silent hours" value={v.silentFrom || v.silentTo ? `${v.silentFrom ?? '-'} → ${v.silentTo ?? '-'}` : '-'} />
-            <Field label="Emergency card" value={v.emergencyPublic ? 'On' : 'Off'} />
-            <Field label="QR validity" value={validityLabel(v.validUntil, v.validityCustom)} />
-            <Field label="Linked QR sticker" value={v.linkedSticker ? v.linkedSticker.token : 'Not linked yet'} />
-            <Field label="QR batch" value={v.linkedSticker?.batch?.label ?? '-'} />
-          </div>
+                <Box>
+                  <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" sx={{ mb: 0.5 }}>
+                    <StatusChip tone={statusTone(v.status)} label={statusLabel(v.status)} />
+                    <VehicleTypeBadge type={v.vehicleType} />
+                    {v.emergencyPublic && (
+                      <StatusChip tone="danger" label={
+                        <Stack component="span" direction="row" alignItems="center" spacing={0.5}>
+                          <ShieldCheck size={10} />ICE card on
+                        </Stack>
+                      } />
+                    )}
+                    {validityExpired && (
+                      <StatusChip tone="danger" label="QR expired" />
+                    )}
+                  </Stack>
+                  <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
+                    <Typography variant="body2" fontWeight={600}>{v.owner.fullName}</Typography>
+                    <Typography variant="caption" color="text.secondary">{v.owner.email}</Typography>
+                    {(v.city || v.state) && (
+                      <Stack direction="row" alignItems="center" spacing={0.5}>
+                        <MapPin size={12} color="var(--mui-palette-text-disabled, #94a3b8)" />
+                        <Typography variant="caption" color="text.secondary">
+                          {[v.city, v.state].filter(Boolean).join(', ')}
+                        </Typography>
+                      </Stack>
+                    )}
+                  </Stack>
+                </Box>
+              </Stack>
 
-          {(v.emergencyPublic || v.bloodGroup || v.medicalNotes || v.emergencyContacts.length > 0) && (
-            <div className="card p-5">
-              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Emergency details {v.emergencyPublic ? '(card public)' : '(card off, admin view)'}</h3>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <Field label="Blood group" value={v.bloodGroup ?? '-'} />
-                <Field label="Medical notes" value={v.medicalNotes ?? '-'} />
-              </div>
+              <Stack direction="row" spacing={1}>
+                <DsButton variant="outline" tone="neutral" size="small"
+                  startIcon={<Pencil size={14} />}
+                  onClick={() => setEditing(true)}
+                >
+                  Edit
+                </DsButton>
+                <VehicleActionsMenu
+                  vehicle={{ id: v.id, status: v.status, contactPhone: v.contactPhone, validUntil: v.validUntil, validityCustom: v.validityCustom }}
+                  onChanged={refresh}
+                />
+              </Stack>
+            </Stack>
+          </DsCard>
+
+          {/* Stat row */}
+          <Grid container spacing={2} sx={{ mb: 2.5 }}>
+            <Grid item xs={6} sm={3}>
+              <StatCard
+                label="Total calls" value={v.calls.length}
+                icon={<PhoneCall size={16} />} iconTone="primary"
+              />
+            </Grid>
+            <Grid item xs={6} sm={3}>
+              <StatCard
+                label="Connected" value={completedCalls}
+                icon={<PhoneCall size={16} />} iconTone="secondary"
+              />
+            </Grid>
+            <Grid item xs={6} sm={3}>
+              <StatCard
+                label="ICE contacts" value={v.emergencyContacts.length}
+                icon={<Users size={16} />} iconTone={hasIce ? 'warning' : 'neutral'}
+              />
+            </Grid>
+            <Grid item xs={6} sm={3}>
+              <StatCard
+                label="Registered" value={fmtDate(v.createdAt)}
+                icon={<QrCode size={16} />} iconTone="neutral"
+              />
+            </Grid>
+          </Grid>
+
+          {/* Two-col info */}
+          <Grid container spacing={2} sx={{ mb: 2.5 }} alignItems="stretch">
+            <Grid item xs={12} lg={6} sx={{ display: 'flex', flexDirection: 'column' }}>
+              <DsCard title="Vehicle Details" sx={{ flex: 1 }}>
+                <Stack sx={{ mt: -0.5 }}>
+                  <DetailRow icon={<Phone size={13} />} label="Contact number" value={
+                    <Stack component="span" direction="row" alignItems="center" spacing={0.75}>
+                      {v.contactPhone}
+                      {v.contactVerified && (
+                        <StatusChip tone="success" label={
+                          <Stack component="span" direction="row" alignItems="center" spacing={0.25}>
+                            <ShieldCheck size={10} />Verified
+                          </Stack>
+                        } />
+                      )}
+                    </Stack>
+                  } />
+                  <DetailRow icon={<Phone size={13} />} label="Owner phone" value={v.owner.phone ?? undefined} />
+                  <DetailRow icon={<Mail size={13} />} label="Owner email" value={v.owner.email} />
+                  <DetailRow icon={<MapPin size={13} />} label="Location" value={[v.city, v.state].filter(Boolean).join(', ') || undefined} />
+                  <DetailRow icon={<Users size={13} />} label="Owner name (ICE)" value={v.ownerName ?? undefined} />
+                  <DetailRow icon={<Clock size={13} />} label="Silent hours" value={
+                    v.silentFrom || v.silentTo
+                      ? `${v.silentFrom ?? '-'} → ${v.silentTo ?? '-'}`
+                      : undefined
+                  } />
+                </Stack>
+              </DsCard>
+            </Grid>
+
+            <Grid item xs={12} lg={6} sx={{ display: 'flex', flexDirection: 'column' }}>
+              <DsCard title="QR Sticker & Validity" sx={{ flex: 1 }}>
+                <Stack sx={{ mt: -0.5 }}>
+                  <DetailRow icon={<QrCode size={13} />} label="QR token" value={
+                    v.linkedSticker ? (
+                      <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 600 }}>
+                        {v.linkedSticker.token}
+                      </Typography>
+                    ) : (
+                      <Typography variant="body2" color="text.disabled">Not linked yet</Typography>
+                    )
+                  } />
+                  <DetailRow icon={<QrCode size={13} />} label="Batch" value={v.linkedSticker?.batch?.label ?? undefined} />
+                  <DetailRow icon={<QrCode size={13} />} label="Claimed on" value={v.linkedSticker?.claimedAt ? fmtDate(v.linkedSticker.claimedAt) : undefined} />
+                  <Stack direction="row" alignItems="flex-start" spacing={1.5}
+                    sx={{ py: 0.75, borderBottom: '1px solid', borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}
+                  >
+                    <Stack direction="row" alignItems="center" spacing={0.75}
+                      sx={{ width: 148, flexShrink: 0, color: 'text.disabled', pt: 0.1 }}
+                    >
+                      <QrCode size={13} />
+                      <Typography variant="caption">QR validity</Typography>
+                    </Stack>
+                    <Box>
+                      <Typography variant="body2"
+                        sx={{ color: validityExpired ? 'error.main' : v.validityCustom ? 'warning.main' : 'text.primary', fontWeight: 600 }}
+                      >
+                        {validityText}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                </Stack>
+              </DsCard>
+            </Grid>
+          </Grid>
+
+          {/* Emergency / ICE card */}
+          {(v.emergencyPublic || hasIce) && (
+            <DsCard
+              sx={{ mb: 2.5, borderLeft: '3px solid', borderLeftColor: 'error.main' }}
+              title={
+                <Stack direction="row" alignItems="center" spacing={1}>
+                  <ShieldCheck size={16} color="var(--mui-palette-error-main, #be123c)" />
+                  <Typography variant="subtitle2" fontWeight={700}>
+                    Emergency (ICE) Details
+                  </Typography>
+                  <StatusChip
+                    tone={v.emergencyPublic ? 'danger' : 'neutral'}
+                    label={v.emergencyPublic ? 'Card public' : 'Admin view only'}
+                  />
+                </Stack>
+              }
+            >
+              <Grid container spacing={2} sx={{ mb: v.emergencyContacts.length > 0 ? 2 : 0 }}>
+                {v.bloodGroup && (
+                  <Grid item xs={12} sm={6}>
+                    <Typography variant="caption" color="text.disabled" display="block">Blood group</Typography>
+                    <Typography variant="body2" fontWeight={700}>{v.bloodGroup}</Typography>
+                  </Grid>
+                )}
+                {v.medicalNotes && (
+                  <Grid item xs={12} sm={6}>
+                    <Typography variant="caption" color="text.disabled" display="block">Medical notes</Typography>
+                    <Typography variant="body2">{v.medicalNotes}</Typography>
+                  </Grid>
+                )}
+              </Grid>
+
               {v.emergencyContacts.length > 0 && (
-                <ul className="mt-2 space-y-1 text-sm">
-                  {v.emergencyContacts.map((c) => (
-                    <li key={c.id} className="flex items-center gap-2">
-                      <Users className="h-3.5 w-3.5 text-slate-400" />
-                      {c.name}{c.relation ? ` (${c.relation})` : ''}, {c.phone}
-                      {!c.showPublic && <span className="text-xs text-slate-400">(hidden)</span>}
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" sx={{ mb: 1 }}>
+                    Emergency contacts ({v.emergencyContacts.length})
+                  </Typography>
+                  <Stack spacing={0.75}>
+                    {v.emergencyContacts.map((c) => (
+                      <Stack key={c.id} direction="row" alignItems="center" spacing={1.5}
+                        sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, px: 1.5, py: 1 }}
+                      >
+                        <Users size={14} color="var(--mui-palette-text-disabled, #94a3b8)" />
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography variant="body2" fontWeight={600}>
+                            {c.name}{c.relation ? ` · ${c.relation}` : ''}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
+                            {c.phone}
+                          </Typography>
+                        </Box>
+                        {!c.showPublic && (
+                          <StatusChip tone="neutral" label="Hidden" />
+                        )}
+                      </Stack>
+                    ))}
+                  </Stack>
+                </>
               )}
-            </div>
+            </DsCard>
           )}
 
-          <div className="card p-5">
+          {/* Change history */}
+          <DsCard title="Change History" sx={{ mb: 2.5 }}>
             <VehicleChangeHistory vehicleId={v.id} />
-          </div>
+          </DsCard>
 
-          <div className="card p-5">
-            <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Recent calls</h3>
+          {/* Call log */}
+          <DsCard
+            disableContentPadding
+            title={
+              <Typography variant="subtitle2" fontWeight={700}>
+                Call Log
+                <Typography component="span" color="text.disabled" sx={{ ml: 1 }}>({v.calls.length})</Typography>
+              </Typography>
+            }
+          >
             {v.calls.length === 0 ? (
-              <p className="text-xs text-slate-400">No calls yet.</p>
+              <Box sx={{ p: 3, textAlign: 'center' }}>
+                <PhoneCall size={28} color="var(--mui-palette-text-disabled, #94a3b8)" />
+                <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 1 }}>
+                  No calls yet
+                </Typography>
+              </Box>
             ) : (
-              <table className="table">
-                <thead><tr><th>Caller</th><th>Status</th><th>When</th><th>Duration</th></tr></thead>
-                <tbody>
-                  {v.calls.slice(0, 10).map((c) => (
-                    <tr key={c.id}>
-                      <td><MaskedPhone masked={c.callerMasked} callId={c.id} /></td>
-                      <td><span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(c.status))}>{c.status}</span></td>
-                      <td className="text-xs text-slate-400">{fmtDateTime(c.initiatedAt)}</td>
-                      <td>{c.durationSec != null ? `${c.durationSec}s` : '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <>
+                <DataTable
+                  rows={callSlice} rowKey={(c) => c.id} columns={callColumns} flush
+                  pagination={{
+                    page: callsPage, pageSize: callsPageSize, total: allCalls.length,
+                    onPageChange: setCallsPage,
+                    onPageSizeChange: (s) => { setCallsPageSize(s); setCallsPage(0); },
+                  }}
+                />
+              </>
             )}
-          </div>
-
-        </div>
+          </DsCard>
+        </>
       )}
-      {editing && <QrVehicleEditDrawer vehicleId={v!.id} onClose={() => setEditing(false)} onSaved={refresh} />}
-    </section>
+
+      {editing && v && (
+        <QrVehicleEditDrawer vehicleId={v.id} onClose={() => setEditing(false)} onSaved={refresh} />
+      )}
+    </Box>
   );
 };
 
-const Field = ({ label, value }: { label: string; value: string }) => (
-  <div>
-    <p className="text-xs text-slate-400">{label}</p>
-    <p className="font-medium">{value}</p>
-  </div>
+export const QrVehicleDetailPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <QrVehicleDetailPageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
 );

@@ -6,12 +6,20 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".":          "./src/index.ts",
+    "./mui":      "./src/mui/index.ts",
+    "./mui/Demo": "./src/mui/Demo.tsx"
   },
   "peerDependencies": {
-    "react": ">=18",
     "clsx": ">=2",
     "lucide-react": ">=0.300",
+    "react": ">=18",
     "tailwind-merge": ">=2"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^5.18.0",
+    "@mui/material": "^5.18.0"
   }
 }

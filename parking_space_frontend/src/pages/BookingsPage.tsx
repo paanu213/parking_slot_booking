@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/Skeleton';
 
 interface Booking {
   id: string;
+  displayId?: string | null;
   reference: string;
   status: string;
   startAt: string;
@@ -88,7 +89,14 @@ const BookingRow = ({ b }: { b: Booking }) => (
       </div>
       <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
         <Receipt className="h-3 w-3" />
-        Ref: {b.reference}
+        {b.displayId ? (
+          <>
+            <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{b.displayId}</span>
+            <span className="text-slate-400">· {b.reference}</span>
+          </>
+        ) : (
+          <>Ref: {b.reference}</>
+        )}
       </div>
     </div>
     <div className="flex flex-row items-center justify-between gap-3 sm:flex-col sm:items-end">

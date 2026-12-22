@@ -4,6 +4,8 @@
  * All persistence goes through Prisma; no HTTP concerns live here.
  */
 import { prisma } from '../../lib/prisma.js';
+import { DISPLAY_ID_PREFIX, nextDisplayId } from '../../lib/displayId.js';
+import { nextSlotCode } from '../../lib/slotCode.js';
 import { BadRequest, Conflict, Forbidden, NotFound } from '../../lib/http.js';
 import { calculateBookingAmount } from '../../lib/pricing.js';
 import { getCommissionRate, commissionFor } from '../../lib/commission.js';
@@ -14,6 +16,7 @@ import {
   USER_FIELDS,
   type UserField,
   type AadhaarUploadInput,
+  type UserKycUpdateInput,
   type LocationInput,
   type SlotInput,
   type SlotUpdateInput,
@@ -27,7 +30,7 @@ const VENDOR_USER_SELECT = { fullName: true, email: true, phone: true, avatarUrl
 export const getProfile = async (userId: string) => {
   const vendor = await prisma.vendor.findUnique({
     where: { userId },
-    include: { user: { select: VENDOR_USER_SELECT } },
+    include: { user: { select: VENDOR_USER_SELECT }, kyc: true },
   });
   if (!vendor) throw NotFound('Vendor profile not found');
   return vendor;
@@ -36,19 +39,19 @@ export const getProfile = async (userId: string) => {
 export const updateProfile = async (userId: string, body: Record<string, unknown>) => {
   const vendor = await prisma.vendor.findUniqueOrThrow({
     where: { userId },
-    include: { user: { select: { id: true, fullName: true, email: true, phone: true } } },
+    include: { user: { select: { id: true, fullName: true, email: true, phone: true } }, kyc: true },
   });
 
   if (vendor.status === 'APPROVED') {
     // Live account — queue the edit for admin review WITHOUT touching live fields.
     // Accumulate a LIST of requests so a vendor can submit several modifications
     // before an admin acts; the admin sees every one and approves/rejects the set.
+    // KYC (aadharNumber/aadharDocUrl) bypasses this queue — it goes directly to
+    // VendorKyc via the /vendor/me/kyc endpoint.
     const requests = parsePendingEdits(vendor.pendingProfileData as string | null);
     const snapshot: Record<string, unknown> = {
       fullName: vendor.user.fullName, phone: vendor.user.phone, email: vendor.user.email,
       businessName: vendor.businessName, contactPhone: vendor.contactPhone, address: vendor.address,
-      gstNumber: vendor.gstNumber, panNumber: vendor.panNumber, payoutUpiId: vendor.payoutUpiId,
-      aadharNumber: vendor.aadharNumber, aadharDocUrl: vendor.aadharDocUrl,
     };
     const baseline = { ...snapshot, ...mergePendingEdits(requests) };
     if (editChangesAnything(baseline, body, PROFILE_EDIT_FIELDS)) {
@@ -92,15 +95,16 @@ export const updateProfile = async (userId: string, body: Record<string, unknown
  * that were never applied (so orphan files don't linger in storage).
  */
 export const withdrawProfileEdits = async (userId: string) => {
-  const vendor = await prisma.vendor.findUniqueOrThrow({ where: { userId } });
+  const vendor = await prisma.vendor.findUniqueOrThrow({ where: { userId }, include: { kyc: true } });
   const requests = parsePendingEdits(vendor.pendingProfileData as string | null);
   if (requests.length === 0) throw BadRequest('No pending profile changes to withdraw');
 
   // Delete any uploaded-but-never-applied Aadhaar docs from storage.
+  const liveKycDoc = vendor.kyc?.aadharDocUrl ?? null;
   const docs = new Set<string>();
   for (const r of requests) {
     const url = String((r.data as Record<string, unknown>)?.aadharDocUrl ?? '').trim();
-    if (url && url !== vendor.aadharDocUrl) docs.add(url);
+    if (url && url !== liveKycDoc) docs.add(url);
   }
   for (const url of docs) await deleteDocumentByUrl(url).catch(() => {});
 
@@ -111,21 +115,108 @@ export const withdrawProfileEdits = async (userId: string) => {
   });
 };
 
-export const uploadAadhaar = async (userId: string, body: AadhaarUploadInput) => {
-  const vendor = await prisma.vendor.findUniqueOrThrow({ where: { userId } });
-  // Remove the previous doc from storage if it's being replaced.
-  if (vendor.aadharDocUrl && vendor.aadharDocUrl !== body.aadharDocUrl) {
-    await deleteDocumentByUrl(vendor.aadharDocUrl).catch(() => {});
+/**
+ * Read the KYC record for the signed-in user.
+ * - Approved vendors: returns VendorKyc (source of truth) with a normalised shape.
+ * - Lead-only users: returns UserKyc. Returns null if neither exists.
+ */
+export const getUserKyc = async (userId: string) => {
+  const vendor = await prisma.vendor.findUnique({
+    where:  { userId },
+    select: { id: true, kyc: { select: { aadharNumber: true, aadharDocUrl: true, status: true, verifiedAt: true, updatedAt: true } } },
+  });
+  if (vendor) {
+    if (!vendor.kyc) return null;
+    // Normalise to the same shape the frontend expects for UserKyc, adding status.
+    return {
+      aadharNumber: vendor.kyc.aadharNumber,
+      aadharDocUrl: vendor.kyc.aadharDocUrl,
+      verifiedAt:   vendor.kyc.status === 'VERIFIED' ? vendor.kyc.verifiedAt : null,
+      status:       vendor.kyc.status,
+      updatedAt:    vendor.kyc.updatedAt,
+    };
   }
-  return prisma.vendor.update({
+  return prisma.userKyc.findUnique({
+    where:  { userId },
+    select: { aadharNumber: true, aadharDocUrl: true, verifiedAt: true, updatedAt: true },
+  });
+};
+
+/**
+ * Upsert KYC for the signed-in user.
+ * - Approved vendors: writes to VendorKyc (source of truth). Sets status
+ *   PENDING_REVIEW so the admin reviews the new doc before verifying again.
+ * - Lead-only users (no Vendor row yet): writes to UserKyc. When their lead
+ *   is later approved, approveLeadToLive seeds VendorKyc from the lead data.
+ */
+export const updateUserKyc = async (userId: string, body: UserKycUpdateInput) => {
+  const aadharNumber = body.aadharNumber?.trim() || null;
+  const aadharDocUrl = body.aadharDocUrl?.trim() || null;
+
+  const vendor = await prisma.vendor.findUnique({
+    where:  { userId },
+    select: { id: true, kyc: true },
+  });
+
+  if (vendor) {
+    // Approved vendor — write to VendorKyc.
+    const existingDoc = vendor.kyc?.aadharDocUrl ?? null;
+    if (existingDoc && existingDoc !== aadharDocUrl) {
+      await deleteDocumentByUrl(existingDoc).catch(() => {});
+    }
+    const result = await prisma.vendorKyc.upsert({
+      where:  { vendorId: vendor.id },
+      update: { aadharNumber, aadharDocUrl, status: 'PENDING_REVIEW', verifiedAt: null, verifiedById: null },
+      create: { vendorId: vendor.id, aadharNumber, aadharDocUrl, status: 'PENDING_REVIEW' },
+      select: { aadharNumber: true, aadharDocUrl: true, status: true, verifiedAt: true, updatedAt: true },
+    });
+    return result;
+  }
+
+  // Lead-only user — write to UserKyc.
+  const existingUserKyc = await prisma.userKyc.findUnique({
+    where:  { userId },
+    select: { aadharDocUrl: true },
+  });
+  if (existingUserKyc?.aadharDocUrl && existingUserKyc.aadharDocUrl !== aadharDocUrl) {
+    await deleteDocumentByUrl(existingUserKyc.aadharDocUrl).catch(() => {});
+  }
+  return prisma.userKyc.upsert({
+    where:  { userId },
+    update: { aadharNumber, aadharDocUrl, verifiedAt: null },
+    create: { userId, aadharNumber, aadharDocUrl },
+    select: { aadharNumber: true, aadharDocUrl: true, verifiedAt: true, updatedAt: true },
+  });
+};
+
+export const uploadAadhaar = async (userId: string, body: AadhaarUploadInput) => {
+  const vendor = await prisma.vendor.findUniqueOrThrow({
     where: { userId },
-    data: {
-      aadharNumber:       body.aadharNumber ?? vendor.aadharNumber,
-      aadharDocUrl:       body.aadharDocUrl,
-      aadharVerifiedAt:   null,
-      aadharVerifiedById: null,
+    include: { kyc: true },
+  });
+  const existingDoc = vendor.kyc?.aadharDocUrl ?? null;
+  if (existingDoc && existingDoc !== body.aadharDocUrl) {
+    await deleteDocumentByUrl(existingDoc).catch(() => {});
+  }
+  await prisma.vendorKyc.upsert({
+    where:  { vendorId: vendor.id },
+    update: {
+      aadharNumber: body.aadharNumber ?? vendor.kyc?.aadharNumber ?? null,
+      aadharDocUrl: body.aadharDocUrl,
+      status:       'PENDING_REVIEW',
+      verifiedAt:   null,
+      verifiedById: null,
     },
-    include: { user: { select: VENDOR_USER_SELECT } },
+    create: {
+      vendorId:     vendor.id,
+      aadharNumber: body.aadharNumber ?? null,
+      aadharDocUrl: body.aadharDocUrl,
+      status:       'PENDING_REVIEW',
+    },
+  });
+  return prisma.vendor.findUniqueOrThrow({
+    where: { userId },
+    include: { user: { select: VENDOR_USER_SELECT }, kyc: true },
   });
 };
 
@@ -151,12 +242,15 @@ export const ensureOwnSlot = async (vendorUserId: string, slotId: string) => {
 export const createLocation = async (userId: string, body: LocationInput) => {
   const vendor = await prisma.vendor.findUniqueOrThrow({ where: { userId } });
   return prisma.parkingLocation.create({
-    data: { ...body, vendorId: vendor.id, isActive: false, approvalStatus: 'PENDING_REVIEW' },
+    data: {
+      displayId: await nextDisplayId(DISPLAY_ID_PREFIX.SPACE),
+      ...body, vendorId: vendor.id, isActive: false, approvalStatus: 'PENDING_REVIEW',
+    },
   });
 };
 
 export const listLocations = async (userId: string) => {
-  const items = await prisma.parkingLocation.findMany({
+  const rows = await prisma.parkingLocation.findMany({
     where: { vendor: { userId } },
     include: {
       slots: true,
@@ -165,7 +259,26 @@ export const listLocations = async (userId: string) => {
     },
     orderBy: { createdAt: 'desc' },
   });
+  // Surface pending-edit state so the vendor UI can show an "Awaiting review"
+  // banner (and a "Changes rejected" one with the admin's note).
+  const items = rows.map((loc) => {
+    const pendingEdits = parsePendingEdits(loc.pendingData as string | null);
+    return {
+      ...loc,
+      pendingEdits,
+      hasPendingEdits: pendingEdits.length > 0,
+    };
+  });
   return { items };
+};
+
+/** Vendor dismisses the "Changes rejected" banner after reading the note. */
+export const dismissLocationEditRejection = async (userId: string, locationId: string) => {
+  await ensureOwnLocation(userId, locationId);
+  return prisma.parkingLocation.update({
+    where: { id: locationId },
+    data: { lastEditRejectionNote: null, lastEditRejectedAt: null },
+  });
 };
 
 export const deleteLocation = async (userId: string, locationId: string) => {
@@ -226,12 +339,22 @@ export const toggleLocationStatus = async (userId: string, locationId: string, i
 // ── Slots ─────────────────────────────────────────────────────────────────
 export const createSlot = async (userId: string, locationId: string, body: SlotInput) => {
   await ensureOwnLocation(userId, locationId);
-  return prisma.slot.create({ data: { ...body, locationId } });
+  const code = body.code?.trim() || (await nextSlotCode(locationId));
+  return prisma.slot.create({ data: {
+    displayId: await nextDisplayId(DISPLAY_ID_PREFIX.SLOT),
+    ...body, code, locationId,
+  } });
 };
 
 export const updateSlot = async (userId: string, slotId: string, body: SlotUpdateInput) => {
   const slot = await ensureOwnSlot(userId, slotId);
-  return prisma.slot.update({ where: { id: slot.id }, data: body });
+  // `dailyPrice` column is non-null in the DB. Clearing it from the UI (null)
+  // is treated as "0" — display paths hide zero prices.
+  const { dailyPrice, ...rest } = body;
+  const data = dailyPrice === undefined
+    ? rest
+    : { ...rest, dailyPrice: dailyPrice ?? 0 };
+  return prisma.slot.update({ where: { id: slot.id }, data });
 };
 
 export const updateSlotStatus = async (userId: string, slotId: string, status: unknown) => {
@@ -448,6 +571,7 @@ export const createDirectBooking = async (userId: string, input: DirectBookingIn
     const { nanoid } = await import('nanoid');
     return tx.booking.create({
       data: {
+        displayId: await nextDisplayId(DISPLAY_ID_PREFIX.BOOKING, tx),
         reference: `DB-${nanoid(10).toUpperCase()}`,
         slotId,
         userId: existing?.id ?? null,
@@ -568,16 +692,104 @@ export const cancelBooking = async (userId: string, bookingId: string, reason?: 
  * photos, amenities) so the panel can render a rich status card.
  */
 export const listMyLeads = async (userId: string) => {
-  const items = await prisma.vendorLead.findMany({
-    where: { userId, leadType: 'PARKING' },
-    orderBy: { createdAt: 'desc' },
-    select: {
-      id: true, status: true, createdAt: true, reviewedAt: true,
-      businessName: true, spaceName: true, city: true, state: true, pincode: true,
-      addressLine: true, area: true, landmark: true,
-      photos: true, slotGroups: true, amenityIds: true,
-      notes: true, slotsApprox: true,
+  const [items, vendorRow, userKycRow] = await Promise.all([
+    prisma.vendorLead.findMany({
+      where: { userId, leadType: 'PARKING' },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true, status: true, createdAt: true, reviewedAt: true,
+        businessName: true, businessPhone: true, businessAddress: true,
+        spaceName: true, city: true, state: true, pincode: true, district: true,
+        addressLine: true, area: true, landmark: true, description: true,
+        mapsUrl: true, latitude: true, longitude: true,
+        photos: true, slotGroups: true, amenityIds: true,
+        notes: true, slotsApprox: true,
+        rejectionNote: true,
+        aadharNumber: true, aadharDocUrl: true,
+      },
+    }),
+    // VendorKyc for approved vendors — preferred source of truth.
+    prisma.vendor.findUnique({
+      where: { userId },
+      select: { kyc: { select: { status: true, verifiedAt: true } } },
+    }),
+    // UserKyc fallback for lead-only users.
+    prisma.userKyc.findUnique({ where: { userId }, select: { verifiedAt: true } }),
+  ]);
+  // Pick VendorKyc if the user is an approved vendor, else UserKyc.
+  const kycVerifiedAt = (vendorRow?.kyc?.status === 'VERIFIED' ? vendorRow.kyc.verifiedAt : null)
+    ?? userKycRow?.verifiedAt ?? null;
+  return { items: items.map((it) => ({ ...it, kycVerifiedAt })) };
+};
+
+/**
+ * Fetch a single lead by id for the signed-in user. Used by the vendor panel
+ * to prefill the edit form for a rejected lead. Throws NotFound if the lead
+ * doesn't belong to this user.
+ */
+export const getMyLead = async (userId: string, leadId: string) => {
+  const lead = await prisma.vendorLead.findFirst({
+    where: { id: leadId, userId, leadType: 'PARKING' },
+  });
+  if (!lead) throw NotFound('Request not found');
+  return lead;
+};
+
+/**
+ * Vendor edits one of their own leads and resubmits. Allowed on PENDING and
+ * REJECTED leads (both are pre-approval states):
+ *   - REJECTED → flips back to PENDING with the new payload so admin can
+ *     review the fix. Clears the old rejectionNote + review metadata.
+ *   - PENDING  → updates the payload in place, no status change. Lets a
+ *     vendor correct a typo they noticed before the admin got to it.
+ *   - APPROVED → blocked; the live listing is managed from Parking Spaces
+ *     instead, so an edit here would silently diverge from the live data.
+ *
+ * Payload shape matches initial submission (util.schema.ts leadSchema),
+ * minus owner identity which is kept server-side.
+ */
+export const resubmitMyLead = async (
+  userId: string,
+  leadId: string,
+  data: Record<string, unknown>,
+) => {
+  const existing = await prisma.vendorLead.findFirst({
+    where: { id: leadId, userId, leadType: 'PARKING' },
+    select: { id: true, status: true },
+  });
+  if (!existing) throw NotFound('Request not found');
+  if (existing.status === 'APPROVED') {
+    throw BadRequest('This request has already been approved. Manage your live listing from Parking Spaces.');
+  }
+
+  return prisma.vendorLead.update({
+    where: { id: leadId },
+    data: {
+      // Resubmission content
+      businessName:    data.businessName    as string | undefined,
+      businessPhone:   (data.businessPhone   as string | undefined) ?? null,
+      businessAddress: (data.businessAddress as string | undefined) ?? null,
+      city:            (data.city            as string)             ?? undefined,
+      pincode:         (data.pincode         as string | undefined) ?? null,
+      state:           (data.state           as string | undefined) ?? null,
+      district:        (data.district        as string | undefined) ?? null,
+      area:            (data.area            as string | undefined) ?? null,
+      addressLine:     (data.addressLine     as string | undefined) ?? null,
+      spaceName:       (data.spaceName       as string | undefined) ?? null,
+      landmark:        (data.landmark        as string | undefined) ?? null,
+      description:     (data.description     as string | undefined) ?? null,
+      mapsUrl:         (data.mapsUrl         as string | undefined) ?? null,
+      latitude:        (data.latitude        as number | undefined) ?? null,
+      longitude:       (data.longitude       as number | undefined) ?? null,
+      photos:          (data.photos          as unknown)            ?? undefined,
+      amenityIds:      (data.amenityIds      as unknown)            ?? undefined,
+      slotGroups:      (data.slotGroups      as unknown)            ?? undefined,
+      notes:           (data.notes           as string | undefined) ?? null,
+      // Reset review state
+      status:        'PENDING',
+      reviewedAt:    null,
+      reviewedById:  null,
+      rejectionNote: null,
     },
   });
-  return { items };
 };

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Loader2, Trash2 } from 'lucide-react';
+import { Stack, Box, Typography } from '@ps/ui/mui';
 import { api } from '@/lib/api';
 import { Dropzone } from '@ps/ui';
 
@@ -18,13 +19,11 @@ interface Props {
 export const LocationImages = ({ locationId, images }: Props) => {
   const qc = useQueryClient();
 
-  // Local previews for files chosen but not yet confirmed from the server
   const [pendingPreviews, setPendingPreviews] = useState<string[]>([]);
   const [showSuccess, setShowSuccess] = useState(false);
   const pendingRef = useRef<string[]>([]);
   pendingRef.current = pendingPreviews;
 
-  // Revoke object URLs when component unmounts
   useEffect(
     () => () => {
       pendingRef.current.forEach((u) => URL.revokeObjectURL(u));
@@ -42,15 +41,11 @@ export const LocationImages = ({ locationId, images }: Props) => {
       return res.data;
     },
     onSuccess: () => {
-      // Revoke pending object URLs now that real images will load
       pendingPreviews.forEach((u) => URL.revokeObjectURL(u));
       setPendingPreviews([]);
       qc.invalidateQueries({ queryKey: ['vendor-spaces'] });
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 2500);
-    },
-    onError: () => {
-      // Keep previews visible so vendor can retry; clear on their next attempt
     },
   });
 
@@ -69,62 +64,80 @@ export const LocationImages = ({ locationId, images }: Props) => {
   const sorted = [...images].sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold">Photos</h4>
+    <Stack spacing={1.5}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between">
+        <Typography variant="subtitle2" fontWeight={700}>Photos</Typography>
         {showSuccess && (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Uploaded successfully
-          </span>
+          <Stack direction="row" alignItems="center" spacing={0.5} sx={{ color: 'success.main' }}>
+            <CheckCircle2 size={13} />
+            <Typography variant="caption" fontWeight={500}>Uploaded successfully</Typography>
+          </Stack>
         )}
-      </div>
+      </Stack>
 
-      {/* Confirmed images + pending previews */}
       {(sorted.length > 0 || pendingPreviews.length > 0) && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {/* Already saved images */}
+        <Box sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' },
+          gap: 1,
+        }}>
           {sorted.map((img) => (
-            <div
-              key={img.id}
-              className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800"
+            <Box key={img.id}
+              sx={{
+                position: 'relative', aspectRatio: '1 / 1',
+                overflow: 'hidden', borderRadius: 1.5,
+                border: 1, borderColor: 'divider',
+                '&:hover .delete-btn': { opacity: 1 },
+              }}
             >
-              <img
-                src={img.url}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  if (confirm('Delete this photo?')) remove.mutate(img.id);
-                }}
+              <Box component="img" src={img.url} alt="" loading="lazy" decoding="async"
+                sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <Box component="button" type="button"
+                className="delete-btn"
+                onClick={() => { if (confirm('Delete this photo?')) remove.mutate(img.id); }}
                 disabled={remove.isPending}
                 aria-label="Delete photo"
-                className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition group-hover:opacity-100 hover:bg-rose-600 disabled:opacity-50"
+                sx={{
+                  position: 'absolute', top: 6, right: 6,
+                  width: 26, height: 26, borderRadius: '50%',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  bgcolor: 'rgba(0,0,0,0.6)', color: 'white', border: 'none',
+                  cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s',
+                  '&:hover': { bgcolor: 'error.main' },
+                  '&:disabled': { opacity: 0.5 },
+                }}
               >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
+                <Trash2 size={13} />
+              </Box>
+            </Box>
           ))}
 
-          {/* Pending previews — shown while upload is in progress */}
           {upload.isPending &&
             pendingPreviews.map((url, i) => (
-              <div
-                key={`pending-${i}`}
-                className="relative aspect-square overflow-hidden rounded-lg border-2 border-dashed border-brand-400 bg-slate-50 dark:bg-slate-800"
+              <Box key={`pending-${i}`}
+                sx={{
+                  position: 'relative', aspectRatio: '1 / 1',
+                  overflow: 'hidden', borderRadius: 1.5,
+                  border: '2px dashed', borderColor: 'primary.main',
+                  bgcolor: 'action.hover',
+                }}
               >
-                <img src={url} alt="" className="h-full w-full object-cover opacity-50" />
-                {/* Spinner overlay */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/60 dark:bg-slate-900/60">
-                  <Loader2 className="h-5 w-5 animate-spin text-brand-500" />
-                  <span className="text-[10px] font-medium text-brand-600">Uploading…</span>
-                </div>
-              </div>
+                <Box component="img" src={url} alt=""
+                  sx={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.5 }} />
+                <Stack alignItems="center" justifyContent="center" spacing={0.5}
+                  sx={{
+                    position: 'absolute', inset: 0,
+                    bgcolor: 'rgba(255,255,255,0.6)',
+                  }}
+                >
+                  <Loader2 size={20} className="animate-spin" style={{ color: 'var(--mui-palette-primary-main, #6366f1)' }} />
+                  <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 500, color: 'primary.dark' }}>
+                    Uploading…
+                  </Typography>
+                </Stack>
+              </Box>
             ))}
-        </div>
+        </Box>
       )}
 
       <Dropzone
@@ -133,15 +146,15 @@ export const LocationImages = ({ locationId, images }: Props) => {
         hint={
           upload.isPending
             ? `Uploading ${pendingPreviews.length} image${pendingPreviews.length !== 1 ? 's' : ''}…`
-            : `JPEG, PNG or WebP · up to 5 MB each${sorted.length > 0 ? ` · ${sorted.length} uploaded` : ''}`
+            : `JPEG, PNG or WebP, up to 5 MB each${sorted.length > 0 ? ` · ${sorted.length} uploaded` : ''}`
         }
       />
 
       {upload.isError && (
-        <p className="text-xs text-rose-600">
+        <Typography variant="caption" color="error.main">
           Upload failed, {(upload.error as any)?.response?.data?.message ?? 'please try again.'}
-        </p>
+        </Typography>
       )}
-    </div>
+    </Stack>
   );
 };

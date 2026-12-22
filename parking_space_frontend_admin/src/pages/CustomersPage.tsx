@@ -3,11 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Search, UserRound, ToggleLeft, ToggleRight,
-  CalendarCheck, Car, MapPin, ArrowUpDown, Pencil, X, Save,
+  CalendarCheck, Car, MapPin, ArrowUpDown, Pencil, Save,
 } from 'lucide-react';
+import {
+  DesignSystemProvider, ToastProvider,
+  PageHeader, Card as DsCard, Button as DsButton,
+  StatusChip, DataTable, type ColumnDef,
+  Modal, FormRow, TextField, Select,
+  Stack, Box, Typography, Grid, Avatar as MuiAvatar, Skeleton, IconButton, Tooltip,
+} from '@ps/ui/mui';
+import { InputAdornment } from '@mui/material';
 import { api } from '@/lib/api';
 
-// ── Types ─────────────────────────────────────────────────────────────────────
 interface RegisteredCustomer {
   id: string;
   fullName: string;
@@ -28,29 +35,16 @@ interface GuestCustomer {
   locations: string[];
 }
 
-// ── Filter types ───────────────────────────────────────────────────────────────
 type CustomerFilter = 'ALL' | 'GUESTS' | 'REGISTERED';
 type SortKey        = 'newest' | 'oldest' | 'most_bookings' | 'fewest_bookings' | 'name_az';
-
-const FILTER_OPTIONS: { key: CustomerFilter; label: string }[] = [
-  { key: 'ALL',        label: 'All' },
-  { key: 'GUESTS',     label: 'Walk-in Guests' },
-  { key: 'REGISTERED', label: 'Registered Accounts' },
-];
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'newest',          label: 'Newest first' },
   { key: 'oldest',          label: 'Oldest first' },
   { key: 'most_bookings',   label: 'Most bookings / visits' },
   { key: 'fewest_bookings', label: 'Fewest bookings / visits' },
-  { key: 'name_az',         label: 'Name A–Z' },
+  { key: 'name_az',         label: 'Name A-Z' },
 ];
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-const STATUS_CLS = {
-  ACTIVE:   'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-  INACTIVE: 'bg-slate-100   text-slate-600   dark:bg-slate-800       dark:text-slate-400',
-};
 
 const fmtDate = (d: string) =>
   new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -61,15 +55,16 @@ const debounce = (fn: () => void, ms: number) => {
   _debounceTimer = setTimeout(fn, ms);
 };
 
-// ── Sub-components ────────────────────────────────────────────────────────────
-const Avatar = ({ name, guest }: { name: string; guest?: boolean }) => (
-  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-    guest
-      ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-      : 'bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
-  }`}>
+const CustomerAvatar = ({ name, guest }: { name: string; guest?: boolean }) => (
+  <MuiAvatar
+    sx={{
+      width: 32, height: 32, fontSize: 12, fontWeight: 700,
+      bgcolor: guest ? 'warning.light' : 'primary.light',
+      color: guest ? 'warning.dark' : 'primary.dark',
+    }}
+  >
     {(name?.[0] ?? '?').toUpperCase()}
-  </div>
+  </MuiAvatar>
 );
 
 // ── Edit Customer Modal ──────────────────────────────────────────────────────
@@ -87,7 +82,6 @@ const EditCustomerModal = ({
   const qc = useQueryClient();
   const isReg = target.kind === 'registered';
 
-  // Initial form values depend on the row kind
   const [form, setForm] = useState(() =>
     isReg
       ? {
@@ -147,143 +141,99 @@ const EditCustomerModal = ({
     (save.isError ? 'Failed to save changes' : null);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
-        {/* Header */}
-        <div className="mb-5 flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-100 dark:bg-violet-900/30">
-              <Pencil className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold">
-                Edit {isReg ? 'Registered Customer' : 'Walk-in Guest'}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {isReg
-                  ? 'Update the customer\'s account details.'
-                  : 'Updates apply to all of this guest\'s past direct bookings.'}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="grid gap-3">
-          {isReg ? (
-            <>
-              <Field label="Full Name *">
-                <input
-                  className="input w-full"
-                  value={(form as any).fullName}
-                  onChange={(e) => set('fullName', e.target.value)}
-                />
-              </Field>
-              <Field label="Email *">
-                <input
-                  type="email"
-                  className="input w-full"
-                  value={(form as any).email}
-                  onChange={(e) => set('email', e.target.value)}
-                />
-              </Field>
-              <Field label="Phone">
-                <input
-                  className="input w-full"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="10-digit mobile"
-                  value={(form as any).phone}
-                  onChange={(e) => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
-                />
-              </Field>
-            </>
-          ) : (
-            <>
-              <Field label="Guest Name *">
-                <input
-                  className="input w-full"
-                  value={(form as any).guestName}
-                  onChange={(e) => set('guestName', e.target.value)}
-                />
-              </Field>
-              <Field label="Phone *">
-                <input
-                  className="input w-full"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="10-digit mobile"
-                  value={(form as any).guestPhone}
-                  onChange={(e) => set('guestPhone', e.target.value.replace(/\D/g, '').slice(0, 10))}
-                />
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Vehicle Number">
-                  <input
-                    className="input w-full"
-                    placeholder="e.g. TS09AB1234"
+    <Modal
+      open
+      onClose={onClose}
+      maxWidth="sm"
+      title={`Edit ${isReg ? 'Registered Customer' : 'Walk-in Guest'}`}
+      subtitle={isReg
+        ? "Update the customer's account details."
+        : "Updates apply to all of this guest's past direct bookings."}
+      footer={
+        <>
+          <DsButton variant="text" tone="neutral" onClick={onClose} disabled={save.isPending}>
+            Cancel
+          </DsButton>
+          <DsButton startIcon={<Save size={14} />} loading={save.isPending} onClick={() => save.mutate()}>
+            Save Changes
+          </DsButton>
+        </>
+      }
+    >
+      <Stack spacing={2}>
+        {isReg ? (
+          <>
+            <FormRow label="Full Name" required>
+              <TextField fullWidth value={(form as any).fullName} onChange={(e) => set('fullName', e.target.value)} />
+            </FormRow>
+            <FormRow label="Email" required>
+              <TextField fullWidth type="email" value={(form as any).email} onChange={(e) => set('email', e.target.value)} />
+            </FormRow>
+            <FormRow label="Phone">
+              <TextField
+                fullWidth type="tel"
+                inputProps={{ inputMode: 'numeric', maxLength: 10 }}
+                placeholder="10-digit mobile"
+                value={(form as any).phone}
+                onChange={(e) => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+              />
+            </FormRow>
+          </>
+        ) : (
+          <>
+            <FormRow label="Guest Name" required>
+              <TextField fullWidth value={(form as any).guestName} onChange={(e) => set('guestName', e.target.value)} />
+            </FormRow>
+            <FormRow label="Phone" required>
+              <TextField
+                fullWidth type="tel"
+                inputProps={{ inputMode: 'numeric', maxLength: 10 }}
+                placeholder="10-digit mobile"
+                value={(form as any).guestPhone}
+                onChange={(e) => set('guestPhone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+              />
+            </FormRow>
+            <Grid container spacing={2}>
+              <Grid item xs={6}>
+                <FormRow label="Vehicle Number">
+                  <TextField fullWidth placeholder="e.g. TS09AB1234"
                     value={(form as any).guestVehicleNumber}
-                    onChange={(e) => set('guestVehicleNumber', e.target.value)}
-                  />
-                </Field>
-                <Field label="Vehicle Model">
-                  <input
-                    className="input w-full"
-                    placeholder="e.g. Honda City"
+                    onChange={(e) => set('guestVehicleNumber', e.target.value)} />
+                </FormRow>
+              </Grid>
+              <Grid item xs={6}>
+                <FormRow label="Vehicle Model">
+                  <TextField fullWidth placeholder="e.g. Honda City"
                     value={(form as any).guestVehicleModel}
-                    onChange={(e) => set('guestVehicleModel', e.target.value)}
-                  />
-                </Field>
-              </div>
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-700 dark:border-amber-800/40 dark:bg-amber-900/20 dark:text-amber-300">
+                    onChange={(e) => set('guestVehicleModel', e.target.value)} />
+                </FormRow>
+              </Grid>
+            </Grid>
+            <Box sx={{
+              border: '1px solid', borderColor: 'warning.light',
+              bgcolor: 'rgba(245,158,11,0.08)', borderRadius: 1.5, px: 1.5, py: 1,
+            }}>
+              <Typography variant="caption" color="warning.dark">
                 Changes apply to every direct booking that currently has this guest's phone number ({(target.data as GuestCustomer).phone}).
-              </p>
-            </>
-          )}
+              </Typography>
+            </Box>
+          </>
+        )}
 
-          {errorMsg && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
-              {errorMsg}
-            </p>
-          )}
-
-          <div className="mt-1 flex gap-3">
-            <button type="button" onClick={onClose} disabled={save.isPending} className="btn-ghost flex-1">
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => save.mutate()}
-              disabled={save.isPending}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:opacity-50"
-            >
-              <Save className="h-3.5 w-3.5" />
-              {save.isPending ? 'Saving…' : 'Save Changes'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+        {errorMsg && (
+          <Box sx={{
+            border: '1px solid', borderColor: 'error.light',
+            bgcolor: 'rgba(225,29,72,0.08)', borderRadius: 1.5, px: 1.5, py: 1,
+          }}>
+            <Typography variant="caption" color="error.dark">{errorMsg}</Typography>
+          </Box>
+        )}
+      </Stack>
+    </Modal>
   );
 };
 
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div>
-    <label className="mb-1 block text-xs font-medium text-slate-500">{label}</label>
-    {children}
-  </div>
-);
-
-// ── Page ──────────────────────────────────────────────────────────────────────
-export const CustomersPage = () => {
+const CustomersPageBody = () => {
   const qc = useQueryClient();
   const navigate = useNavigate();
 
@@ -298,7 +248,6 @@ export const CustomersPage = () => {
     debounce(() => setApiSearch(val), 400);
   };
 
-  // ── Data ──
   const { data, isLoading } = useQuery({
     queryKey: ['admin-customers', apiSearch],
     queryFn: async () =>
@@ -315,27 +264,23 @@ export const CustomersPage = () => {
   const allRegistered: RegisteredCustomer[] = data?.registered ?? [];
   const allGuests: GuestCustomer[]          = data?.guests ?? [];
 
-  // ── Unified row type ──────────────────────────────────────────────────────────
   type Row =
     | { kind: 'registered'; data: RegisteredCustomer; sortDate: number; sortBookings: number; sortName: string }
     | { kind: 'guest';      data: GuestCustomer;      sortDate: number; sortBookings: number; sortName: string };
 
-  // ── Build merged + filtered + sorted list ──
   const rows = useMemo<Row[]>(() => {
     const regRows: Row[] = allRegistered.map((c) => ({
-      kind:         'registered',
-      data:         c,
-      sortDate:     new Date(c.createdAt).getTime(),
+      kind: 'registered', data: c,
+      sortDate: new Date(c.createdAt).getTime(),
       sortBookings: c._count.bookings,
-      sortName:     (c.fullName ?? '').toLowerCase(),
+      sortName: (c.fullName ?? '').toLowerCase(),
     }));
 
     const guestRows: Row[] = allGuests.map((g) => ({
-      kind:         'guest',
-      data:         g,
-      sortDate:     new Date(g.lastSeen).getTime(),
+      kind: 'guest', data: g,
+      sortDate: new Date(g.lastSeen).getTime(),
       sortBookings: g.bookingCount,
-      sortName:     (g.name ?? '').toLowerCase(),
+      sortName: (g.name ?? '').toLowerCase(),
     }));
 
     let list: Row[] =
@@ -354,311 +299,269 @@ export const CustomersPage = () => {
     return list;
   }, [allRegistered, allGuests, filter, sort]);
 
-  // ── Per-filter counts for pill badges ──
   const counts: Record<CustomerFilter, number> = useMemo(() => ({
     ALL:        allRegistered.length + allGuests.length,
     REGISTERED: allRegistered.length,
     GUESTS:     allGuests.length,
   }), [allRegistered, allGuests]);
 
-  // ── Empty state ──
-  const EmptyState = () => (
-    <div className="card flex flex-col items-center gap-3 py-16 text-center">
-      <UserRound className="h-10 w-10 text-slate-300" />
-      <p className="text-sm font-medium text-slate-400">
-        {apiSearch ? 'No customers match your search.' : 'No customers yet.'}
-      </p>
-      <p className="text-xs text-slate-300 dark:text-slate-600">
-        Registered accounts and walk-in guests appear here.
-      </p>
-    </div>
-  );
+  const columns: readonly ColumnDef<Row>[] = [
+    {
+      key: 'customer', header: 'Customer',
+      render: (row) => {
+        if (row.kind === 'registered') {
+          const c = row.data;
+          return (
+            <Stack
+              component="button" type="button"
+              direction="row" alignItems="center" spacing={1.5}
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/customers/${c.id}?name=${encodeURIComponent(c.fullName ?? '')}`);
+              }}
+              sx={{ background: 'none', border: 0, p: 0, cursor: 'pointer', textAlign: 'left' }}
+            >
+              <CustomerAvatar name={c.fullName} />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="body2" fontWeight={600} sx={{ '&:hover': { color: 'primary.main', textDecoration: 'underline' } }}>
+                  {c.fullName || '-'}
+                </Typography>
+                <Typography variant="caption" color="text.disabled">{c.email}</Typography>
+              </Box>
+            </Stack>
+          );
+        }
+        const g = row.data;
+        return (
+          <Stack
+            component="button" type="button"
+            direction="row" alignItems="center" spacing={1.5}
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/customers/guest/${encodeURIComponent(g.phone)}?name=${encodeURIComponent(g.name ?? '')}`);
+            }}
+            sx={{ background: 'none', border: 0, p: 0, cursor: 'pointer', textAlign: 'left' }}
+          >
+            <CustomerAvatar name={g.name} guest />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="body2" fontWeight={600} sx={{ '&:hover': { color: 'primary.main', textDecoration: 'underline' } }}>
+                {g.name || '-'}
+              </Typography>
+            </Box>
+          </Stack>
+        );
+      },
+    },
+    {
+      key: 'type', header: 'Type',
+      render: (row) => row.kind === 'registered'
+        ? <StatusChip tone="primary" label="Registered" />
+        : <StatusChip tone="warning" label="Walk-in" />,
+    },
+    {
+      key: 'phone', header: 'Phone',
+      render: (row) => (
+        <Typography variant="body2" color="text.secondary">
+          {row.kind === 'registered' ? (row.data.phone ?? '-') : row.data.phone}
+        </Typography>
+      ),
+    },
+    {
+      key: 'vehicle', header: 'Vehicle',
+      render: (row) => {
+        if (row.kind !== 'guest' || !row.data.vehicleNumber) {
+          return <Typography variant="caption" color="text.disabled">-</Typography>;
+        }
+        return (
+          <Stack direction="row" alignItems="center" spacing={0.75}>
+            <Car size={14} color="var(--mui-palette-text-disabled, #94a3b8)" />
+            <Box>
+              <Typography variant="caption" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
+                {row.data.vehicleNumber}
+              </Typography>
+              {row.data.vehicleModel && (
+                <Typography variant="caption" color="text.disabled" display="block">
+                  {row.data.vehicleModel}
+                </Typography>
+              )}
+            </Box>
+          </Stack>
+        );
+      },
+    },
+    {
+      key: 'bookings', header: 'Bookings',
+      render: (row) => (
+        <Stack direction="row" alignItems="center" spacing={0.75}>
+          <CalendarCheck size={14} color="var(--mui-palette-text-disabled, #94a3b8)" />
+          <Typography variant="body2" fontWeight={700}>
+            {row.kind === 'registered' ? row.data._count.bookings : row.data.bookingCount}
+          </Typography>
+          {row.kind === 'guest' && (
+            <Typography variant="caption" color="text.disabled">
+              {row.data.bookingCount === 1 ? 'visit' : 'visits'}
+            </Typography>
+          )}
+        </Stack>
+      ),
+    },
+    {
+      key: 'spaces', header: 'Spaces visited',
+      render: (row) => {
+        if (row.kind !== 'guest' || row.data.locations.length === 0) {
+          return <Typography variant="caption" color="text.disabled">-</Typography>;
+        }
+        return (
+          <Stack direction="row" spacing={0.5} flexWrap="wrap">
+            {row.data.locations.slice(0, 2).map((loc) => (
+              <StatusChip key={loc} tone="neutral"
+                label={<Stack component="span" direction="row" alignItems="center" spacing={0.5}><MapPin size={10} />{loc}</Stack>}
+              />
+            ))}
+            {row.data.locations.length > 2 && (
+              <StatusChip tone="neutral" label={`+${row.data.locations.length - 2} more`} />
+            )}
+          </Stack>
+        );
+      },
+    },
+    {
+      key: 'date', header: 'Date',
+      render: (row) => (
+        <Typography variant="caption" color="text.secondary">
+          {fmtDate(row.kind === 'registered' ? row.data.createdAt : row.data.lastSeen)}
+        </Typography>
+      ),
+    },
+    {
+      key: 'status', header: 'Status',
+      render: (row) => row.kind === 'registered'
+        ? <StatusChip tone={row.data.status === 'ACTIVE' ? 'success' : 'neutral'}
+            label={row.data.status === 'ACTIVE' ? 'Active' : 'Inactive'} />
+        : <Typography variant="caption" color="text.disabled">-</Typography>,
+    },
+    {
+      key: 'actions', header: '', align: 'right',
+      render: (row) => (
+        <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end">
+          <Tooltip title="Edit">
+            <IconButton size="small" onClick={(e) => { e.stopPropagation(); setEditTarget({ kind: row.kind, data: row.data } as EditTarget); }}>
+              <Pencil size={14} />
+            </IconButton>
+          </Tooltip>
+          {row.kind === 'registered' && (
+            <Tooltip title={row.data.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}>
+              <IconButton
+                size="small"
+                disabled={toggleStatus.isPending}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (confirm(`${row.data.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} account for ${row.data.fullName}?`)) {
+                    toggleStatus.mutate(row.data.id);
+                  }
+                }}
+              >
+                {row.data.status === 'ACTIVE'
+                  ? <ToggleRight size={16} color="var(--mui-palette-success-main, #16a34a)" />
+                  : <ToggleLeft size={16} />}
+              </IconButton>
+            </Tooltip>
+          )}
+        </Stack>
+      ),
+    },
+  ];
 
   return (
-    <section className="space-y-4 p-6">
-
-      {/* ── Header ── */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Customers</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Registered accounts and walk-in guests across all vendors.
-          </p>
-        </div>
-        {/* Search */}
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-          <Search className="h-4 w-4 shrink-0 text-slate-400" />
-          <input
-            className="w-52 bg-transparent text-sm outline-none placeholder:text-slate-400"
-            placeholder="Search name, phone, email, vehicle…"
+    <Box sx={{ p: 3 }}>
+      <PageHeader
+        title="Customers"
+        subtitle="Registered accounts and walk-in guests across all vendors."
+        actions={
+          <TextField
+            placeholder="Search name, phone, email, vehicle..."
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
+            sx={{ width: 320 }}
+            InputProps={{
+              startAdornment: <InputAdornment position="start"><Search size={14} /></InputAdornment>,
+            }}
           />
-          {search && (
-            <button
-              onClick={() => handleSearch('')}
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      </div>
+        }
+      />
 
-      {/* ── Filter bar + sort ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Filter pills */}
-        <div className="flex w-fit gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
-          {FILTER_OPTIONS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => setFilter(f.key)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition whitespace-nowrap ${
-                filter === f.key
-                  ? 'bg-white shadow text-slate-900 dark:bg-slate-800 dark:text-slate-100'
-                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-              }`}
+      {/* Filters + sort */}
+      <Stack
+        direction="row" alignItems="center" justifyContent="space-between" spacing={1.5}
+        flexWrap="wrap" sx={{ mb: 2 }}
+      >
+        <Stack direction="row" spacing={0.5} flexWrap="wrap">
+          {(['ALL', 'GUESTS', 'REGISTERED'] as CustomerFilter[]).map((key) => (
+            <DsButton
+              key={key}
+              variant={filter === key ? 'solid' : 'text'}
+              tone={filter === key ? 'primary' : 'neutral'}
+              size="small"
+              onClick={() => setFilter(key)}
             >
-              {f.label}
-              {!isLoading && (
-                <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                  filter === f.key
-                    ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300'
-                    : 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
-                }`}>
-                  {counts[f.key]}
-                </span>
-              )}
-            </button>
+              {key === 'ALL' ? 'All' : key === 'GUESTS' ? 'Walk-in Guests' : 'Registered Accounts'}
+              <Box component="span" sx={{ ml: 0.75, fontWeight: 700, opacity: 0.8 }}>
+                ({counts[key]})
+              </Box>
+            </DsButton>
           ))}
-        </div>
+        </Stack>
 
-        {/* Sort */}
-        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900">
-          <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <select
+        <Stack direction="row" alignItems="center" spacing={1}>
+          <ArrowUpDown size={14} color="var(--mui-palette-text-disabled, #94a3b8)" />
+          <Select
             value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            className="bg-transparent text-xs font-medium text-slate-600 outline-none dark:text-slate-300"
-          >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.key} value={o.key}>{o.label}</option>
-            ))}
-          </select>
-        </div>
-      </div>
+            onChange={(v) => setSort(v as SortKey)}
+            size="small"
+            options={SORT_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}
+            sx={{ minWidth: 220 }}
+          />
+        </Stack>
+      </Stack>
 
-      {/* Result count */}
       {!isLoading && (
-        <p className="text-xs text-slate-400">
+        <Typography variant="caption" color="text.disabled" display="block" sx={{ mb: 1 }}>
           Showing{' '}
-          <span className="font-semibold text-slate-600 dark:text-slate-300">{rows.length}</span>
+          <Box component="span" fontWeight={700} color="text.secondary">{rows.length}</Box>
           {rows.length !== counts[filter] && (
-            <> of <span className="font-semibold text-slate-600 dark:text-slate-300">{counts[filter]}</span></>
+            <> of <Box component="span" fontWeight={700} color="text.secondary">{counts[filter]}</Box></>
           )}
           {' '}customer{counts[filter] !== 1 ? 's' : ''}
-        </p>
+        </Typography>
       )}
 
-      {/* ── Table ── */}
       {isLoading ? (
-        <div className="space-y-3">
-          {[...Array(5)].map((_, i) => <div key={i} className="skeleton h-14 rounded-xl" />)}
-        </div>
+        <Stack spacing={1.5}>
+          {[...Array(5)].map((_, i) => <Skeleton key={i} variant="rectangular" height={56} />)}
+        </Stack>
       ) : rows.length === 0 ? (
-        <EmptyState />
+        <DsCard sx={{ textAlign: 'center', py: 6 }}>
+          <Stack alignItems="center" spacing={1.5}>
+            <UserRound size={32} color="var(--mui-palette-text-disabled, #cbd5e1)" />
+            <Typography variant="body2" color="text.disabled">
+              {apiSearch ? 'No customers match your search.' : 'No customers yet.'}
+            </Typography>
+            <Typography variant="caption" color="text.disabled">
+              Registered accounts and walk-in guests appear here.
+            </Typography>
+          </Stack>
+        </DsCard>
       ) : (
-        <div className="card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Type</th>
-                  <th>Phone</th>
-                  <th>Vehicle</th>
-                  <th>Bookings</th>
-                  <th>Spaces visited</th>
-                  <th>Date</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  if (row.kind === 'registered') {
-                    const c = row.data;
-                    return (
-                      <tr key={`reg-${c.id}`}>
-                        {/* Customer */}
-                        <td>
-                          <button
-                            onClick={() => navigate(`/customers/${c.id}?name=${encodeURIComponent(c.fullName ?? '')}`)}
-                            className="flex items-center gap-3 text-left transition group"
-                            title="View customer details"
-                          >
-                            <Avatar name={c.fullName} />
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium group-hover:text-brand-600 group-hover:underline dark:group-hover:text-brand-400">
-                                {c.fullName || '-'}
-                              </p>
-                              <p className="text-xs text-slate-400">{c.email}</p>
-                            </div>
-                          </button>
-                        </td>
-                        {/* Type */}
-                        <td>
-                          <span className="inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-medium text-brand-700 dark:bg-brand-900/20 dark:text-brand-400">
-                            Registered
-                          </span>
-                        </td>
-                        {/* Phone */}
-                        <td className="text-sm text-slate-500">{c.phone ?? '-'}</td>
-                        {/* Vehicle — N/A for registered */}
-                        <td><span className="text-xs text-slate-300">-</span></td>
-                        {/* Bookings */}
-                        <td>
-                          <div className="flex items-center gap-1.5">
-                            <CalendarCheck className="h-3.5 w-3.5 text-slate-400" />
-                            <span className="text-sm font-semibold">{c._count.bookings}</span>
-                          </div>
-                        </td>
-                        {/* Spaces visited — N/A */}
-                        <td><span className="text-xs text-slate-300">-</span></td>
-                        {/* Date */}
-                        <td className="text-xs text-slate-500">{fmtDate(c.createdAt)}</td>
-                        {/* Status */}
-                        <td>
-                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLS[c.status]}`}>
-                            {c.status === 'ACTIVE' ? 'Active' : 'Inactive'}
-                          </span>
-                        </td>
-                        {/* Actions: edit + status toggle */}
-                        <td>
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => setEditTarget({ kind: 'registered', data: c })}
-                              title="Edit customer details"
-                              className="text-slate-400 transition hover:text-violet-600"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => {
-                                if (confirm(`${c.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} account for ${c.fullName}?`))
-                                  toggleStatus.mutate(c.id);
-                              }}
-                              disabled={toggleStatus.isPending}
-                              title={c.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                              className="text-slate-400 transition hover:text-brand-600 disabled:opacity-50"
-                            >
-                              {c.status === 'ACTIVE'
-                                ? <ToggleRight className="h-5 w-5 text-emerald-500" />
-                                : <ToggleLeft className="h-5 w-5" />}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  // guest row
-                  const g = row.data;
-                  return (
-                    <tr key={`guest-${g.phone}`}>
-                      {/* Customer */}
-                      <td>
-                        <button
-                          onClick={() => navigate(`/customers/guest/${encodeURIComponent(g.phone)}?name=${encodeURIComponent(g.name ?? '')}`)}
-                          className="flex items-center gap-3 text-left transition group"
-                          title="View guest details and booking history"
-                        >
-                          <Avatar name={g.name} guest />
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium group-hover:text-brand-600 group-hover:underline dark:group-hover:text-brand-400">
-                              {g.name || '-'}
-                            </p>
-                          </div>
-                        </button>
-                      </td>
-                      {/* Type */}
-                      <td>
-                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
-                          Walk-in
-                        </span>
-                      </td>
-                      {/* Phone */}
-                      <td className="text-sm text-slate-500">{g.phone}</td>
-                      {/* Vehicle */}
-                      <td>
-                        {g.vehicleNumber ? (
-                          <div className="flex items-center gap-1.5">
-                            <Car className="h-3.5 w-3.5 text-slate-400" />
-                            <div>
-                              <p className="font-mono text-xs font-semibold">{g.vehicleNumber}</p>
-                              {g.vehicleModel && (
-                                <p className="text-xs text-slate-400">{g.vehicleModel}</p>
-                              )}
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-300">-</span>
-                        )}
-                      </td>
-                      {/* Bookings / visits */}
-                      <td>
-                        <div className="flex items-center gap-1.5">
-                          <CalendarCheck className="h-3.5 w-3.5 text-slate-400" />
-                          <span className="text-sm font-semibold">{g.bookingCount}</span>
-                          <span className="text-xs text-slate-400">
-                            {g.bookingCount === 1 ? 'visit' : 'visits'}
-                          </span>
-                        </div>
-                      </td>
-                      {/* Spaces visited */}
-                      <td>
-                        {g.locations.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {g.locations.slice(0, 2).map((loc) => (
-                              <span key={loc} className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                                <MapPin className="h-3 w-3" />
-                                {loc}
-                              </span>
-                            ))}
-                            {g.locations.length > 2 && (
-                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800">
-                                +{g.locations.length - 2} more
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-300">-</span>
-                        )}
-                      </td>
-                      {/* Last seen */}
-                      <td className="text-xs text-slate-500">{fmtDate(g.lastSeen)}</td>
-                      {/* Status — guests have no account status */}
-                      <td><span className="text-xs text-slate-300">-</span></td>
-                      {/* Edit action */}
-                      <td>
-                        <button
-                          onClick={() => setEditTarget({ kind: 'guest', data: g })}
-                          title="Edit guest details (applies to all their bookings)"
-                          className="text-slate-400 transition hover:text-violet-600"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DsCard disableContentPadding>
+          <DataTable
+            rows={rows}
+            rowKey={(r) => r.kind === 'registered' ? `reg-${r.data.id}` : `guest-${r.data.phone}`}
+            columns={columns}
+            flush
+          />
+        </DsCard>
       )}
 
-      {/* Edit customer modal */}
       {editTarget && (
         <EditCustomerModal
           target={editTarget}
@@ -666,6 +569,14 @@ export const CustomersPage = () => {
           onSaved={() => setEditTarget(null)}
         />
       )}
-    </section>
+    </Box>
   );
 };
+
+export const CustomersPage = () => (
+  <DesignSystemProvider mode="light">
+    <ToastProvider>
+      <CustomersPageBody />
+    </ToastProvider>
+  </DesignSystemProvider>
+);

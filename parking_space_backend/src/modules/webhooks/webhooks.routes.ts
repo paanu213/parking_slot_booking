@@ -34,7 +34,7 @@ r.post('/call/:provider', async (req, res) => {
   try {
     const provider = getProvider(req.params.provider);
     const event = provider.parseWebhook(req.body);
-    await applyCallEvent(provider.name, event);
+    if (event?.providerCallId) await applyCallEvent(provider.name, event);
   } catch (err) {
     logger.warn({ err, provider: req.params.provider }, 'call webhook processing failed');
   }

@@ -130,6 +130,7 @@ export const listMyTransactions = async (userId: string) => {
     items: payments.map((p) => {
       const base = {
         id:                p.id,
+        displayId:         p.displayId,
         provider:          p.provider,
         status:            p.status,
         amount:            Number(p.amount),
@@ -148,6 +149,7 @@ export const listMyTransactions = async (userId: string) => {
           serviceType: 'SPACE_BOOKING' satisfies PaymentServiceType,
           booking: {
             id:           booking.id,
+            displayId:    booking.displayId,
             reference:    booking.reference,
             status:       booking.status,
             bookingType:  booking.bookingType,
@@ -171,6 +173,7 @@ export const listMyTransactions = async (userId: string) => {
           serviceType: 'QR_CODE_REGISTRATION' satisfies PaymentServiceType,
           qrOrder: {
             id:           qrOrder.id,
+            displayId:    qrOrder.displayId,
             status:       qrOrder.status,
             plateNumber:  qrOrder.registration ? decryptField(qrOrder.registration.plateNumber) : null,
             shippingName: qrOrder.shippingName,

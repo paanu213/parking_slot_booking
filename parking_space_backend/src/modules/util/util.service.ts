@@ -8,6 +8,7 @@
  */
 import https from 'node:https';
 import { prisma } from '../../lib/prisma.js';
+import { DISPLAY_ID_PREFIX, nextDisplayId } from '../../lib/displayId.js';
 import { Conflict, HttpError } from '../../lib/http.js';
 import type { LeadInput } from './util.schema.js';
 
@@ -162,11 +163,61 @@ export const lookupPincode = async (raw: string): Promise<PincodeLookup> => {
 /**
  * Persist a "List your space" lead (reviewable on the admin Vendors/Requests
  * page) plus an audit-log entry.
+ *
+ * Owner identity (name/email/phone) and KYC are deduped since 2026-12-08:
+ *   - For authenticated submissions the owner fields are read from the User
+ *     row (and snapshotted onto the lead for admin audit). Clients that omit
+ *     them in the body are supported and preferred.
+ *   - Aadhaar lives on UserKyc (1:1 with User). The first submission that
+ *     carries aadhaar upserts it; subsequent leads inherit it from there.
  */
 export const createVendorLead = async (
   data: LeadInput,
   meta: { ip?: string; userAgent?: string | null; userId?: string | null },
 ) => {
+  // Resolve owner identity. For authed submissions the User row is the
+  // source of truth; body values are a fallback only (and shouldn't be
+  // trusted to change what we store about the signed-in person).
+  let ownerName  = data.fullName ?? '';
+  let ownerEmail = data.email ?? '';
+  let ownerPhone = data.phone ?? '';
+  let kyc: { aadharNumber: string | null; aadharDocUrl: string | null } | null = null;
+
+  if (meta.userId) {
+    // One round-trip pulls everything we need: owner identity + any
+    // existing KYC. Composite { select } keeps the payload small.
+    const user = await prisma.user.findUnique({
+      where:  { id: meta.userId },
+      select: {
+        fullName: true, email: true, phone: true,
+        kyc: { select: { aadharNumber: true, aadharDocUrl: true } },
+      },
+    });
+    if (!user) throw Conflict('Signed-in account no longer exists');
+    ownerName  = user.fullName ?? ownerName;
+    ownerEmail = user.email    ?? ownerEmail;
+    ownerPhone = (user.phone   ?? ownerPhone)?.replace(/\D/g, '').slice(-10) || ownerPhone;
+    kyc        = user.kyc ?? null;
+
+    // If this submission is the first to carry KYC for the user, persist it
+    // once at the User level so every future lead inherits it for free.
+    if (!kyc && (data.aadharNumber || data.aadharDocUrl)) {
+      kyc = await prisma.userKyc.upsert({
+        where:  { userId: meta.userId },
+        update: {
+          aadharNumber: data.aadharNumber ?? null,
+          aadharDocUrl: data.aadharDocUrl ?? null,
+        },
+        create: {
+          userId:       meta.userId,
+          aadharNumber: data.aadharNumber ?? null,
+          aadharDocUrl: data.aadharDocUrl ?? null,
+        },
+        select: { aadharNumber: true, aadharDocUrl: true },
+      });
+    }
+  }
+
   // Block repeats: the same account (or, for guest service leads, the same
   // email) already has a PENDING request for this business. Name match is
   // case-insensitive (MySQL default collation). Once the team approves or
@@ -176,7 +227,7 @@ export const createVendorLead = async (
       leadType:     data.leadType,
       status:       'PENDING',
       businessName: data.businessName,
-      ...(meta.userId ? { userId: meta.userId } : { email: data.email }),
+      ...(meta.userId ? { userId: meta.userId } : { email: ownerEmail }),
     },
     select: { id: true },
   });
@@ -191,20 +242,26 @@ export const createVendorLead = async (
 
   const lead = await prisma.vendorLead.create({
     data: {
+      displayId:       await nextDisplayId(DISPLAY_ID_PREFIX.VENDOR_LEAD),
       userId:          meta.userId ?? null,
       leadType:        data.leadType,
       serviceCategory: data.serviceCategory ?? null,
 
       businessName: data.businessName,
-      fullName:     data.fullName,
-      email:        data.email,
-      phone:        data.phone,
+      // Owner identity — snapshotted from the resolved values above so the
+      // admin review UI still sees the exact person this came from, even
+      // if that User row is later edited.
+      fullName:     ownerName  || null,
+      email:        ownerEmail || null,
+      phone:        ownerPhone || null,
       city:         data.city,
 
       businessPhone:   data.businessPhone   ?? null,
       businessAddress: data.businessAddress ?? null,
-      aadharNumber:    data.aadharNumber    ?? null,
-      aadharDocUrl:    data.aadharDocUrl    ?? null,
+      // Mirror KYC onto the lead row so admin still sees it at a glance,
+      // but the source of truth is UserKyc.
+      aadharNumber:    kyc?.aadharNumber ?? data.aadharNumber ?? null,
+      aadharDocUrl:    kyc?.aadharDocUrl ?? data.aadharDocUrl ?? null,
 
       pincode:      data.pincode     ?? null,
       state:        data.state       ?? null,
@@ -236,7 +293,7 @@ export const createVendorLead = async (
       entityId: lead.id,
       ip:       meta.ip,
       metadata: JSON.stringify({
-        email:        data.email,
+        email:        ownerEmail,
         businessName: data.businessName,
         userAgent:    meta.userAgent ?? null,
       }),

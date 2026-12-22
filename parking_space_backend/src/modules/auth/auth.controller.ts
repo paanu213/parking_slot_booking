@@ -2,7 +2,7 @@ import type { CookieOptions, RequestHandler, Response } from 'express';
 import { env } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
 import { Unauthorized } from '../../lib/http.js';
-import { loginUser, refreshSession, registerUser, revokeRefreshToken } from './auth.service.js';
+import { issueTokens, loginUser, refreshSession, registerUser, revokeRefreshToken } from './auth.service.js';
 import { toUserDTO, userDtoSelect } from './auth.dto.js';
 
 const ACCESS_MAX_AGE_MS = 15 * 60 * 1000;
@@ -16,6 +16,11 @@ const baseCookie = (): CookieOptions => ({
   domain: env.COOKIE_DOMAIN,
 });
 
+/** Re-select the user with the fields `toUserDTO` needs (vendor + lead count)
+ *  so `canAccessVendorPortal` is populated. issueTokens returns a bare User. */
+const enrichedUser = async (id: string) =>
+  prisma.user.findUniqueOrThrow({ where: { id }, select: userDtoSelect });
+
 export const setAuthCookies = (res: Response, accessToken: string, refreshToken: string) => {
   res.cookie('access_token', accessToken, { ...baseCookie(), path: '/', maxAge: ACCESS_MAX_AGE_MS });
   res.cookie('refresh_token', refreshToken, {
@@ -23,6 +28,14 @@ export const setAuthCookies = (res: Response, accessToken: string, refreshToken:
     path: REFRESH_PATH,
     maxAge: REFRESH_MAX_AGE_MS,
   });
+};
+
+/** Issue tokens for an already-authenticated user, set the auth cookies, and
+ *  send the same body as /login. Used by the email-OTP flow. */
+export const sendSession = async (res: Response, user: Parameters<typeof issueTokens>[0]) => {
+  const { accessToken, refreshToken } = await issueTokens(user);
+  setAuthCookies(res, accessToken, refreshToken);
+  return res.json({ user: toUserDTO(await enrichedUser(user.id)), accessToken });
 };
 
 const clearAuthCookies = (res: Response) => {
@@ -35,7 +48,7 @@ export const register: RequestHandler = async (req, res, next) => {
   try {
     const { accessToken, refreshToken, user } = await registerUser(req.body);
     setAuthCookies(res, accessToken, refreshToken);
-    res.status(201).json({ user: toUserDTO(user), accessToken });
+    res.status(201).json({ user: toUserDTO(await enrichedUser(user.id)), accessToken });
   } catch (e) {
     next(e);
   }
@@ -45,7 +58,7 @@ export const login: RequestHandler = async (req, res, next) => {
   try {
     const { accessToken, refreshToken, user } = await loginUser(req.body);
     setAuthCookies(res, accessToken, refreshToken);
-    res.json({ user: toUserDTO(user), accessToken });
+    res.json({ user: toUserDTO(await enrichedUser(user.id)), accessToken });
   } catch (e) {
     next(e);
   }
@@ -68,7 +81,7 @@ export const refresh: RequestHandler = async (req, res, next) => {
     if (!rt) throw Unauthorized('Missing refresh token');
     const { accessToken, refreshToken, user } = await refreshSession(rt);
     setAuthCookies(res, accessToken, refreshToken);
-    res.json({ user: toUserDTO(user), accessToken });
+    res.json({ user: toUserDTO(await enrichedUser(user.id)), accessToken });
   } catch (e) {
     // If refresh failed, clear stale cookies so the client doesn't keep retrying with them.
     clearAuthCookies(res);

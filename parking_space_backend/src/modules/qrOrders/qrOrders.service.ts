@@ -18,6 +18,7 @@
 import type { Prisma } from '@prisma/client';
 import { getStickerPricePaise } from '../../lib/qrPricing.js';
 import { prisma } from '../../lib/prisma.js';
+import { DISPLAY_ID_PREFIX, nextDisplayId } from '../../lib/displayId.js';
 import { logger } from '../../config/logger.js';
 import { getGateway } from '../../lib/paymentGateway/index.js';
 import { BadRequest, Forbidden, HttpError, NotFound } from '../../lib/http.js';
@@ -91,6 +92,7 @@ export const createQrOrder = async (userId: string, input: CreateQrOrderInput) =
 
   const order = await prisma.qrOrder.create({
     data: {
+      displayId:         await nextDisplayId(DISPLAY_ID_PREFIX.QR_ORDER),
       userId,
       registrationId:    registration.id,
       stickerPricePaise,
@@ -165,8 +167,12 @@ export const createQrCheckout = async (userId: string, qrOrderId: string, meta: 
   const gatewayOrder = await gateway.createOrder({
     amountPaise,
     currency: 'INR',
-    receipt:  order.id,
-    notes:    { qrOrderId: order.id, userId },
+    receipt:  order.displayId ?? order.id,
+    notes:    {
+      qrOrderId:        order.id,
+      qrOrderDisplayId: order.displayId ?? '',
+      userId,
+    },
   });
 
   // Reuse a still-open (never-completed) attempt instead of littering the
@@ -187,7 +193,10 @@ export const createQrCheckout = async (userId: string, qrOrderId: string, meta: 
 
   const payment = existing
     ? await prisma.payment.update({ where: { id: existing.id }, data: attemptData })
-    : await prisma.payment.create({ data: { qrOrderId: order.id, ...attemptData } });
+    : await prisma.payment.create({ data: {
+        displayId: await nextDisplayId(DISPLAY_ID_PREFIX.PAYMENT),
+        qrOrderId: order.id, ...attemptData,
+      } });
 
   logger.info(
     { event: 'qr_payment_order_created', qrOrderId: order.id, paymentId: payment.id, provider: gateway.name, amountPaise },

@@ -172,7 +172,7 @@ const SidebarNav = ({ onNavigate }: { onNavigate: () => void }) => (
           <NavLink
             key={to}
             to={to}
-            end
+            end={to === '/'}
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(

@@ -2,21 +2,21 @@
 // Run: npm run prisma:migrate -- --name init
 
 generator client {
-  // Production runs through Prisma Accelerate (DATABASE_URL=prisma://…), so the
-  // client is generated with `--no-engine` (see build:api) and no local query
-  // engine is bundled or run — this is what permanently fixes the Hostinger
-  // CloudLinux "timer has gone away" crash. For local dev against a mysql:// URL,
-  // run a plain `npx prisma generate` (which bundles the native engine).
+  // Native engine is bundled (we're no longer on Prisma Accelerate — retired
+  // 2026-12-08). Plain `npx prisma generate` is what the build script runs.
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider  = "mysql"
-  // Runtime: DATABASE_URL is the Prisma Accelerate URL (prisma://…) so queries run
-  // through Accelerate's cloud engine + pooler — no local query engine, which
-  // permanently avoids the Hostinger "timer has gone away" crash.
+  // Direct Hostinger MySQL connection. Append
+  // `?connection_limit=5&pool_timeout=10&connect_timeout=10` to the URL so
+  // the Prisma engine's connection pool stays small and fails fast — this
+  // mitigates the CloudLinux "timer has gone away" panic that previously
+  // forced us onto Accelerate (see memory: hostinger-prisma-engine).
   url       = env("DATABASE_URL")
-  // Migrations need a direct connection (Accelerate can't run DDL): the real mysql:// URL.
+  // DIRECT_URL stays for parity with any tooling that reads it; identical
+  // to DATABASE_URL now that Accelerate is gone.
   directUrl = env("DIRECT_URL")
 }
 
@@ -87,6 +87,12 @@ enum VendorLeadStatus {
   REJECTED
 }
 
+enum KycStatus {
+  PENDING_REVIEW
+  VERIFIED
+  REJECTED
+}
+
 enum CommissionStatus {
   PENDING
   PAID
@@ -101,6 +107,7 @@ enum PaymentStatus {
 
 model User {
   id            String       @id @default(cuid())
+  displayId     String?      @unique
   email         String       @unique
   passwordHash  String?
   phone         String?      @unique
@@ -123,8 +130,24 @@ model User {
   qrOrders      QrOrder[]
   qrOrderStatusEvents QrOrderStatusEvent[]
 
+  kyc                UserKyc?
   @@index([role, status])
   vendorLeads        VendorLead[]
+}
+
+/// One-per-user KYC. Owner identity (name, email, phone) already lives on
+/// `User`, and aadhaar is a per-owner fact, not a per-lead fact — storing it
+/// once here lets every future VendorLead reuse it without re-uploading.
+model UserKyc {
+  id           String    @id @default(cuid())
+  userId       String    @unique
+  aadharNumber String?   @db.VarChar(20)
+  aadharDocUrl String?   @db.Text
+  verifiedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model SavedSpace {
@@ -136,7 +159,8 @@ model SavedSpace {
   location ParkingLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
 
   @@id([userId, locationId])
-  @@index([userId])
+  // No @@index([userId]) — the PK (userId, locationId) already covers userId
+  // lookups and the userId FK (its leftmost column).
 }
 
 model RefreshToken {
@@ -155,10 +179,9 @@ model RefreshToken {
 
 model Vendor {
   id            String        @id @default(cuid())
+  displayId     String?       @unique
   userId        String        @unique
   businessName  String
-  gstNumber     String?
-  panNumber     String?
   contactPhone  String
   address       String
   status        VendorStatus  @default(PENDING)
@@ -174,19 +197,36 @@ model Vendor {
   // Set when an admin flips status to INACTIVE ("stopped working with us"). Cleared on reactivation.
   deactivatedAt   DateTime?
   deactivatedById String?
-  payoutUpiId         String?
-  aadharNumber        String?
-  aadharDocUrl        String?
-  // Aadhaar verification: a doc is "pending verification" once uploaded until an
-  // admin approves it (sets verifiedAt). Admin direct-uploads are auto-verified.
-  aadharVerifiedAt    DateTime?
-  aadharVerifiedById  String?
   pendingProfileData  String?       @db.Text
   createdAt           DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   locations ParkingLocation[]
+  kyc       VendorKyc?
+
+  @@index([status])
+}
+
+/// Single-row KYC record for each approved vendor. This is the sole source of
+/// truth for vendor identity verification — replaces the inline aadhar* columns
+/// that used to live on the Vendor row (removed 2026-12). VendorLead still
+/// carries intake snapshots (aadharNumber/DocUrl) for pre-approval audit.
+model VendorKyc {
+  id              String    @id @default(cuid())
+  vendorId        String    @unique
+  aadharNumber    String?   @db.VarChar(20)
+  aadharDocUrl    String?   @db.Text
+  status          KycStatus @default(PENDING_REVIEW)
+  verifiedAt      DateTime?
+  verifiedById    String?
+  rejectedAt      DateTime?
+  rejectedById    String?
+  rejectionNote   String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   @@index([status])
 }
@@ -195,14 +235,18 @@ model Vendor {
 // review these (with a pending tag) and approve/reject; no account is created here.
 model VendorLead {
   id           String           @id @default(cuid())
+  displayId    String?          @unique
   // "PARKING" = List-your-space request · "SERVICE" = auto-service partner request
   leadType        String        @default("PARKING")
   // For SERVICE leads: which service vertical they want to register (e.g. "Car wash")
   serviceCategory String?
   businessName String
-  fullName     String
-  email        String
-  phone        String
+  // Owner identity — nullable since 2026-12-08. For authenticated
+  // submissions the backend reads these from User and snapshots them
+  // here for audit; guest service leads still supply them inline.
+  fullName     String?
+  email        String?
+  phone        String?
   city         String
   // Property address (new 2026-12): pincode, state, district and area come from
   // the pincode lookup, addressLine is the specific house / building / street.
@@ -236,6 +280,9 @@ model VendorLead {
   status       VendorLeadStatus @default(PENDING)
   reviewedAt   DateTime?
   reviewedById String?
+  // Admin's reason when status = REJECTED. Null when PENDING/APPROVED. Shown
+  // to the vendor on their My Requests page so they know why and can fix it.
+  rejectionNote String?         @db.Text
   // Account that submitted it. Required for "List your space" (PARKING) since
   // 2026-11; older leads and SERVICE leads may have none.
   userId       String?
@@ -245,11 +292,16 @@ model VendorLead {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([status])
-  @@index([userId])
+  // No standalone @@index([userId]) — the composite (userId, createdAt) below
+  // covers userId lookups and the userId FK (its leftmost column).
+  // Composite index for "latest lead by this vendor" prefill queries and
+  // for paging "My requests" (ORDER BY createdAt DESC WHERE userId = ?).
+  @@index([userId, createdAt])
 }
 
 model ParkingLocation {
   id          String   @id @default(cuid())
+  displayId   String?  @unique
   vendorId    String
   name        String
   description String?  @db.Text
@@ -267,9 +319,11 @@ model ParkingLocation {
   approvalNote    String?             @db.Text
   approvedById    String?
   approvedAt      DateTime?
-  pendingData     String?             @db.Text
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  pendingData            String?   @db.Text
+  lastEditRejectionNote  String?   @db.Text
+  lastEditRejectedAt     DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   vendor      Vendor                   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   slots       Slot[]
@@ -317,6 +371,7 @@ model LocationImage {
 
 model Slot {
   id             String     @id @default(cuid())
+  displayId      String?    @unique
   locationId     String
   code           String
   vehicleType    String     @default("CAR")
@@ -336,6 +391,7 @@ model Slot {
 
 model Booking {
   id                 String        @id @default(cuid())
+  displayId          String?       @unique
   reference          String        @unique
   userId             String?
   slotId             String
@@ -387,6 +443,7 @@ model Booking {
 // signature-verification code (lib/paymentGateway) rather than duplicating it.
 model Payment {
   id                 String        @id @default(cuid())
+  displayId          String?       @unique
   bookingId          String?
   qrOrderId          String?
   provider           String        @default("razorpay")
@@ -663,6 +720,7 @@ enum QrOrderStatus {
 // Fulfilment (confirm -> ship -> deliver) is still manual, driven by `status`.
 model QrOrder {
   id                String        @id @default(cuid())
+  displayId         String?       @unique
   userId            String
   registrationId    String?                                  // null if the linked car was later deleted
   stickerPricePaise Int                                       // one-time price shown at request time
@@ -738,6 +796,7 @@ model QrOrderStatusEvent {
 // A batch / print run of unique QR stickers.
 model QrBatch {
   id          String    @id @default(cuid())
+  displayId   String?   @unique
   label       String
   quantity    Int
   note        String?   @db.Text
@@ -775,4 +834,14 @@ model QrSticker {
   @@index([batchId])
   @@index([status])
   @@index([registrationId])
+}
+
+/// Atomic counter per entity-type prefix. Each row holds the next sequence
+/// number to issue for that prefix (SP, VN, BK, …). `nextDisplayId(prefix)`
+/// upserts + increments this row in a single transaction so two concurrent
+/// creates never issue the same number.
+model DisplayIdCounter {
+  prefix    String   @id
+  nextSeq   Int      @default(1)
+  updatedAt DateTime @updatedAt
 }
