@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import {
-  Plus, ShieldCheck, Shield, User,
+  Plus, ShieldCheck, Shield, User, LayoutList,
   ToggleLeft, ToggleRight,
 } from 'lucide-react';
 import {
@@ -159,15 +159,13 @@ const AdminsPageBody = () => {
         }
       />
 
-      <Tabs
-        value={tab}
-        onChange={(_, v) => setTab(v)}
-        sx={{ mb: 2.5, minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none' } }}
-      >
-        <Tab value="ALL"       label="All" />
-        <Tab value="ADMIN"     label={`Admins (${allUsers.filter((u) => u.role === 'ADMIN').length})`} />
-        <Tab value="SUB_ADMIN" label={`Sub-Admins (${allUsers.filter((u) => u.role === 'SUB_ADMIN').length})`} />
-      </Tabs>
+      <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', mb: 2.5 }}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v as TabValue)} variant="scrollable" scrollButtons="auto">
+          <Tab value="ALL" label={<Stack direction="row" alignItems="center" spacing={0.75}><LayoutList size={15} /><span>All</span></Stack>} />
+          <Tab value="ADMIN" label={<Stack direction="row" alignItems="center" spacing={0.75}><Shield size={15} /><span>Admins ({allUsers.filter((u) => u.role === 'ADMIN').length})</span></Stack>} />
+          <Tab value="SUB_ADMIN" label={<Stack direction="row" alignItems="center" spacing={0.75}><User size={15} /><span>Sub-Admins ({allUsers.filter((u) => u.role === 'SUB_ADMIN').length})</span></Stack>} />
+        </Tabs>
+      </Box>
 
       {isLoading ? (
         <Stack spacing={1.5}>

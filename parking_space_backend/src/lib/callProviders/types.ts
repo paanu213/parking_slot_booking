@@ -22,7 +22,7 @@ export interface InitiateMaskedCallResult {
 
 export type NormalizedCallStatus =
   | 'RINGING_CALLER' | 'CALLER_ANSWERED' | 'RINGING_OWNER' | 'BRIDGED'
-  | 'COMPLETED' | 'NO_ANSWER' | 'BUSY' | 'OWNER_REJECTED' | 'FAILED';
+  | 'COMPLETED' | 'NO_ANSWER' | 'BUSY' | 'OWNER_REJECTED' | 'FAILED' | 'CANCELLED';
 
 export interface NormalizedCallEvent {
   providerCallId: string;
@@ -37,6 +37,11 @@ export interface NormalizedCallEvent {
 export interface CallProvider {
   name: string;
   initiateMaskedCall(p: InitiateMaskedCallParams): Promise<InitiateMaskedCallResult>;
-  /** Parse a provider's webhook POST body into our normalized shape. */
-  parseWebhook(body: unknown): NormalizedCallEvent;
+  /** Parse a provider's webhook POST body into our normalized shape (null = nothing to apply). */
+  parseWebhook(body: unknown): NormalizedCallEvent | null;
+  /**
+   * Read the call's current state straight from the provider. Used when a
+   * webhook is late or lost. Null = unknown/unavailable, leave the session as is.
+   */
+  fetchCall?(providerCallId: string): Promise<NormalizedCallEvent | null>;
 }

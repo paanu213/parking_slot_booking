@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { Eye, EyeOff } from 'lucide-react';
+import type { UserDTO } from '@ps/types';
 import { api } from '@/lib/api';
 import { useAuth } from '@/store/auth';
 import { BRAND_NAME, LOGO_URL } from '@/lib/config';
 import { cn } from '@/lib/cn';
+import { EmailOtpForm } from '@/components/EmailOtpForm';
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'SUB_ADMIN'];
 
@@ -22,20 +24,17 @@ interface Form {
   password: string;
 }
 
-type OtpStep = 'email' | 'otp';
-
-const GoogleIcon = () => (
-  <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-    <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.4-1.66 4.1-5.5 4.1-3.31 0-6.01-2.74-6.01-6.12s2.7-6.12 6.01-6.12c1.88 0 3.14.8 3.86 1.49l2.63-2.53C16.83 3.36 14.65 2.4 12 2.4 6.85 2.4 2.7 6.55 2.7 11.7s4.15 9.3 9.3 9.3c5.37 0 8.93-3.78 8.93-9.1 0-.62-.07-1.08-.15-1.55H12z" />
-  </svg>
-);
-
+/**
+ * Admin sign-in: email code first, password kept as an alternative, plus Google.
+ * Admin accounts are never created here (invite only).
+ */
 export const LoginPage = () => {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const setSession = useAuth((s) => s.setSession);
   const { user, loading } = useAuth();
   const { register, handleSubmit, formState: { isSubmitting } } = useForm<Form>();
+  const [mode, setMode] = useState<'otp' | 'password'>('otp');
   const [error, setError] = useState<string | null>(() => {
     const code = params.get('error');
     return code ? (OAUTH_ERRORS[code] ?? 'Sign-in failed. Please try again.') : null;
@@ -55,18 +54,20 @@ export const LoginPage = () => {
     }
   }, [user, loading, safeReturnTo, nav]);
 
+  const acceptUser = (u: UserDTO) => {
+    if (!ADMIN_ROLES.includes(u.role)) return 'Access denied. This console is for admins only.';
+    setSession(u);
+    nav(safeReturnTo, { replace: true });
+    return null;
+  };
+
   // ── Password login ────────────────────────────────────────────────────────
   const onSubmit = async (values: Form) => {
     setError(null);
     try {
       const res = await api.post('/auth/login', values);
-      const u = res.data.user;
-      if (!ADMIN_ROLES.includes(u.role)) {
-        setError('Access denied. This console is for admins only.');
-        return;
-      }
-      setSession(u);
-      nav(safeReturnTo, { replace: true });
+      const rejected = acceptUser(res.data.user);
+      if (rejected) setError(rejected);
     } catch (e: any) {
       if (!e?.response) {
         setError('Cannot reach the server. Please check your connection and try again.');
@@ -89,67 +90,18 @@ export const LoginPage = () => {
     window.location.href = `${API_BASE}/auth/google?portal=admin&returnTo=${returnTo}&origin=${origin}`;
   };
 
-  // ── OTP login ─────────────────────────────────────────────────────────────
-  const [mode, setMode] = useState<'password' | 'otp'>('password');
-  const [otpStep, setOtpStep] = useState<OtpStep>('email');
-  const [otpEmail, setOtpEmail] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [otpError, setOtpError] = useState<string | null>(null);
-  const [resendCooldown, setResendCooldown] = useState(0);
-  const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const startCooldown = () => {
-    setResendCooldown(60);
-    if (cooldownRef.current) clearInterval(cooldownRef.current);
-    cooldownRef.current = setInterval(() => {
-      setResendCooldown((n) => {
-        if (n <= 1) { clearInterval(cooldownRef.current!); return 0; }
-        return n - 1;
-      });
-    }, 1000);
-  };
-
-  const handleSendOtp = async () => {
-    if (!otpEmail) { setOtpError('Enter your email first.'); return; }
-    setOtpError(null);
-    setOtpBusy(true);
-    try {
-      await api.post('/auth/email-otp/request', { email: otpEmail, portal: 'admin' });
-      setOtpStep('otp');
-      startCooldown();
-    } catch (e: any) {
-      setOtpError(
-        e?.response?.data?.error?.message ?? e?.response?.data?.message ?? 'Failed to send code. Please try again.',
-      );
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    if (otpCode.length !== 6) { setOtpError('Enter the 6-digit code.'); return; }
-    setOtpError(null);
-    setOtpBusy(true);
-    try {
-      const res = await api.post('/auth/email-otp/verify', { email: otpEmail, otp: otpCode, portal: 'admin' });
-      const u = res.data.user;
-      if (!ADMIN_ROLES.includes(u.role)) {
-        setOtpError('Access denied. This console is for admins only.');
-        return;
-      }
-      setSession(u);
-      nav(safeReturnTo, { replace: true });
-    } catch (e: any) {
-      setOtpError(
-        e?.response?.data?.error?.message ?? e?.response?.data?.message ?? 'Verification failed. Please try again.',
-      );
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  const resetOtp = () => { setOtpStep('email'); setOtpCode(''); setOtpError(null); };
+  const tab = (value: 'otp' | 'password', label: string) => (
+    <button
+      type="button"
+      onClick={() => { setMode(value); setError(null); }}
+      className={cn(
+        'flex-1 rounded-lg py-1.5 text-sm font-medium transition',
+        mode === value ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400',
+      )}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 dark:bg-slate-950">
@@ -157,156 +109,86 @@ export const LoginPage = () => {
         <div className="mb-8 flex flex-col items-center gap-3">
           <img src={LOGO_URL} alt={BRAND_NAME} className="h-12 w-auto object-contain" loading="eager" decoding="async" />
           <h1 className="text-2xl font-bold">Admin Console</h1>
-          <p className="text-sm text-slate-500">Sign in with your admin credentials</p>
+          <p className="text-sm text-slate-500">Sign in with your admin account</p>
         </div>
 
-        {/* Mode tabs */}
         <div className="mb-4 flex rounded-xl border border-slate-200 p-1 dark:border-slate-700">
-          <button
-            type="button"
-            onClick={() => { setMode('password'); setError(null); }}
-            className={cn(
-              'flex-1 rounded-lg py-1.5 text-sm font-medium transition',
-              mode === 'password' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400',
-            )}
-          >
-            Password
-          </button>
-          <button
-            type="button"
-            onClick={() => { setMode('otp'); resetOtp(); }}
-            className={cn(
-              'flex-1 rounded-lg py-1.5 text-sm font-medium transition',
-              mode === 'otp' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400',
-            )}
-          >
-            Email OTP
-          </button>
+          {tab('otp', 'Email code')}
+          {tab('password', 'Password')}
         </div>
 
-        {/* ── Password form ── */}
-        {mode === 'password' && (
-          <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4 p-6">
-            <div>
-              <label className="mb-1 block text-sm font-medium">Email</label>
-              <input type="email" className="input w-full" autoComplete="email" required {...register('email')} />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium">Password</label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  className="input w-full pr-10"
-                  autoComplete="current-password"
-                  required
-                  {...register('password')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  tabIndex={-1}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+        <div className="card space-y-4 p-6">
+          {mode === 'otp' && (
+            <>
+              {error && <ErrorBanner>{error}</ErrorBanner>}
+              <EmailOtpForm portal="admin" onSuccess={acceptUser} autoFocus />
+            </>
+          )}
+
+          {mode === 'password' && (
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-sm font-medium">Email</label>
+                <input type="email" className="input w-full" autoComplete="email" required {...register('email')} />
               </div>
-            </div>
-
-            {error && <ErrorBanner>{error}</ErrorBanner>}
-
-            <button className="btn-primary w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in…' : 'Sign in'}
-            </button>
-
-            <div className="relative my-2 text-center">
-              <span className="relative z-10 bg-white px-2 text-xs uppercase text-slate-400 dark:bg-slate-900">or</span>
-              <span className="absolute inset-x-0 top-1/2 h-px bg-slate-200 dark:bg-slate-700" />
-            </div>
-
-            <button
-              type="button"
-              onClick={signInWithGoogle}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
-            >
-              <GoogleIcon />
-              Continue with Google
-            </button>
-          </form>
-        )}
-
-        {/* ── OTP form ── */}
-        {mode === 'otp' && (
-          <div className="card space-y-4 p-6">
-            {otpStep === 'email' && (
-              <>
-                <div>
-                  <label className="mb-1 block text-sm font-medium">Email</label>
+              <div>
+                <label className="mb-1 block text-sm font-medium">Password</label>
+                <div className="relative">
                   <input
-                    type="email"
-                    className="input w-full"
-                    autoComplete="email"
-                    placeholder="admin@example.com"
-                    value={otpEmail}
-                    onChange={(e) => setOtpEmail(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSendOtp()}
+                    type={showPassword ? 'text' : 'password'}
+                    className="input w-full pr-10"
+                    autoComplete="current-password"
+                    required
+                    {...register('password')}
                   />
-                </div>
-                {otpError && <ErrorBanner>{otpError}</ErrorBanner>}
-                <button type="button" className="btn-primary w-full" disabled={otpBusy} onClick={handleSendOtp}>
-                  {otpBusy ? 'Checking…' : 'Send OTP'}
-                </button>
-              </>
-            )}
-
-            {otpStep === 'otp' && (
-              <>
-                <p className="text-sm text-slate-500">
-                  Code sent to <span className="font-medium text-slate-700 dark:text-slate-200">{otpEmail}</span>. Expires in 5 minutes.
-                </p>
-                <div>
-                  <label className="mb-1 block text-sm font-medium">Enter code</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    className="input w-full tracking-widest"
-                    placeholder="123456"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                    onKeyDown={(e) => e.key === 'Enter' && handleVerifyOtp()}
-                    autoFocus
-                  />
-                </div>
-                {otpError && <ErrorBanner>{otpError}</ErrorBanner>}
-                <button type="button" className="btn-primary w-full" disabled={otpBusy} onClick={handleVerifyOtp}>
-                  {otpBusy ? 'Verifying…' : 'Verify and sign in'}
-                </button>
-                <div className="flex items-center justify-between text-sm">
-                  <button type="button" className="text-slate-500 hover:text-slate-700 dark:text-slate-400" onClick={resetOtp}>
-                    Change email
-                  </button>
                   <button
                     type="button"
-                    className="text-brand-600 hover:underline disabled:opacity-40"
-                    disabled={resendCooldown > 0 || otpBusy}
-                    onClick={handleSendOtp}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    tabIndex={-1}
                   >
-                    {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-              </>
-            )}
+              </div>
+              {error && <ErrorBanner>{error}</ErrorBanner>}
+              <button className="btn-primary w-full" disabled={isSubmitting}>
+                {isSubmitting ? 'Signing in…' : 'Sign in'}
+              </button>
+            </form>
+          )}
+
+          <div className="relative my-1 text-center">
+            <span className="relative z-10 bg-white px-2 text-xs uppercase text-slate-400 dark:bg-slate-900">or</span>
+            <span className="absolute inset-x-0 top-1/2 h-px bg-slate-200 dark:bg-slate-700" />
           </div>
-        )}
+
+          <button
+            type="button"
+            onClick={signInWithGoogle}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+          >
+            <GoogleIcon />
+            Continue with Google
+          </button>
+        </div>
       </div>
     </div>
   );
 };
 
 const ErrorBanner = ({ children }: { children: React.ReactNode }) => (
-  <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
+  <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300">
     {children}
   </p>
+);
+
+const GoogleIcon = () => (
+  <svg viewBox="0 0 48 48" className="h-4 w-4" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+    <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+  </svg>
 );

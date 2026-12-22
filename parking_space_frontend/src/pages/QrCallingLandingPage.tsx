@@ -12,7 +12,6 @@ import { Footer } from '@/components/Footer';
 import { cn } from '@/lib/cn';
 import { phoneInputProps, phoneRules } from '@/lib/phone';
 import { VehicleTypePicker, vehicleKindLabel, type VehicleKind } from '@/components/VehicleTypePicker';
-import { startGoogleLogin } from '@/lib/googleLogin';
 import { SignInGate } from '@/components/SignInGate';
 import { FormStepper } from '@/components/FormStepper';
 import { showHeader } from '@/hooks/useAutoHideHeader';
@@ -34,7 +33,6 @@ interface OrderForm {
   note: string;
 }
 
-const googleLogin = startGoogleLogin;
 
 const ORDER_STEPS = [
   { key: 'signin', label: 'Sign in' },
@@ -276,10 +274,12 @@ export const QrCallingLandingPage = () => {
                   <CheckCircle2 className="h-3.5 w-3.5" /> Signed in as {user.fullName} · {user.email}
                 </div>
               ) : (
-                <SignInGate
-                  description="Your order is linked to your account so you can track it later."
-                  returnTo="/qr-calling/order"
-                />
+                <div id="qr-signin" className="scroll-mt-24">
+                  <SignInGate
+                    description="Your order is linked to your account so you can track it later."
+                    returnTo="/qr-calling/order"
+                  />
+                </div>
               )}
 
               <fieldset disabled={!user} className={cn('space-y-6', !user && 'pointer-events-none select-none opacity-40 grayscale')}>
@@ -446,10 +446,14 @@ export const QrCallingLandingPage = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={() => googleLogin('/qr-calling/order')}
+                  onClick={() => {
+                    const el = document.getElementById('qr-signin');
+                    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    el?.querySelector<HTMLInputElement>('input[type="email"]')?.focus({ preventScroll: true });
+                  }}
                   className="btn-primary w-full justify-center gap-2"
                 >
-                  <LogIn className="h-4 w-4" /> Sign in with Google to continue
+                  <LogIn className="h-4 w-4" /> Sign in to continue
                 </button>
               )}
               <p className="text-center text-xs text-slate-500 dark:text-slate-400">

@@ -43,7 +43,7 @@ const pageList = (page: number, count: number): (number | null)[] => {
 export const Pagination = ({
   info, onPage, isFetching, noun = 'items',
 }: { info?: PageInfo; onPage: (page: number) => void; isFetching?: boolean; noun?: string }) => {
-  if (!info || info.total === 0) return null;
+  if (!info || !info.total) return null;
   const { page, pageCount, total, pageSize } = info;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);

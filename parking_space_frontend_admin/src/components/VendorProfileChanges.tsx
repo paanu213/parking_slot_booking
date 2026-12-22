@@ -15,6 +15,8 @@ import { ChangeTable, diffObjects } from '@/components/ChangeTable';
  * modifications before an admin acts.
  * Calls onDone(message) so the parent can refetch and surface a success banner.
  */
+// KYC fields (aadharNumber, aadharDocUrl) are intentionally absent — they
+// bypass this queue and go directly to VendorKyc via the /vendor/me/kyc endpoint.
 const VENDOR_LABELS: Record<string, string> = {
   fullName:     'Owner Name',
   phone:        'Owner Phone',
@@ -22,8 +24,6 @@ const VENDOR_LABELS: Record<string, string> = {
   businessName: 'Business Name',
   contactPhone: 'Contact Phone',
   address:      'Address',
-  aadharNumber: 'Aadhaar Number',
-  aadharDocUrl: 'Aadhaar Document',
 };
 
 type EditRequest = { data: Record<string, unknown>; submittedAt: string };
@@ -38,20 +38,6 @@ const parseRequests = (pendingData: unknown): EditRequest[] => {
   return [];
 };
 
-const fmt = (key: string, value: unknown) => {
-  if (key !== 'aadharDocUrl') return undefined;
-  const url = String(value ?? '').trim();
-  if (!url) return '-';
-  return (
-    <Typography
-      component="a" href={url} target="_blank" rel="noreferrer"
-      variant="body2" color="primary.main"
-      sx={{ textDecoration: 'underline', '&:hover': { color: 'primary.dark' } }}
-    >
-      View document
-    </Typography>
-  );
-};
 
 export const VendorProfileChanges = ({ vendor, onDone }: { vendor: any; onDone: (message: string) => void }) => {
   const [rejecting, setRejecting] = useState(false);
@@ -117,7 +103,6 @@ export const VendorProfileChanges = ({ vendor, onDone }: { vendor: any; onDone: 
             rows={rows}
             title={multiple ? `Change request #${i + 1}` : 'Requested profile changes, review before approving'}
             submittedAt={req.submittedAt || vendor.updatedAt}
-            formatValue={fmt}
           />
         );
       })}

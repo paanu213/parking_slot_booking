@@ -124,6 +124,14 @@ export const adminSlotSchema = z.object({
   monthlyPrice: z.coerce.number().min(0).optional(),
 });
 
+export const adminBulkSlotSchema = z.object({
+  vehicleType:  z.enum(['TWO_WHEELER', 'FOUR_WHEELER', 'HEAVY']),
+  quantity:     z.coerce.number().int().min(1).max(50),
+  hourlyPrice:  z.coerce.number().min(0),
+  dailyPrice:   z.coerce.number().min(0).optional(),
+  monthlyPrice: z.coerce.number().min(0).optional(),
+});
+
 export const updateSlotSchema = z.object({
   code:         z.string().min(1).optional(),
   hourlyPrice:  z.coerce.number().positive().optional(),
@@ -341,7 +349,8 @@ export type EditVendorLeadInput = z.infer<typeof editVendorLeadSchema>;
 export type CreateVendorInput = z.infer<typeof createVendorSchema>;
 export type UpdateSpaceInput = z.infer<typeof updateSpaceSchema>;
 export type CreateLocationInput = z.infer<typeof createLocationSchema>;
-export type AdminSlotInput = z.infer<typeof adminSlotSchema>;
+export type AdminSlotInput     = z.infer<typeof adminSlotSchema>;
+export type AdminBulkSlotInput = z.infer<typeof adminBulkSlotSchema>;
 export type UpdateSlotInput = z.infer<typeof updateSlotSchema>;
 export type RefundInput = z.infer<typeof refundSchema>;
 export type AdminEditGuestInput = z.infer<typeof adminEditGuestSchema>;

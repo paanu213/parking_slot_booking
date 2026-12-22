@@ -23,9 +23,8 @@ import { api } from '@/lib/api';
 // ─── Types ────────────────────────────────────────────────────────────────────
 const VENDOR_TABS = [
   { value: 'ALL',      label: 'All' },
-  { value: 'PENDING',  label: 'Pending' },
   { value: 'APPROVED', label: 'Approved' },
-  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'INACTIVE', label: 'Inactive' },
 ] as const;
 type VendorTab = typeof VENDOR_TABS[number]['value'];
 

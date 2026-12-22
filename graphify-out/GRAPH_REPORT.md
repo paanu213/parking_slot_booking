@@ -1,16 +1,16 @@
-# Graph Report - parking_slot_booking  (2026-11-20)
+# Graph Report - parking_slot_booking  (2026-12-22)
 
 ## Corpus Check
-- 277 files · ~193,955 words
+- 345 files · ~290,340 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2121 nodes · 3447 edges · 146 communities (122 shown, 24 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 31 edges (avg confidence: 0.8)
+- 2806 nodes · 4562 edges · 179 communities (157 shown, 22 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 50 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0922c35c`
+- Built from commit: `4522ad62`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -142,171 +142,196 @@
 - [[_COMMUNITY_Community 126|Community 126]]
 - [[_COMMUNITY_Community 127|Community 127]]
 - [[_COMMUNITY_Community 145|Community 145]]
+- [[_COMMUNITY_Community 146|Community 146]]
+- [[_COMMUNITY_Community 147|Community 147]]
+- [[_COMMUNITY_Community 148|Community 148]]
+- [[_COMMUNITY_Community 149|Community 149]]
+- [[_COMMUNITY_Community 150|Community 150]]
+- [[_COMMUNITY_Community 151|Community 151]]
+- [[_COMMUNITY_Community 152|Community 152]]
+- [[_COMMUNITY_Community 153|Community 153]]
+- [[_COMMUNITY_Community 154|Community 154]]
+- [[_COMMUNITY_Community 155|Community 155]]
+- [[_COMMUNITY_Community 156|Community 156]]
+- [[_COMMUNITY_Community 157|Community 157]]
+- [[_COMMUNITY_Community 158|Community 158]]
+- [[_COMMUNITY_Community 159|Community 159]]
+- [[_COMMUNITY_Community 160|Community 160]]
+- [[_COMMUNITY_Community 161|Community 161]]
+- [[_COMMUNITY_Community 162|Community 162]]
+- [[_COMMUNITY_Community 163|Community 163]]
+- [[_COMMUNITY_Community 164|Community 164]]
+- [[_COMMUNITY_Community 165|Community 165]]
+- [[_COMMUNITY_Community 166|Community 166]]
+- [[_COMMUNITY_Community 167|Community 167]]
+- [[_COMMUNITY_Community 168|Community 168]]
+- [[_COMMUNITY_Community 169|Community 169]]
+- [[_COMMUNITY_Community 170|Community 170]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `BadRequest()` - 69 edges
-2. `NotFound()` - 66 edges
-3. `register()` - 26 edges
-4. `decryptField()` - 23 edges
-5. `hmacHash()` - 23 edges
-6. `errMsg()` - 23 edges
-7. `prisma` - 22 edges
-8. `initiateCall()` - 18 edges
-9. `Footer()` - 18 edges
-10. `ServerError()` - 16 edges
+1. `BadRequest()` - 77 edges
+2. `NotFound()` - 70 edges
+3. `register()` - 32 edges
+4. `3. Per-table detail` - 28 edges
+5. `prisma` - 27 edges
+6. `nextDisplayId()` - 25 edges
+7. `errMsg()` - 25 edges
+8. `decryptField()` - 24 edges
+9. `hmacHash()` - 24 edges
+10. `usePage()` - 20 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `ProfileMenu()` --calls--> `gradientFor()`  [INFERRED]
-  parking_space_frontend/src/components/ProfileMenu.tsx → packages/ui/src/Avatar.tsx
 - `Step1()` --calls--> `register()`  [INFERRED]
   parking_space_frontend_vendor/src/pages/AddParkingSpacePage.tsx → parking_space_backend/src/modules/auth/auth.controller.ts
 - `Step1()` --calls--> `register()`  [INFERRED]
   parking_space_frontend_admin/src/pages/AddSpacePage.tsx → parking_space_backend/src/modules/auth/auth.controller.ts
-- `CreateModal()` --calls--> `register()`  [INFERRED]
+- `CreateAdminModal()` --calls--> `register()`  [INFERRED]
   parking_space_frontend_admin/src/pages/AdminsPage.tsx → parking_space_backend/src/modules/auth/auth.controller.ts
-- `DirectBookingFormFields()` --calls--> `register()`  [INFERRED]
-  parking_space_frontend_vendor/src/pages/BookingsPage.tsx → parking_space_backend/src/modules/auth/auth.controller.ts
+- `ProfilePage()` --calls--> `register()`  [INFERRED]
+  parking_space_frontend/src/pages/ProfilePage.tsx → parking_space_backend/src/modules/auth/auth.controller.ts
+- `RegisterPage()` --calls--> `register()`  [INFERRED]
+  parking_space_frontend/src/pages/RegisterPage.tsx → parking_space_backend/src/modules/auth/auth.controller.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (146 total, 24 thin omitted)
+## Communities (179 total, 22 thin omitted)
 
 ### Community 1 - "Community 1"
-Cohesion: 0.03
-Nodes (41): UpdateGuestCustomerInput, ADMIN_USER_SELECT, adminCreateQrOrder(), approveSpace(), approveVendorProfile(), CHANNEL_LABEL, customerBookingInclude, deleteAmenity() (+33 more)
+Cohesion: 0.04
+Nodes (49): CreateAdminInput, ReassignVehicleInput, ADMIN_USER_SELECT, adminCreateDirectBooking(), BookingListFilters, CHANNEL_LABEL, commissionBookings(), commissionByVendor() (+41 more)
 
 ### Community 2 - "Community 2"
 Cohesion: 0.04
-Nodes (65): r, AdminCreateQrOrderInput, adminCreateQrOrderSchema, AdminEditGuestInput, adminEditGuestSchema, AdminQrOrderDetailsInput, adminQrOrderDetailsSchema, AdminSlotInput (+57 more)
+Nodes (78): asBooking, asLead, asQrBatch, asQrOrder, asSlot, asSpace, asUser, asVendor (+70 more)
 
 ### Community 3 - "Community 3"
-Cohesion: 0.05
-Nodes (32): BLOOD_GROUPS, ContactForm, EMPTY, VehicleForm, VehicleFormDrawer(), OPTIONS, VehicleKind, vehicleKindLabel() (+24 more)
+Cohesion: 0.09
+Nodes (26): DESKTOP_NAV, Header(), BLOOD_GROUPS, ContactForm, EMPTY, VehicleForm, VehicleFormDrawer(), OPTIONS (+18 more)
 
 ### Community 4 - "Community 4"
 Cohesion: 0.05
-Nodes (36): CheckoutResponse, friendlyPaymentError(), PaymentError, QrCheckoutPrefill, RazorpayFailurePayload, RazorpayInstance, RazorpayOptions, RazorpayResponse (+28 more)
+Nodes (35): CheckoutResponse, friendlyPaymentError(), PaymentError, QrCheckoutPrefill, RazorpayFailurePayload, RazorpayInstance, RazorpayOptions, RazorpayResponse (+27 more)
 
 ### Community 5 - "Community 5"
-Cohesion: 0.05
-Nodes (27): Image, LocationImages(), Props, SpaceForm(), SpaceFormValues, AddParkingSpacePage(), Amenity, AMENITY_ICON_SIZE (+19 more)
+Cohesion: 0.08
+Nodes (19): Image, LocationImages(), Props, SpaceForm(), SpaceFormValues, Amenity, ApprovalStatus, FIELD_LABELS (+11 more)
 
 ### Community 6 - "Community 6"
-Cohesion: 0.07
-Nodes (31): OrderPhones(), OrderSourceBadge(), OrderTypeSelect(), paymentLabel(), EmergencyBlock(), EmergencyInfo, EMPTY_QR_FILTERS, QrFilterBar() (+23 more)
+Cohesion: 0.10
+Nodes (21): MaskedPhone(), usePage(), hasActiveQrFilters(), useQrLocationOptions(), BlockedRow, BlockedTab(), CALL_STATUS_OPTIONS, CallLimitItem (+13 more)
 
 ### Community 7 - "Community 7"
-Cohesion: 0.07
-Nodes (40): addLocationImages(), adminUpdateQrOrderDetails(), approveAadhaar(), blockQrCallGlobally(), cancelBooking(), createAmenity(), deleteAdmin(), dispatchQrOrderSticker() (+32 more)
+Cohesion: 0.06
+Nodes (49): addLocationImages(), adminUpdateQrOrderDetails(), approveAadhaar(), approveLeadToLive(), blockQrCallGlobally(), cancelBooking(), createAmenity(), deleteAdmin() (+41 more)
 
 ### Community 8 - "Community 8"
-Cohesion: 0.08
-Nodes (25): Footer(), FooterLink, qrTrust(), TRUST, CallVisual(), FrontBackVisual(), OrderVisual(), PackOfTwoVisual() (+17 more)
+Cohesion: 0.10
+Nodes (21): CallVisual(), FrontBackVisual(), OrderVisual(), PackOfTwoVisual(), ProductPhotoVisual(), qrCells, ScanVisual(), StickerCard() (+13 more)
 
 ### Community 9 - "Community 9"
-Cohesion: 0.07
-Nodes (22): ErrorBoundary, Props, State, Skeleton(), Toast, Toaster(), ToastItem(), ToastStore (+14 more)
+Cohesion: 0.06
+Nodes (22): ErrorBoundary, Props, State, NavItem, PRIMARY_NAV, USER_NAV, Skeleton(), Toast (+14 more)
 
 ### Community 10 - "Community 10"
-Cohesion: 0.06
-Nodes (35): dependencies, axios, clsx, jszip, lucide-react, @ps/types, @ps/ui, qrcode (+27 more)
+Cohesion: 0.05
+Nodes (37): dependencies, axios, clsx, dayjs, jszip, lucide-react, @mui/x-date-pickers, @ps/types (+29 more)
 
 ### Community 11 - "Community 11"
-Cohesion: 0.09
-Nodes (25): attemptMeta(), checkout(), reportCancelled(), reportFailed(), verify(), r, CreateQrOrderInput, createQrOrderSchema (+17 more)
+Cohesion: 0.14
+Nodes (15): attemptMeta(), checkout(), reportCancelled(), reportFailed(), verify(), r, CreateQrOrderInput, createQrOrderSchema (+7 more)
 
 ### Community 12 - "Community 12"
 Cohesion: 0.06
 Nodes (33): dependencies, axios, clsx, lucide-react, @ps/types, @ps/ui, react, react-dom (+25 more)
 
 ### Community 13 - "Community 13"
-Cohesion: 0.11
-Nodes (25): CloseMenuContext, KebabMenu(), MenuDivider(), MenuItem(), ReplacementModal(), BLOOD_GROUPS, ContactRow, Detail (+17 more)
+Cohesion: 0.05
+Nodes (42): 1. Executive summary, 2. Table inventory, 3. Per-table detail, 4. Entity relationships (how the tables connect), 5.1 Redundant indexes — FIXED in this audit, 5.2 `VendorLead` is a wide, mixed-purpose table (37 columns), 5.3 Aadhaar identity lives in three places, 5.4 `VehicleRegistration` has both `status` and `isActive` (+34 more)
 
 ### Community 14 - "Community 14"
 Cohesion: 0.06
 Nodes (32): dependencies, axios, clsx, lucide-react, @ps/types, @ps/ui, react, react-dom (+24 more)
 
 ### Community 15 - "Community 15"
-Cohesion: 0.11
-Nodes (24): adminUpdateQrVehicle(), qrEmergencyView(), revealQrCallerNumber(), unbindQrSticker(), getProfile(), toggleSavedSpace(), updateProfile(), decryptField() (+16 more)
+Cohesion: 0.07
+Nodes (33): ADMIN_ROLES, buildFacebookAuthUrl(), buildGoogleAuthUrl(), buildRedirect(), decodeState(), encodeState(), frontendBase(), OAuthLoginResult (+25 more)
 
 ### Community 16 - "Community 16"
-Cohesion: 0.08
-Nodes (18): CancelBookingModal(), EditBookingForm, EditBookingModal(), toDateOnly(), toDatetimeLocal(), inr(), STATUS_FILTERS, STATUS_LABELS (+10 more)
+Cohesion: 0.13
+Nodes (9): BookingSummary, inr(), STATUS_FILTERS, STATUS_LABELS, StatusFilter, BOOKING_LABEL, BookingsPage(), BookingsPageBody() (+1 more)
 
 ### Community 17 - "Community 17"
-Cohesion: 0.10
-Nodes (24): roleLabel(), LINKS, MenuLink, ProfileMenu(), LINKS, MenuLink, ProfileMenu(), AmenityIcon() (+16 more)
+Cohesion: 0.09
+Nodes (26): MobileNavDrawer(), roleLabel(), LINKS, MenuLink, ProfileMenu(), ProfileMenu(), LINKS, MenuLink (+18 more)
 
 ### Community 18 - "Community 18"
-Cohesion: 0.07
-Nodes (18): BOOKING_STATUS_CLS, qc, ADMIN_ROLES, buildRange(), DateRange, ICON_PALETTE, inr(), LucideFC (+10 more)
+Cohesion: 0.03
+Nodes (44): BOOKING_STATUS_CLS, BookingsPage, CommissionsPage, LoginPage, ProfilePage, qc, SlotBookingsPage, SpacesPage (+36 more)
 
 ### Community 19 - "Community 19"
 Cohesion: 0.07
-Nodes (27): dependencies, argon2, @aws-sdk/client-s3, compression, cookie-parser, cors, dotenv, express (+19 more)
+Nodes (28): dependencies, argon2, @aws-sdk/client-s3, @aws-sdk/client-ses, compression, cookie-parser, cors, dotenv (+20 more)
 
 ### Community 20 - "Community 20"
-Cohesion: 0.08
-Nodes (16): COMMISSION_PERIODS, CommissionPeriod, DirectBookingForm, DirectBookingFormFields(), EditGuestForm, EditGuestModal(), RowMenu(), Slot (+8 more)
+Cohesion: 0.07
+Nodes (13): COMMISSION_PERIODS, CommissionPeriod, DirectBookingForm, EditGuestForm, RowMenu(), Slot, Space, STATUS_TONE (+5 more)
 
 ### Community 21 - "Community 21"
 Cohesion: 0.08
 Nodes (22): BookingCalcInput, BookingCalcResult, BookingStatus, BookingType, CallStatus, EmergencyCard, EmergencyContactInput, hhmm (+14 more)
 
 ### Community 22 - "Community 22"
-Cohesion: 0.12
-Nodes (20): appleStart(), ADMIN_ROLES, buildFacebookAuthUrl(), buildGoogleAuthUrl(), buildRedirect(), decodeState(), encodeState(), exchangeFacebook() (+12 more)
+Cohesion: 0.07
+Nodes (16): BLOOD_GROUPS, CALL_STATUS_LABEL, callHint(), CallPanel(), CallStatus, CallStatusResult, ConfigForm, ContactForm (+8 more)
 
 ### Community 23 - "Community 23"
-Cohesion: 0.10
-Nodes (9): Header(), CheckoutPage(), HelpPage(), PrivacyPage(), ScanPage(), POINTS, ShippingPolicyPage(), TermsPage() (+1 more)
+Cohesion: 0.04
+Nodes (40): Footer(), FooterLink, isHttp(), isScheme(), LinkItem(), qrTrust(), SOCIALS, TRUST (+32 more)
 
 ### Community 24 - "Community 24"
 Cohesion: 0.14
-Nodes (19): Forbidden(), editChangesAnything(), timingSafeEqual(), verifyPayment(), addLocationImages(), cancelBooking(), createSlot(), deleteLocation() (+11 more)
+Nodes (18): approveSpace(), approveVendorProfile(), rejectAadhaar(), rejectSpaceEdits(), rejectVendorProfile(), updateVendor(), deleteDocumentByUrl(), editChangesAnything() (+10 more)
 
 ### Community 25 - "Community 25"
 Cohesion: 0.14
-Nodes (20): getProvider(), blockCaller(), COUNTED_STATUSES, getActiveVirtualNumbers(), getCallStatus(), initiateCall(), isWithinWindow(), listCallsForOwner() (+12 more)
+Nodes (18): getProvider(), initiate(), status(), blockCaller(), COUNTED_STATUSES, getActiveVirtualNumbers(), getCallStatus(), initiateCall() (+10 more)
 
 ### Community 26 - "Community 26"
-Cohesion: 0.17
-Nodes (21): listQrStickers(), hmacHash(), activeStickerOf(), lockVehicle(), releaseVehicleStickers(), Tx, effectiveValidUntil(), isQrExpired() (+13 more)
+Cohesion: 0.09
+Nodes (49): adminUpdateQrVehicle(), encHit(), listQrStickers(), qrEmergencyView(), reassignQrVehicle(), decryptField(), encryptField(), getKey() (+41 more)
 
 ### Community 27 - "Community 27"
-Cohesion: 0.10
-Nodes (12): BOOKING_STATUS_CLS, COMMISSION_PERIODS, CommissionPeriod, fmtDate(), fmtINR(), normalizeVT(), SlotRow(), SPACE_STATUS_META (+4 more)
+Cohesion: 0.08
+Nodes (17): BOOKING_STATUS_CLS, COMMISSION_PERIODS, CommissionPeriod, fmtDate(), fmtINR(), normalizeVT(), SlotRow(), SPACE_STATUS_META (+9 more)
 
 ### Community 29 - "Community 29"
-Cohesion: 0.15
-Nodes (15): applyCallEvent(), boolFromString, corsOrigins, exotelVirtualNumbers, parsed, schema, logger, errorHandler() (+7 more)
+Cohesion: 0.07
+Nodes (37): ExotelCallResponse, exotelProvider, lc(), legStatus(), mapExotelOutcome(), providers, CallProvider, InitiateMaskedCallParams (+29 more)
 
 ### Community 30 - "Community 30"
-Cohesion: 0.11
-Nodes (13): Channel, FREE_REASONS, LookupResult, Method, METHOD_LABEL, NewStickerOrderPage(), PAID_SOURCES, Step (+5 more)
+Cohesion: 0.06
+Nodes (31): QrVehicleEditDrawer(), isPhone10(), errMsg(), Channel, FREE_REASONS, LookupResult, Method, METHOD_LABEL (+23 more)
 
 ### Community 31 - "Community 31"
-Cohesion: 0.17
-Nodes (15): CardSkeleton(), useCities(), ExplorePage(), FAQS, HIGHLIGHTS, Location, LocationCard(), SERVICES (+7 more)
+Cohesion: 0.12
+Nodes (19): ScrollToParkingHint(), Select(), SelectOption, SelectProps, CardSkeleton(), useCities(), ExplorePage(), FAQS (+11 more)
 
 ### Community 32 - "Community 32"
 Cohesion: 0.12
 Nodes (14): SaveButton(), PRICING, toLocalInput(), FAQS, HIGHLIGHTS, Location, LocationDetailPage(), nowPlusHours() (+6 more)
 
 ### Community 33 - "Community 33"
-Cohesion: 0.11
-Nodes (12): Select(), SelectOption, SelectProps, BENEFITS, CITIES, LeadForm, ListYourSpacePage(), STEPS (+4 more)
+Cohesion: 0.20
+Nodes (10): register(), CreateModal(), DirectBookingFormFields(), ListYourSpacePage(), Step1Fields(), Step2Fields(), NewSlotForm(), SlotEditForm() (+2 more)
 
 ### Community 34 - "Community 34"
-Cohesion: 0.14
-Nodes (11): authLimiter, globalLimiter, paymentLimiter, scanLookupLimiter, r, ConfigureStickerInput, configureStickerSchema, RevealEmergencyInput (+3 more)
+Cohesion: 0.10
+Nodes (16): r, authLimiter, callAttemptLimiter, globalLimiter, otpSendIpLimiter, paymentLimiter, scanLookupLimiter, Target (+8 more)
 
 ### Community 35 - "Community 35"
-Cohesion: 0.14
-Nodes (18): requireRole(), r, AadhaarUploadInput, aadhaarUploadSchema, DirectBookingInput, directBookingSchema, EditGuestInput, editGuestSchema (+10 more)
+Cohesion: 0.09
+Nodes (28): asBooking, asLead, asSlot, asSpace, r, AadhaarUploadInput, aadhaarUploadSchema, DirectBookingInput (+20 more)
 
 ### Community 36 - "Community 36"
 Cohesion: 0.11
@@ -317,68 +342,68 @@ Cohesion: 0.14
 Nodes (18): admins, AdminSeed, approvedVendors, BookingPlan, createBookingPlans(), customers, CustomerSeed, LocationSeed (+10 more)
 
 ### Community 38 - "Community 38"
-Cohesion: 0.22
-Nodes (15): LoginInput, loginSchema, RegisterInput, registerSchema, issueTokens(), loginUser(), refreshSession(), registerUser() (+7 more)
+Cohesion: 0.16
+Nodes (21): createAdmin(), createLocation(), createVendor(), LoginInput, loginSchema, RegisterInput, registerSchema, issueTokens() (+13 more)
 
 ### Community 39 - "Community 39"
-Cohesion: 0.16
-Nodes (8): r, AvailabilityInput, availabilitySchema, SearchInput, searchSchema, getAvailability(), getLocation(), publicLocationFilter
+Cohesion: 0.24
+Nodes (5): r, AvailabilityInput, availabilitySchema, SearchInput, searchSchema
 
 ### Community 40 - "Community 40"
-Cohesion: 0.16
-Nodes (12): MaskedPhone(), VehicleTypeBadge(), VehicleActionsMenu(), HistoryEntry, VehicleChangeHistory(), fmtDateTime(), ORDER_STATUS_LABEL, STATUS_CLS (+4 more)
+Cohesion: 0.11
+Nodes (20): BLOOD_GROUPS, ContactRow, Detail, FormState, HistoryEntry, VehicleChangeHistory(), fmtDateTime(), ORDER_STATUS_LABEL (+12 more)
 
 ### Community 41 - "Community 41"
-Cohesion: 0.22
-Nodes (14): refundBooking(), getGateway(), asBadRequest(), createRazorpayGateway(), CreateGatewayOrderParams, CreateGatewayOrderResult, FetchedPayment, NormalizedPaymentEvent (+6 more)
+Cohesion: 0.13
+Nodes (23): refundBooking(), exchangeFacebook(), exchangeGoogle(), Forbidden(), ServerError(), TooMany(), getGateway(), asBadRequest() (+15 more)
 
 ### Community 42 - "Community 42"
 Cohesion: 0.12
 Nodes (17): devDependencies, prisma, tsx, @types/compression, @types/cookie-parser, @types/cors, @types/express, @types/hpp (+9 more)
 
 ### Community 43 - "Community 43"
-Cohesion: 0.14
-Nodes (16): CHANNEL_LABEL, downloadOrderStickerPdf(), fileSafe(), FulfilmentSummary(), HandoverModal(), MODES, NEW_CODE_REASONS, ORDER_TYPES (+8 more)
+Cohesion: 0.09
+Nodes (41): CHANNEL_LABEL, downloadOrderStickerPdf(), fileSafe(), FulfilmentSummary(), HandoverModal(), MODES, NEW_CODE_REASONS, ORDER_TYPES (+33 more)
 
 ### Community 44 - "Community 44"
 Cohesion: 0.14
 Nodes (4): r, registerVehicleSchema, UpdateVehicleInput, updateVehicleSchema
 
 ### Community 45 - "Community 45"
-Cohesion: 0.28
-Nodes (13): baseCookie(), clearAuthCookies(), login(), logout(), me(), refresh(), register(), setAuthCookies() (+5 more)
+Cohesion: 0.29
+Nodes (14): baseCookie(), clearAuthCookies(), enrichedUser(), login(), logout(), me(), refresh(), sendSession() (+6 more)
 
 ### Community 46 - "Community 46"
-Cohesion: 0.14
-Nodes (10): OAuthButtons(), Provider, PROVIDERS, Schema, Schema, Form, LoginPage(), OAUTH_ERRORS (+2 more)
+Cohesion: 0.08
+Nodes (18): SignInGate(), Amenity, BENEFITS, CITIES, ErrorsMap, LeadForm, LIST_STEPS, ListStep (+10 more)
 
 ### Community 47 - "Community 47"
 Cohesion: 0.18
-Nodes (9): HttpError, getPincode(), submitVendorLead(), r, LeadInput, leadSchema, insecureAgent, PincodeLookup (+1 more)
+Nodes (13): getPincode(), listPublicAmenities(), resolveMapsUrl(), submitVendorLead(), uploadLeadDocument(), uploadLeadImage(), r, LeadInput (+5 more)
 
 ### Community 48 - "Community 48"
 Cohesion: 0.13
 Nodes (15): default, dependencies, zod, devDependencies, typescript, exports, main, name (+7 more)
 
 ### Community 49 - "Community 49"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (9): CustomerFilter, CustomersPage(), EditTarget, FILTER_OPTIONS, GuestCustomer, RegisteredCustomer, SORT_OPTIONS, SortKey (+1 more)
 
 ### Community 50 - "Community 50"
-Cohesion: 0.21
-Nodes (8): main(), r, CreateOrderInput, createOrderSchema, VerifyInput, verifySchema, createOrder(), confirmOnPaymentOps()
+Cohesion: 0.17
+Nodes (12): AccessTokenPayload, verifyAccessToken(), optionalAuth(), Request, requireAuth(), requireRole(), requireVendorPortal(), r (+4 more)
 
 ### Community 51 - "Community 51"
-Cohesion: 0.18
-Nodes (9): ChangeRow, ChangeTable(), diffObjects(), Kind, KINDS, EditRequest, FIELD_LABELS, parseRequests() (+1 more)
+Cohesion: 0.12
+Nodes (15): ChangeRow, ChangeTable(), diffObjects(), formatRelativeTime(), Kind, KIND_META, KINDS, EditRequest (+7 more)
 
 ### Community 52 - "Community 52"
-Cohesion: 0.26
-Nodes (8): ExotelCallResponse, exotelProvider, providers, CallProvider, InitiateMaskedCallParams, InitiateMaskedCallResult, NormalizedCallEvent, NormalizedCallStatus
+Cohesion: 0.10
+Nodes (12): RetryConfig, SKIP_REFRESH_PATHS, ApiError, CITIES, PartnerForm, SERVICE_CATEGORIES, ServicePartnerPage(), EmailOtpForm() (+4 more)
 
 ### Community 53 - "Community 53"
-Cohesion: 0.18
-Nodes (13): commissionBookings(), commissionSummary(), getCommissionSetting(), getVendorCommission(), qrOverview(), createBooking(), getCommissionRate(), endOfDay() (+5 more)
+Cohesion: 0.14
+Nodes (22): ADMIN_ROLES, assertPortalAccess(), canUseVendorPortal(), changePasswordSchema, otpRequestSchema, otpVerifySchema, r, sendCode() (+14 more)
 
 ### Community 54 - "Community 54"
 Cohesion: 0.15
@@ -389,32 +414,32 @@ Cohesion: 0.15
 Nodes (13): scripts, build, dev, lint, prisma:deploy, prisma:generate, prisma:migrate, prisma:seed (+5 more)
 
 ### Community 56 - "Community 56"
-Cohesion: 0.15
+Cohesion: 0.13
 Nodes (7): AddSpacePage(), Amenity, SlotDraft, SpaceFormValues, Step1(), STEP_LABELS, VEHICLE_TYPES
 
 ### Community 57 - "Community 57"
-Cohesion: 0.15
-Nodes (9): AdminsPage(), AdminUser, CreateForm, CreateModal(), Role, ROLE_META, Status, TABS (+1 more)
+Cohesion: 0.14
+Nodes (9): AdminsPage(), AdminUser, CreateAdminModal(), CreateForm, Role, ROLE_META, Status, TABS (+1 more)
 
 ### Community 58 - "Community 58"
-Cohesion: 0.19
-Nodes (10): DerivedStatus, deriveStatus(), inr(), METHOD_META, normalise(), PAYMENT_METHODS, PaymentsPage(), RefundModal() (+2 more)
+Cohesion: 0.16
+Nodes (13): DerivedStatus, deriveStatus(), inr(), METHOD_META, normalise(), PAYMENT_METHODS, PaymentsPage(), PaymentsPageBody() (+5 more)
 
 ### Community 59 - "Community 59"
-Cohesion: 0.17
-Nodes (10): ApprovalStatus, normalizeVT(), Slot, SlotRow(), SlotStatus, Space, STATUS_META, TABS (+2 more)
+Cohesion: 0.13
+Nodes (11): ApprovalStatus, normalizeVT(), Slot, SlotRow(), SlotStatus, Space, STATUS_META, STATUS_TONE (+3 more)
 
 ### Community 60 - "Community 60"
 Cohesion: 0.15
 Nodes (12): compilerOptions, allowImportingTsExtensions, jsx, lib, module, moduleResolution, noEmit, paths (+4 more)
 
 ### Community 61 - "Community 61"
-Cohesion: 0.15
-Nodes (12): exports, main, name, peerDependencies, clsx, lucide-react, react, tailwind-merge (+4 more)
+Cohesion: 0.10
+Nodes (19): dependencies, @emotion/react, @emotion/styled, @mui/icons-material, @mui/material, exports, ./mui, ./mui/Demo (+11 more)
 
 ### Community 62 - "Community 62"
-Cohesion: 0.26
-Nodes (4): r, CreateBookingInput, createBookingSchema, commissionFor()
+Cohesion: 0.36
+Nodes (3): r, CreateBookingInput, createBookingSchema
 
 ### Community 63 - "Community 63"
 Cohesion: 0.17
@@ -441,28 +466,28 @@ Cohesion: 0.21
 Nodes (11): DRY_RUN, env, inferContentType(), main(), migrateOne(), migrateUrl(), MigrationResult, prisma (+3 more)
 
 ### Community 69 - "Community 69"
-Cohesion: 0.21
-Nodes (10): callLimitsView(), getCallDailyCapSetting(), updateCallDailyCapSetting(), updateCallLimitsSetting(), CallLimitDef, CallLimitName, CallLimits, getCallLimits() (+2 more)
+Cohesion: 0.12
+Nodes (21): callLimitsView(), getCallDailyCapSetting(), updateCallDailyCapSetting(), updateCallLimitsSetting(), updateCommissionSetting(), createBooking(), CallLimitDef, CallLimitName (+13 more)
 
 ### Community 70 - "Community 70"
-Cohesion: 0.22
-Nodes (8): completeLogin(), facebookCallback(), facebookStart, googleCallback(), googleStart, r, OAuthProfile, OAuthState
+Cohesion: 0.20
+Nodes (9): appleStart(), completeLogin(), facebookCallback(), facebookStart, googleCallback(), googleStart, r, OAuthProfile (+1 more)
 
 ### Community 71 - "Community 71"
-Cohesion: 0.24
-Nodes (7): APPROVAL_CLS, BOOKING_CLS, fmtDate(), fmtINR(), SlotManageRow(), SpaceDetailsPage(), VT_LABELS
+Cohesion: 0.11
+Nodes (15): APPROVAL_CLS, approvalTone(), BOOKING_CLS, fmtDate(), fmtINR(), HOURS, MINUTES, PAYMENT_METHODS (+7 more)
 
 ### Community 72 - "Community 72"
 Cohesion: 0.18
 Nodes (10): name, private, scripts, build:api, dev:admin, dev:backend, dev:customer, dev:vendor (+2 more)
 
 ### Community 73 - "Community 73"
-Cohesion: 0.25
-Nodes (6): EditForm, fmtDate(), mergeProfileRequests(), parseProfileRequests(), VendorProfile, ProfilePage()
+Cohesion: 0.17
+Nodes (8): EditForm, fmtDate(), mergeProfileRequests(), parseProfileRequests(), STATUS_DOT, VendorProfile, ProfilePage(), ProfilePageBody()
 
 ### Community 74 - "Community 74"
-Cohesion: 0.18
-Nodes (8): BatchRow, BatchToken, QrBatchesPage(), STICKER_STATUS, StickerRow, Usage, USAGE_FILTERS, USAGE_META
+Cohesion: 0.10
+Nodes (12): BOOKING_STATUS_CLS, BookingsPage, CommissionsPage, LoginPage, ProfilePage, qc, RegisterPage, SlotBookingsPage (+4 more)
 
 ### Community 75 - "Community 75"
 Cohesion: 0.18
@@ -470,18 +495,18 @@ Nodes (10): compilerOptions, declaration, module, moduleResolution, outDir, root
 
 ### Community 76 - "Community 76"
 Cohesion: 0.36
-Nodes (9): buildKey(), r2, StoredImage, storeDocumentBuffer(), storeIconBuffer(), storeImageBuffer(), upload(), storeDocument() (+1 more)
+Nodes (10): buildKey(), loadSharp(), r2, StoredImage, storeDocumentBuffer(), storeIconBuffer(), storeImageBuffer(), upload() (+2 more)
 
 ### Community 77 - "Community 77"
 Cohesion: 0.27
 Nodes (8): generateStickerPdf(), drawSidewaysText(), drawSticker(), fetchLogo(), generateStickerBatchPdf(), IconKind, ICONS, StickerPdfItem
 
 ### Community 78 - "Community 78"
-Cohesion: 0.22
-Nodes (5): Lead, ListingRequests(), STATUS_CLS, LeadType, TABS
+Cohesion: 0.05
+Nodes (29): Amenity, EditForm, fmtDate(), groupPrice(), inr(), isFullSubmission(), Lead, LeadDetailDrawer() (+21 more)
 
 ### Community 79 - "Community 79"
-Cohesion: 0.20
+Cohesion: 0.18
 Nodes (7): Amenity, LocationImage, Slot, Space, SpaceEditPage(), VT_MAP, VT_OPTIONS
 
 ### Community 80 - "Community 80"
@@ -489,8 +514,8 @@ Cohesion: 0.29
 Nodes (7): ALLOWED_DOC_MIMES, ALLOWED_IMAGE_MIMES, docUpload, imageUpload, uploadDocument(), uploadImage(), r
 
 ### Community 81 - "Community 81"
-Cohesion: 0.28
-Nodes (5): initiate(), status(), r, Target, validate()
+Cohesion: 0.13
+Nodes (18): adminCreateQrOrder(), getQrPricingSetting(), updateQrPricingSetting(), getStickerPricePaise(), main(), AttemptMeta, confirmOnPaymentOps(), createQrCheckout() (+10 more)
 
 ### Community 82 - "Community 82"
 Cohesion: 0.22
@@ -501,39 +526,39 @@ Cohesion: 0.22
 Nodes (8): compilerOptions, jsx, lib, module, moduleResolution, noEmit, extends, include
 
 ### Community 84 - "Community 84"
-Cohesion: 0.39
-Nodes (5): Unauthorized(), AccessTokenPayload, verifyAccessToken(), Request, requireAuth()
+Cohesion: 0.12
+Nodes (16): createBulkSlots(), createSlot(), deleteAmenity(), deleteLocationImage(), updateAmenity(), deleteImageByUrl(), urlToKey(), nextSlotCode() (+8 more)
 
 ### Community 85 - "Community 85"
-Cohesion: 0.29
-Nodes (5): inr(), StatusFilter, CommissionsPage(), Period, PERIODS
+Cohesion: 0.13
+Nodes (14): PageInfo, pageList(), Pagination(), AuditLogPage(), AuditLogPageBody(), AuditLogRow, humanizeAction(), ActiveTab (+6 more)
 
 ### Community 86 - "Community 86"
-Cohesion: 0.25
-Nodes (3): STATUS_CLS, Tense, TENSE_META
+Cohesion: 0.18
+Nodes (4): TENSE_META, STATUS_CLS, Tense, TENSE_META
 
 ### Community 87 - "Community 87"
-Cohesion: 0.25
-Nodes (3): STATUS_CLS, Tense, TENSE_META
+Cohesion: 0.17
+Nodes (5): TENSE_LABEL, TENSE_TONE, STATUS_CLS, Tense, TENSE_META
 
 ### Community 88 - "Community 88"
-Cohesion: 0.29
+Cohesion: 0.25
 Nodes (3): AddVendorPage(), EMPTY, VendorForm
 
 ### Community 89 - "Community 89"
-Cohesion: 0.33
-Nodes (4): ADMIN_ROLES, Form, LoginPage(), OAUTH_ERRORS
+Cohesion: 0.22
+Nodes (6): ADMIN_ROLES, Form, Tab, Form, LoginPage(), OAUTH_ERRORS
 
 ### Community 90 - "Community 90"
-Cohesion: 0.40
-Nodes (4): EditRequest, parseRequests(), VENDOR_LABELS, VendorProfileChanges()
+Cohesion: 0.10
+Nodes (12): Amenity, ErrorsMap, Photo, RegisterFn, SetValueFn, SlotGroup, Step, STEPS (+4 more)
 
 ### Community 91 - "Community 91"
-Cohesion: 0.33
-Nodes (5): main, name, private, type, version
+Cohesion: 0.25
+Nodes (7): engines, node, main, name, private, type, version
 
 ### Community 92 - "Community 92"
-Cohesion: 0.33
+Cohesion: 0.29
 Nodes (3): NAV_SECTIONS, NavItem, NavSection
 
 ### Community 93 - "Community 93"
@@ -545,8 +570,8 @@ Cohesion: 0.33
 Nodes (3): Theme, ThemeState, useTheme
 
 ### Community 95 - "Community 95"
-Cohesion: 0.33
-Nodes (3): RetryConfig, SKIP_REFRESH_PATHS, api
+Cohesion: 0.12
+Nodes (11): ACCOUNT_STATUS_CLS, CustomerDetailsPage(), CustomerDetailsPageBody(), fmtDate(), STATUS_CLS, TabKey, Tense, TENSE_LABEL (+3 more)
 
 ### Community 96 - "Community 96"
 Cohesion: 0.33
@@ -565,44 +590,152 @@ Cohesion: 0.33
 Nodes (3): Theme, ThemeState, useTheme
 
 ### Community 100 - "Community 100"
-Cohesion: 0.40
-Nodes (3): Form, LoginPage(), OAUTH_ERRORS
+Cohesion: 0.21
+Nodes (9): canUseVendorPortal(), Divider(), GoogleButton(), Form, LoginPage(), OAUTH_ERRORS, useSafeReturnTo(), Form (+1 more)
 
 ### Community 101 - "Community 101"
 Cohesion: 0.40
 Nodes (4): hooks, PreToolUse, permissions, allow
 
 ### Community 102 - "Community 102"
-Cohesion: 0.40
+Cohesion: 0.29
 Nodes (3): EditSpaceSlideOver(), Props, SpaceShape
 
 ### Community 103 - "Community 103"
 Cohesion: 0.40
 Nodes (3): BookingCalcInput, BookingCalcResult, BookingType
 
+### Community 104 - "Community 104"
+Cohesion: 0.12
+Nodes (9): groupPrice(), inr(), Lead, Photo, SlotGroup, STATUS_META, Tone, VEHICLE_META (+1 more)
+
+### Community 105 - "Community 105"
+Cohesion: 0.20
+Nodes (4): NAV, NavDef, DesignSystemProvider(), VENDOR_BRAND
+
 ### Community 106 - "Community 106"
+Cohesion: 0.18
+Nodes (9): fmt(), BOOKING_STATUS_TONE, buildRange(), DateRange, inr(), MORE_RANGES, OverviewInner(), QUICK_RANGES (+1 more)
+
+### Community 110 - "Community 110"
+Cohesion: 0.16
+Nodes (9): getStats(), cachedRead(), inFlight, store, getAvailability(), getLocation(), listCities(), publicLocationFilter (+1 more)
+
+### Community 112 - "Community 112"
+Cohesion: 0.12
+Nodes (8): AddParkingSpacePage(), Amenity, AMENITY_ICON_SIZE, SlotDraft, Step1(), STEP_LABELS, VEHICLE_TYPES, VehicleType
+
+### Community 121 - "Community 121"
+Cohesion: 0.50
+Nodes (3): headers, rewrites, $schema
+
+### Community 124 - "Community 124"
+Cohesion: 0.50
+Nodes (3): headers, rewrites, $schema
+
+### Community 125 - "Community 125"
+Cohesion: 0.50
+Nodes (3): headers, rewrites, $schema
+
+### Community 146 - "Community 146"
+Cohesion: 0.16
+Nodes (10): CloseMenuContext, KebabMenu(), MenuDivider(), MenuItem(), EditContactModal(), ReassignModal(), SetValidityModal(), VehicleActionsMenu() (+2 more)
+
+### Community 147 - "Community 147"
+Cohesion: 0.15
+Nodes (8): EmptyState(), EmptyStateProps, Modal(), ModalProps, SidePanel(), SidePanelProps, TextField, TextFieldProps
+
+### Community 148 - "Community 148"
+Cohesion: 0.20
+Nodes (8): OAuthButtons(), Provider, PROVIDERS, resolvePostLoginPath(), safePath(), Schema, Form, RegisterPage()
+
+### Community 149 - "Community 149"
+Cohesion: 0.21
+Nodes (10): DesignSystemProvider(), DesignSystemProviderProps, ACCENT, BASE, BrandPalette, buildTheme(), darkTheme, DEFAULT_BRAND (+2 more)
+
+### Community 150 - "Community 150"
+Cohesion: 0.22
+Nodes (4): SummaryTone, TONE_STYLES, Period, PERIODS
+
+### Community 151 - "Community 151"
+Cohesion: 0.29
+Nodes (9): CancelBookingModal(), EditBookingForm, EditBookingModal(), toDateOnly(), toDatetimeLocal(), pad(), EditGuestModal(), toDateOnly() (+1 more)
+
+### Community 152 - "Community 152"
+Cohesion: 0.22
+Nodes (7): DEMO_ROWS, DemoInner(), DemoOrder, Select, SelectOption, SelectProps, useToast()
+
+### Community 153 - "Community 153"
+Cohesion: 0.22
+Nodes (5): STATUS_TONE, useDebounced(), VENDOR_TABS, VendorsInner(), VendorTab
+
+### Community 154 - "Community 154"
+Cohesion: 0.25
+Nodes (5): ApiErr, EmailOtpForm(), fmtWait(), Props, Step
+
+### Community 155 - "Community 155"
+Cohesion: 0.25
+Nodes (5): ApiErr, EmailOtpForm(), fmtWait(), Props, Step
+
+### Community 156 - "Community 156"
+Cohesion: 0.29
+Nodes (6): Card, CardProps, StatCard(), StatCardProps, TONE_BG, TONE_FG
+
+### Community 157 - "Community 157"
+Cohesion: 0.25
+Nodes (7): Adding a primitive, Conventions, Install & wrap once, Migration plan, Preview, Primitives, @ps/ui/mui — AutoSahay Design System
+
+### Community 158 - "Community 158"
+Cohesion: 0.38
+Nodes (4): computeKycStatus(), fmtDate(), KycSection(), KycStatus
+
+### Community 159 - "Community 159"
+Cohesion: 0.33
+Nodes (6): AppShell(), AppShellProps, isGroup(), NavGroup, NavItem, SidebarBody()
+
+### Community 160 - "Community 160"
+Cohesion: 0.29
+Nodes (6): Button, ButtonProps, ButtonTone, ButtonVariant, TONE_MAP, VARIANT_MAP
+
+### Community 161 - "Community 161"
+Cohesion: 0.33
+Nodes (5): Schema, Form, LoginPage(), OAUTH_ERRORS, useSafeReturnTo()
+
+### Community 163 - "Community 163"
 Cohesion: 0.40
-Nodes (3): PROFILE_EDIT_FIELDS, SPACE_EDIT_FIELDS, SpaceEditRequest
+Nodes (4): ColumnDef, DataTable(), DataTablePagination, DataTableProps
+
+### Community 164 - "Community 164"
+Cohesion: 0.40
+Nodes (4): StatusChip(), StatusChipProps, StatusTone, TONE_SX
+
+### Community 165 - "Community 165"
+Cohesion: 0.40
+Nodes (4): Ctx, ToastContextValue, ToastProvider(), ToastState
+
+### Community 166 - "Community 166"
+Cohesion: 0.67
+Nodes (3): buildRange(), inr(), Overview()
 
 ## Knowledge Gaps
-- **750 isolated node(s):** `version`, `configurations`, `allow`, `PreToolUse`, `allow` (+745 more)
+- **1054 isolated node(s):** `version`, `configurations`, `allow`, `PreToolUse`, `allow` (+1049 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **24 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **22 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `register()` connect `Community 45` to `Community 89`, `Community 33`, `Community 3`, `Community 100`, `Community 5`, `Community 38`, `Community 9`, `Community 46`, `Community 16`, `Community 112`, `Community 20`, `Community 56`, `Community 57`?**
-  _High betweenness centrality (0.368) - this node is a cross-community bridge._
-- **Why does `EditBookingModal()` connect `Community 16` to `Community 45`?**
-  _High betweenness centrality (0.103) - this node is a cross-community bridge._
-- **Why does `CreateModal()` connect `Community 57` to `Community 45`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
-- **Are the 21 inferred relationships involving `register()` (e.g. with `EditBookingModal()` and `VehicleFormDrawer()`) actually correct?**
-  _`register()` has 21 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `register()` connect `Community 33` to `Community 89`, `Community 161`, `Community 3`, `Community 100`, `Community 5`, `Community 38`, `Community 9`, `Community 45`, `Community 112`, `Community 52`, `Community 53`, `Community 23`, `Community 151`, `Community 56`, `Community 57`, `Community 148`?**
+  _High betweenness centrality (0.298) - this node is a cross-community bridge._
+- **Why does `pad()` connect `Community 151` to `Community 32`, `Community 15`?**
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+- **Why does `EditBookingModal()` connect `Community 151` to `Community 16`, `Community 33`, `Community 95`?**
+  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+- **Are the 26 inferred relationships involving `register()` (e.g. with `EditBookingModal()` and `VehicleFormDrawer()`) actually correct?**
+  _`register()` has 26 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `version`, `configurations`, `allow` to the rest of the system?**
-  _750 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _1054 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
-  _Cohesion score 0.019417475728155338 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.018691588785046728 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.031148986188657066 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.038542607648298706 - nodes in this community are weakly interconnected._

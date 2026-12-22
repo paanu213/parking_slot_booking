@@ -30,7 +30,7 @@ const VENDOR_USER_SELECT = { fullName: true, email: true, phone: true, avatarUrl
 export const getProfile = async (userId: string) => {
   const vendor = await prisma.vendor.findUnique({
     where: { userId },
-    include: { user: { select: VENDOR_USER_SELECT } },
+    include: { user: { select: VENDOR_USER_SELECT }, kyc: true },
   });
   if (!vendor) throw NotFound('Vendor profile not found');
   return vendor;
@@ -39,18 +39,19 @@ export const getProfile = async (userId: string) => {
 export const updateProfile = async (userId: string, body: Record<string, unknown>) => {
   const vendor = await prisma.vendor.findUniqueOrThrow({
     where: { userId },
-    include: { user: { select: { id: true, fullName: true, email: true, phone: true } } },
+    include: { user: { select: { id: true, fullName: true, email: true, phone: true } }, kyc: true },
   });
 
   if (vendor.status === 'APPROVED') {
     // Live account — queue the edit for admin review WITHOUT touching live fields.
     // Accumulate a LIST of requests so a vendor can submit several modifications
     // before an admin acts; the admin sees every one and approves/rejects the set.
+    // KYC (aadharNumber/aadharDocUrl) bypasses this queue — it goes directly to
+    // VendorKyc via the /vendor/me/kyc endpoint.
     const requests = parsePendingEdits(vendor.pendingProfileData as string | null);
     const snapshot: Record<string, unknown> = {
       fullName: vendor.user.fullName, phone: vendor.user.phone, email: vendor.user.email,
       businessName: vendor.businessName, contactPhone: vendor.contactPhone, address: vendor.address,
-      aadharNumber: vendor.aadharNumber, aadharDocUrl: vendor.aadharDocUrl,
     };
     const baseline = { ...snapshot, ...mergePendingEdits(requests) };
     if (editChangesAnything(baseline, body, PROFILE_EDIT_FIELDS)) {
@@ -94,15 +95,16 @@ export const updateProfile = async (userId: string, body: Record<string, unknown
  * that were never applied (so orphan files don't linger in storage).
  */
 export const withdrawProfileEdits = async (userId: string) => {
-  const vendor = await prisma.vendor.findUniqueOrThrow({ where: { userId } });
+  const vendor = await prisma.vendor.findUniqueOrThrow({ where: { userId }, include: { kyc: true } });
   const requests = parsePendingEdits(vendor.pendingProfileData as string | null);
   if (requests.length === 0) throw BadRequest('No pending profile changes to withdraw');
 
   // Delete any uploaded-but-never-applied Aadhaar docs from storage.
+  const liveKycDoc = vendor.kyc?.aadharDocUrl ?? null;
   const docs = new Set<string>();
   for (const r of requests) {
     const url = String((r.data as Record<string, unknown>)?.aadharDocUrl ?? '').trim();
-    if (url && url !== vendor.aadharDocUrl) docs.add(url);
+    if (url && url !== liveKycDoc) docs.add(url);
   }
   for (const url of docs) await deleteDocumentByUrl(url).catch(() => {});
 
@@ -114,10 +116,26 @@ export const withdrawProfileEdits = async (userId: string) => {
 };
 
 /**
- * Read the signed-in user's KYC record (UserKyc table). Works for lead-only
- * users who don't have a Vendor row yet. Returns null if none exists.
+ * Read the KYC record for the signed-in user.
+ * - Approved vendors: returns VendorKyc (source of truth) with a normalised shape.
+ * - Lead-only users: returns UserKyc. Returns null if neither exists.
  */
 export const getUserKyc = async (userId: string) => {
+  const vendor = await prisma.vendor.findUnique({
+    where:  { userId },
+    select: { id: true, kyc: { select: { aadharNumber: true, aadharDocUrl: true, status: true, verifiedAt: true, updatedAt: true } } },
+  });
+  if (vendor) {
+    if (!vendor.kyc) return null;
+    // Normalise to the same shape the frontend expects for UserKyc, adding status.
+    return {
+      aadharNumber: vendor.kyc.aadharNumber,
+      aadharDocUrl: vendor.kyc.aadharDocUrl,
+      verifiedAt:   vendor.kyc.status === 'VERIFIED' ? vendor.kyc.verifiedAt : null,
+      status:       vendor.kyc.status,
+      updatedAt:    vendor.kyc.updatedAt,
+    };
+  }
   return prisma.userKyc.findUnique({
     where:  { userId },
     select: { aadharNumber: true, aadharDocUrl: true, verifiedAt: true, updatedAt: true },
@@ -125,54 +143,80 @@ export const getUserKyc = async (userId: string) => {
 };
 
 /**
- * Upsert the signed-in user's KYC (UserKyc table). Resets `verifiedAt` on
- * every write so a re-upload goes back through admin verification.
- * Works for lead-only users AND full vendors.
+ * Upsert KYC for the signed-in user.
+ * - Approved vendors: writes to VendorKyc (source of truth). Sets status
+ *   PENDING_REVIEW so the admin reviews the new doc before verifying again.
+ * - Lead-only users (no Vendor row yet): writes to UserKyc. When their lead
+ *   is later approved, approveLeadToLive seeds VendorKyc from the lead data.
  */
 export const updateUserKyc = async (userId: string, body: UserKycUpdateInput) => {
   const aadharNumber = body.aadharNumber?.trim() || null;
   const aadharDocUrl = body.aadharDocUrl?.trim() || null;
 
-  // Replace the old doc in R2 if it's being changed.
-  const existing = await prisma.userKyc.findUnique({
+  const vendor = await prisma.vendor.findUnique({
+    where:  { userId },
+    select: { id: true, kyc: true },
+  });
+
+  if (vendor) {
+    // Approved vendor — write to VendorKyc.
+    const existingDoc = vendor.kyc?.aadharDocUrl ?? null;
+    if (existingDoc && existingDoc !== aadharDocUrl) {
+      await deleteDocumentByUrl(existingDoc).catch(() => {});
+    }
+    const result = await prisma.vendorKyc.upsert({
+      where:  { vendorId: vendor.id },
+      update: { aadharNumber, aadharDocUrl, status: 'PENDING_REVIEW', verifiedAt: null, verifiedById: null },
+      create: { vendorId: vendor.id, aadharNumber, aadharDocUrl, status: 'PENDING_REVIEW' },
+      select: { aadharNumber: true, aadharDocUrl: true, status: true, verifiedAt: true, updatedAt: true },
+    });
+    return result;
+  }
+
+  // Lead-only user — write to UserKyc.
+  const existingUserKyc = await prisma.userKyc.findUnique({
     where:  { userId },
     select: { aadharDocUrl: true },
   });
-  if (existing?.aadharDocUrl && existing.aadharDocUrl !== aadharDocUrl) {
-    await deleteDocumentByUrl(existing.aadharDocUrl).catch(() => {});
+  if (existingUserKyc?.aadharDocUrl && existingUserKyc.aadharDocUrl !== aadharDocUrl) {
+    await deleteDocumentByUrl(existingUserKyc.aadharDocUrl).catch(() => {});
   }
-
-  const kyc = await prisma.userKyc.upsert({
+  return prisma.userKyc.upsert({
     where:  { userId },
     update: { aadharNumber, aadharDocUrl, verifiedAt: null },
     create: { userId, aadharNumber, aadharDocUrl },
     select: { aadharNumber: true, aadharDocUrl: true, verifiedAt: true, updatedAt: true },
   });
-
-  // Mirror onto the Vendor row too (if it exists) so admin views stay in sync.
-  await prisma.vendor.updateMany({
-    where: { userId },
-    data:  { aadharNumber, aadharDocUrl, aadharVerifiedAt: null, aadharVerifiedById: null },
-  });
-
-  return kyc;
 };
 
 export const uploadAadhaar = async (userId: string, body: AadhaarUploadInput) => {
-  const vendor = await prisma.vendor.findUniqueOrThrow({ where: { userId } });
-  // Remove the previous doc from storage if it's being replaced.
-  if (vendor.aadharDocUrl && vendor.aadharDocUrl !== body.aadharDocUrl) {
-    await deleteDocumentByUrl(vendor.aadharDocUrl).catch(() => {});
-  }
-  return prisma.vendor.update({
+  const vendor = await prisma.vendor.findUniqueOrThrow({
     where: { userId },
-    data: {
-      aadharNumber:       body.aadharNumber ?? vendor.aadharNumber,
-      aadharDocUrl:       body.aadharDocUrl,
-      aadharVerifiedAt:   null,
-      aadharVerifiedById: null,
+    include: { kyc: true },
+  });
+  const existingDoc = vendor.kyc?.aadharDocUrl ?? null;
+  if (existingDoc && existingDoc !== body.aadharDocUrl) {
+    await deleteDocumentByUrl(existingDoc).catch(() => {});
+  }
+  await prisma.vendorKyc.upsert({
+    where:  { vendorId: vendor.id },
+    update: {
+      aadharNumber: body.aadharNumber ?? vendor.kyc?.aadharNumber ?? null,
+      aadharDocUrl: body.aadharDocUrl,
+      status:       'PENDING_REVIEW',
+      verifiedAt:   null,
+      verifiedById: null,
     },
-    include: { user: { select: VENDOR_USER_SELECT } },
+    create: {
+      vendorId:     vendor.id,
+      aadharNumber: body.aadharNumber ?? null,
+      aadharDocUrl: body.aadharDocUrl,
+      status:       'PENDING_REVIEW',
+    },
+  });
+  return prisma.vendor.findUniqueOrThrow({
+    where: { userId },
+    include: { user: { select: VENDOR_USER_SELECT }, kyc: true },
   });
 };
 
@@ -648,7 +692,7 @@ export const cancelBooking = async (userId: string, bookingId: string, reason?: 
  * photos, amenities) so the panel can render a rich status card.
  */
 export const listMyLeads = async (userId: string) => {
-  const [items, kyc] = await Promise.all([
+  const [items, vendorRow, userKycRow] = await Promise.all([
     prisma.vendorLead.findMany({
       where: { userId, leadType: 'PARKING' },
       orderBy: { createdAt: 'desc' },
@@ -664,14 +708,17 @@ export const listMyLeads = async (userId: string) => {
         aadharNumber: true, aadharDocUrl: true,
       },
     }),
-    prisma.userKyc.findUnique({
+    // VendorKyc for approved vendors — preferred source of truth.
+    prisma.vendor.findUnique({
       where: { userId },
-      select: { verifiedAt: true },
+      select: { kyc: { select: { status: true, verifiedAt: true } } },
     }),
+    // UserKyc fallback for lead-only users.
+    prisma.userKyc.findUnique({ where: { userId }, select: { verifiedAt: true } }),
   ]);
-  // Verification is a per-user fact, not per-lead; stamp every row so the UI can
-  // render a chip without an extra fetch.
-  const kycVerifiedAt = kyc?.verifiedAt ?? null;
+  // Pick VendorKyc if the user is an approved vendor, else UserKyc.
+  const kycVerifiedAt = (vendorRow?.kyc?.status === 'VERIFIED' ? vendorRow.kyc.verifiedAt : null)
+    ?? userKycRow?.verifiedAt ?? null;
   return { items: items.map((it) => ({ ...it, kycVerifiedAt })) };
 };
 

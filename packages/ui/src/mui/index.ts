@@ -42,6 +42,6 @@ export {
   Avatar, Badge, Chip, Breadcrumbs, Link,
   Menu, MenuItem, ListItemIcon, ListItemText,
   Paper, Skeleton, LinearProgress, CircularProgress,
-  Collapse, Fade, Grow, Slide,
+  Collapse, Fade, Grow, Slide, TablePagination,
   useMediaQuery, useTheme,
 } from '@mui/material';

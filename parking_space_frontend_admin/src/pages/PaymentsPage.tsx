@@ -10,15 +10,22 @@ import {
   DesignSystemProvider, ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatusChip, DataTable, type ColumnDef,
-  Modal, FormRow, TextField, Select,
-  Stack, Box, Typography, Grid,
+  Modal, FormRow, TextField,
+  Stack, Box, Typography, Grid, Tabs, Tab,
 } from '@ps/ui/mui';
 import { InputAdornment } from '@mui/material';
 import { api } from '@/lib/api';
 import { KebabMenu, MenuItem } from '@/components/KebabMenu';
 
-const inr = (v: number) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v);
+const inr = (v: number) => {
+  const n = Number(v ?? 0);
+  const opts: Intl.NumberFormatOptions = {
+    style: 'currency', currency: 'INR',
+    minimumFractionDigits: n % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  };
+  return new Intl.NumberFormat('en-IN', opts).format(n);
+};
 
 const fmtDate = (d: string) =>
   new Date(d).toLocaleString('en-IN', {
@@ -249,34 +256,24 @@ interface PaymentSummary {
 
 const PaymentsPageBody = () => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | DerivedStatus>('ALL');
-  const [vendorFilter, setVendorFilter] = useState('ALL');
   const [search, setSearch]             = useState('');
   const [refundRow, setRefundRow]       = useState<Row | null>(null);
   const [methodRow, setMethodRow]       = useState<Row | null>(null);
 
   const dSearch = useDebounced(search);
-  const [page, setPage] = usePage([statusFilter, vendorFilter, dSearch]);
+  const [page, setPage] = usePage([statusFilter, dSearch]);
   const [pageSize, setPageSize] = useState(15);
 
   const { data, isLoading } = useQuery<{ items: any[]; summary?: PaymentSummary } & PageInfo>({
-    queryKey: ['admin-payments', statusFilter, vendorFilter, dSearch, page, pageSize],
+    queryKey: ['admin-payments', statusFilter, dSearch, page, pageSize],
     queryFn:  async () => (await api.get('/admin/payments', {
-      params: { page, pageSize, status: statusFilter, vendorId: vendorFilter, q: dSearch.trim() || undefined },
+      params: { page, pageSize, status: statusFilter, q: dSearch.trim() || undefined },
     })).data,
     placeholderData: keepPreviousData,
   });
 
-  const { data: vendorsData } = useQuery({
-    queryKey: ['admin-vendors-all'],
-    queryFn:  async () => (await api.get('/admin/vendors')).data,
-  });
-
   const raw: any[] = data?.items ?? [];
   const rows: Row[] = raw.map(normalise);
-
-  const vendors: { id: string; name: string }[] = (vendorsData?.items ?? [])
-    .map((v: any) => ({ id: v.id, name: v.businessName ?? '-' }))
-    .sort((a: { id: string; name: string }, b: { id: string; name: string }) => a.name.localeCompare(b.name));
 
   const summary = data?.summary;
   const netCollected  = summary?.netCollected ?? 0;
@@ -424,55 +421,41 @@ const PaymentsPageBody = () => {
         </Stack>
       </Stack>
 
-      {/* Status filter buttons */}
-      <Stack direction="row" spacing={0.5} flexWrap="wrap" sx={{ mb: 1.5 }}>
-        {statusTabs.map((s) => {
-          const label = s === 'ALL' ? 'All' : STATUS_TONE[s].label;
-          return (
-            <DsButton
-              key={s}
-              size="small"
-              variant={statusFilter === s ? 'solid' : 'text'}
-              tone={statusFilter === s ? 'primary' : 'neutral'}
-              onClick={() => setStatusFilter(s)}
-            >
-              {label}
-              <Box component="span" sx={{ ml: 0.75, fontWeight: 700, opacity: 0.8 }}>({statusCount(s)})</Box>
+      {/* Filter bar: status tabs left, search right */}
+      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} sx={{ mb: 2 }}>
+        <Tabs
+          value={statusFilter}
+          onChange={(_e, v) => setStatusFilter(v)}
+          sx={{ minHeight: 36, '& .MuiTab-root': { minHeight: 36, py: 0.5, fontSize: '0.8rem' } }}
+        >
+          {statusTabs.map((s) => {
+            const label = s === 'ALL' ? 'All' : STATUS_TONE[s].label;
+            return (
+              <Tab
+                key={s}
+                value={s}
+                label={`${label} (${statusCount(s)})`}
+              />
+            );
+          })}
+        </Tabs>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <TextField
+            placeholder="Search name, email, space, ref..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            size="small"
+            sx={{ minWidth: 220, maxWidth: 320 }}
+            InputProps={{
+              startAdornment: <InputAdornment position="start"><Search size={14} /></InputAdornment>,
+            }}
+          />
+          {search && (
+            <DsButton variant="text" tone="neutral" size="small" onClick={() => setSearch('')}>
+              Clear
             </DsButton>
-          );
-        })}
-      </Stack>
-
-      {/* Secondary filters */}
-      <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" sx={{ mb: 2 }}>
-        <Select
-          value={vendorFilter}
-          onChange={(v) => setVendorFilter(String(v))}
-          size="small"
-          sx={{ minWidth: 200 }}
-          options={[
-            { value: 'ALL', label: 'All Vendors' },
-            ...vendors.map((v) => ({ value: v.id, label: v.name })),
-          ]}
-        />
-        <TextField
-          placeholder="Search name, email, space, ref..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          size="small"
-          sx={{ flex: 1, minWidth: 220, maxWidth: 360 }}
-          InputProps={{
-            startAdornment: <InputAdornment position="start"><Search size={14} /></InputAdornment>,
-          }}
-        />
-        {(statusFilter !== 'ALL' || vendorFilter !== 'ALL' || search) && (
-          <DsButton
-            variant="text" tone="neutral" size="small"
-            onClick={() => { setStatusFilter('ALL'); setVendorFilter('ALL'); setSearch(''); }}
-          >
-            Clear filters
-          </DsButton>
-        )}
+          )}
+        </Stack>
       </Stack>
 
       <DsCard disableContentPadding>

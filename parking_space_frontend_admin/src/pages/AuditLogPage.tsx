@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { usePage, type PageInfo } from '@/components/Pagination';
-import { History, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import {
   DesignSystemProvider, ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
@@ -113,56 +113,47 @@ const AuditLogPageBody = () => {
 
   return (
     <Box sx={{ p: 3 }}>
-      <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-        <Box sx={{
-          width: 40, height: 40, borderRadius: 1.5,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          bgcolor: 'action.hover', color: 'text.secondary',
-        }}>
-          <History size={18} />
-        </Box>
-        <PageHeader
-          title="Audit Log"
-          subtitle="Every admin action, who did it, and when."
-        />
-      </Stack>
+      <PageHeader
+        title="Audit Log"
+        subtitle="Every admin action, who did it, and when."
+      />
 
-      <DsCard sx={{ mb: 2.5 }}>
-        <Stack direction="row" spacing={1.5} flexWrap="wrap" alignItems="center">
-          <Box component="form" onSubmit={(e) => { e.preventDefault(); setQ(qInput.trim()); }}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-          >
-            <TextField
-              value={qInput}
-              onChange={(e) => setQInput(e.target.value)}
-              placeholder="Search actor, action, entity id..."
-              sx={{ width: 288 }}
-              InputProps={{
-                startAdornment: <InputAdornment position="start"><Search size={14} /></InputAdornment>,
-              }}
-            />
-            <DsButton type="submit" variant="outline" tone="neutral" size="small">Search</DsButton>
-            {q && (
-              <DsButton
-                type="button" variant="text" tone="neutral" size="small"
-                onClick={() => { setQ(''); setQInput(''); }}
-              >
-                Clear
-              </DsButton>
-            )}
-          </Box>
-
-          <Select
-            value={entity}
-            onChange={(v) => setEntity(String(v))}
-            sx={{ width: 192 }}
-            options={[
-              { value: '', label: 'All entities' },
-              ...(entities?.items ?? []).map((e) => ({ value: e, label: e })),
-            ]}
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ flexWrap: 'nowrap', overflowX: 'auto', py: 0.5, mb: 1.5 }}>
+        <Box component="form" onSubmit={(e) => { e.preventDefault(); setQ(qInput.trim()); }}
+          sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: '1 1 320px', minWidth: 280 }}
+        >
+          <TextField
+            size="small"
+            value={qInput}
+            onChange={(e) => setQInput(e.target.value)}
+            placeholder="Search actor, action, entity id..."
+            sx={{ flex: 1 }}
+            InputProps={{
+              startAdornment: <InputAdornment position="start"><Search size={14} /></InputAdornment>,
+            }}
           />
-        </Stack>
-      </DsCard>
+          <DsButton type="submit" variant="outline" tone="neutral" size="small" sx={{ flexShrink: 0 }}>Search</DsButton>
+        </Box>
+
+        <Select
+          size="small"
+          value={entity}
+          onChange={(v) => setEntity(String(v))}
+          sx={{ flex: '0 0 190px' }}
+          options={[
+            { value: '', label: 'All entities' },
+            ...(entities?.items ?? []).map((e) => ({ value: e, label: e })),
+          ]}
+        />
+        {(q || entity) && (
+          <DsButton
+            type="button" variant="text" tone="neutral" size="small" sx={{ flexShrink: 0 }}
+            onClick={() => { setQ(''); setQInput(''); setEntity(''); }}
+          >
+            Clear
+          </DsButton>
+        )}
+      </Stack>
 
       <DsCard disableContentPadding>
         <DataTable

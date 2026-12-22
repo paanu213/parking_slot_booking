@@ -1204,11 +1204,27 @@ const VendorDetailsPageBody = () => {
       <DsCard
         sx={{ mb: 2.5, borderColor: 'warning.light', bgcolor: 'rgba(245,158,11,0.04)' }}
         title={
-          <Stack direction="row" alignItems="center" spacing={1}>
+          <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
             <Percent size={16} color="var(--mui-palette-warning-main, #b45309)" />
             <Typography variant="subtitle2" fontWeight={700}>
               Commission Owed by this Vendor
             </Typography>
+            {commData?.rate != null && (
+              <Box
+                component="span"
+                sx={{
+                  display: 'inline-flex', alignItems: 'center', gap: 0.5,
+                  px: 1.25, py: 0.4, borderRadius: '999px',
+                  bgcolor: '#d97706', color: '#fff',
+                  fontSize: '0.75rem', fontWeight: 700, lineHeight: 1.4,
+                  letterSpacing: '0.01em',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.15)',
+                }}
+              >
+                <Percent size={12} />
+                Platform fee: {commData.rate}%
+              </Box>
+            )}
           </Stack>
         }
         action={

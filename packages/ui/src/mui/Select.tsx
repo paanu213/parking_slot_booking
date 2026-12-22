@@ -26,7 +26,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps<string | number>>(
       select
       value={value}
       onChange={(e) => onChange(e.target.value as string)}
-      SelectProps={{ displayEmpty: !!placeholder }}
+      SelectProps={{ displayEmpty: !!placeholder || options.some((o) => o.value === '') }}
       {...rest}
     >
       {placeholder !== undefined && (

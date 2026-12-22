@@ -3,24 +3,31 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tansta
 import { usePage, type PageInfo } from '@/components/Pagination';
 import { useDebounced } from '@/components/QrFilters';
 import {
-  CalendarCheck, Search, Globe, UserCheck, Ban, Pencil, Clock, CalendarRange, Percent, CheckCircle2,
+  CalendarCheck, Search, Globe, UserCheck, Ban, Pencil, Clock, CalendarRange, Percent, CheckCircle2, SlidersHorizontal,
 } from 'lucide-react';
 import {
   DesignSystemProvider, ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatCard, StatusChip, DataTable, type ColumnDef,
-  TextField,
-  Stack, Box, Typography, Grid, Tabs, Tab,
+  TextField, Tabs, Tab, Divider,
+  Stack, Box, Typography, Grid,
 } from '@ps/ui/mui';
-import { InputAdornment } from '@mui/material';
+import { InputAdornment, Popover } from '@mui/material';
 import { api } from '@/lib/api';
 import { KebabMenu, MenuItem } from '@/components/KebabMenu';
 import {
   CancelBookingModal, EditBookingModal, type EditBookingForm,
 } from '@/components/BookingModals';
 
-const inr = (v: number) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v);
+const inr = (v: number) => {
+  const n = Number(v ?? 0);
+  const opts: Intl.NumberFormatOptions = {
+    style: 'currency', currency: 'INR',
+    minimumFractionDigits: n % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  };
+  return new Intl.NumberFormat('en-IN', opts).format(n);
+};
 
 const fmtDate = (d: string) =>
   new Date(d).toLocaleString('en-IN', {
@@ -71,6 +78,7 @@ const BookingsPageBody = () => {
   const [editTarget, setEditTarget]     = useState<any | null>(null);
   const [editingRate, setEditingRate]   = useState(false);
   const [rateInput, setRateInput]       = useState('');
+  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
 
   const dSearch = useDebounced(search);
   const [page, setPage] = usePage([statusFilter, typeFilter, planFilter, dSearch]);
@@ -184,13 +192,17 @@ const BookingsPageBody = () => {
     { key: 'customer', header: 'Customer',
       render: (b) => {
         const name = b.isDirectBooking && !b.user ? (b.guestName ?? 'Walk-in Guest') : (b.user?.fullName ?? '-');
-        const sub = b.isDirectBooking && !b.user ? (b.guestPhone ?? b.guestVehicleNumber ?? '') : (b.user?.email ?? '');
+        const sub  = b.isDirectBooking && !b.user ? (b.guestPhone ?? '') : (b.user?.email ?? '');
+        const plate = b.guestVehicleNumber ?? null;
         return (
           <Box>
             <Typography variant="body2" fontWeight={600}>{name}</Typography>
-            {sub && <Typography variant="caption" color="text.disabled">{sub}</Typography>}
-            {b.guestVehicleNumber && b.isDirectBooking && !b.user && b.guestPhone && (
-              <Typography variant="caption" color="text.disabled" display="block">{b.guestVehicleNumber}</Typography>
+            {sub && <Typography variant="caption" color="text.disabled" display="block">{sub}</Typography>}
+            {plate && (
+              <Typography variant="caption" color="text.disabled" display="block"
+                sx={{ fontFamily: 'monospace', letterSpacing: '0.04em' }}>
+                {plate}
+              </Typography>
             )}
           </Box>
         );
@@ -355,23 +367,23 @@ const BookingsPageBody = () => {
       </Stack>
 
       {/* Summary cards */}
-      <Grid container spacing={2} sx={{ mb: 2.5 }} alignItems="stretch">
-        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid item xs={6} lg={3}>
           <StatCard label="Total Bookings" value={totalCount}
             caption={`${hourlyCount} hourly · ${monthlyCount} monthly`}
             icon={<CalendarCheck size={16} />} iconTone="primary" />
         </Grid>
-        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+        <Grid item xs={6} lg={3}>
           <StatCard label="Active Monthly Passes" value={activeMonthly}
             caption={`${monthlyCount} total monthly`}
             icon={<CalendarRange size={16} />} iconTone="primary" />
         </Grid>
-        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+        <Grid item xs={6} lg={3}>
           <StatCard label="Total Revenue" value={inr(totalRevenue)}
             caption="Confirmed + completed"
             icon={<Box sx={{ fontWeight: 700, fontSize: 14 }}>₹</Box>} iconTone="secondary" />
         </Grid>
-        <Grid item xs={6} lg={3} sx={{ display: 'flex' }}>
+        <Grid item xs={6} lg={3}>
           <StatCard label="Monthly Pass Revenue" value={inr(monthlyRevenue)}
             caption={`${((totalRevenue ? monthlyRevenue / totalRevenue : 0) * 100).toFixed(0)}% of revenue`}
             icon={<Box sx={{ fontWeight: 700, fontSize: 14 }}>₹</Box>} iconTone="primary" />
@@ -411,65 +423,127 @@ const BookingsPageBody = () => {
           </Stack>
         }
       >
-        <Grid container spacing={2} alignItems="stretch">
-          <Grid item xs={12} sm={4} sx={{ display: 'flex' }}>
+        <Grid container spacing={2}>
+          <Grid item xs={12} sm={4}>
             <StatCard label="Total Commission" value={inr(commissionData?.totalCommission ?? 0)}
               caption="On confirmed + completed"
               icon={<Percent size={16} />} iconTone="warning" />
           </Grid>
-          <Grid item xs={12} sm={4} sx={{ display: 'flex' }}>
+          <Grid item xs={12} sm={4}>
             <StatCard label="Received" value={inr(commissionData?.paidCommission ?? 0)}
               icon={<CheckCircle2 size={16} />} iconTone="secondary" />
           </Grid>
-          <Grid item xs={12} sm={4} sx={{ display: 'flex' }}>
+          <Grid item xs={12} sm={4}>
             <StatCard label="Pending Collection" value={inr(commissionData?.pendingCommission ?? 0)}
               icon={<Clock size={16} />} iconTone="error" />
           </Grid>
         </Grid>
       </DsCard>
 
-      {/* Filters row */}
-      <Stack direction="row" spacing={2} flexWrap="wrap" alignItems="center" sx={{ mb: 2 }}>
+      {/* Filter bar: status tabs left, search + filter icon right */}
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
+        {/* Status tabs */}
         <Tabs
           value={statusFilter}
           onChange={(_, v) => setStatusFilter(v)}
-          sx={{ minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none' } }}
+          sx={{ flex: 1, minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none', py: 0 } }}
         >
-          {STATUS_FILTERS.map((s) => (
-            <Tab key={s} value={s} label={STATUS_LABELS[s]} />
-          ))}
+          {STATUS_FILTERS.map((s) => {
+            const count = s === 'ALL' ? (data?.summary?.total ?? 0) : (data?.summary?.byStatus?.[s] ?? 0);
+            return (
+              <Tab
+                key={s}
+                value={s}
+                label={
+                  <Stack direction="row" alignItems="center" spacing={0.5}>
+                    <span>{STATUS_LABELS[s]}</span>
+                    <Box component="span" sx={{ fontSize: '0.7rem', fontWeight: 700, opacity: 0.65 }}>({count})</Box>
+                  </Stack>
+                }
+              />
+            );
+          })}
         </Tabs>
 
-        <Tabs
-          value={typeFilter}
-          onChange={(_, v) => setTypeFilter(v)}
-          sx={{ minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none' } }}
-        >
-          <Tab value="ALL"    label="All Types" />
-          <Tab value="ONLINE" label="Online" icon={<Globe size={12} />} iconPosition="start" />
-          <Tab value="DIRECT" label="Direct" icon={<UserCheck size={12} />} iconPosition="start" />
-        </Tabs>
-
-        <Tabs
-          value={planFilter}
-          onChange={(_, v) => setPlanFilter(v)}
-          sx={{ minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none' } }}
-        >
-          <Tab value="ALL"     label="All Plans" />
-          <Tab value="HOURLY"  label="Hourly"  icon={<Clock size={12} />}        iconPosition="start" />
-          <Tab value="MONTHLY" label="Monthly" icon={<CalendarRange size={12} />} iconPosition="start" />
-        </Tabs>
-
+        {/* Search */}
         <TextField
-          placeholder="Search by name, email, space, ref..."
+          placeholder="Search..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           size="small"
-          sx={{ flex: 1, minWidth: 220, maxWidth: 360 }}
+          sx={{ width: 220 }}
           InputProps={{
             startAdornment: <InputAdornment position="start"><Search size={14} /></InputAdornment>,
           }}
         />
+
+        {/* Filter icon button */}
+        <DsButton
+          size="small"
+          variant={(typeFilter !== 'ALL' || planFilter !== 'ALL') ? 'solid' : 'outline'}
+          tone={(typeFilter !== 'ALL' || planFilter !== 'ALL') ? 'primary' : 'neutral'}
+          startIcon={<SlidersHorizontal size={14} />}
+          onClick={(e) => setFilterAnchor(e.currentTarget)}
+        >
+          Filters{(typeFilter !== 'ALL' || planFilter !== 'ALL') ? ' •' : ''}
+        </DsButton>
+
+        {/* Filter popover */}
+        <Popover
+          open={Boolean(filterAnchor)}
+          anchorEl={filterAnchor}
+          onClose={() => setFilterAnchor(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          PaperProps={{ sx: { p: 2, minWidth: 220 } }}
+        >
+          <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ display: 'block', mb: 1 }}>
+            Type
+          </Typography>
+          <Stack direction="row" spacing={0.5} sx={{ mb: 2 }}>
+            {(['ALL', 'ONLINE', 'DIRECT'] as const).map((t) => (
+              <DsButton
+                key={t}
+                size="small"
+                variant={typeFilter === t ? 'solid' : 'outline'}
+                tone={typeFilter === t ? 'primary' : 'neutral'}
+                startIcon={t === 'ONLINE' ? <Globe size={12} /> : t === 'DIRECT' ? <UserCheck size={12} /> : undefined}
+                onClick={() => setTypeFilter(t)}
+              >
+                {t === 'ALL' ? 'All' : t === 'ONLINE' ? 'Online' : 'Direct'}
+              </DsButton>
+            ))}
+          </Stack>
+
+          <Divider sx={{ mb: 1.5 }} />
+
+          <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ display: 'block', mb: 1 }}>
+            Duration
+          </Typography>
+          <Stack direction="row" spacing={0.5} sx={{ mb: 1.5 }}>
+            {(['ALL', 'HOURLY', 'MONTHLY'] as const).map((p) => (
+              <DsButton
+                key={p}
+                size="small"
+                variant={planFilter === p ? 'solid' : 'outline'}
+                tone={planFilter === p ? 'primary' : 'neutral'}
+                startIcon={p === 'HOURLY' ? <Clock size={12} /> : p === 'MONTHLY' ? <CalendarRange size={12} /> : undefined}
+                onClick={() => setPlanFilter(p)}
+              >
+                {p === 'ALL' ? 'All' : p === 'HOURLY' ? 'Hourly' : 'Monthly'}
+              </DsButton>
+            ))}
+          </Stack>
+
+          {(typeFilter !== 'ALL' || planFilter !== 'ALL') && (
+            <DsButton
+              variant="text" tone="neutral" size="small" fullWidth
+              onClick={() => { setTypeFilter('ALL'); setPlanFilter('ALL'); }}
+            >
+              Clear
+            </DsButton>
+          )}
+        </Popover>
       </Stack>
 
       <DsCard disableContentPadding>

@@ -36,10 +36,11 @@ const SPACE_EDIT_FIELDS = [
 ] as const;
 
 /** Vendor profile edit fields (mix of user- and vendor-level), used for the same
- *  accumulate-pending-requests flow as space edits. */
+ *  accumulate-pending-requests flow as space edits. KYC (aadharNumber,
+ *  aadharDocUrl) is intentionally excluded — it has its own VendorKyc table and
+ *  PENDING_REVIEW / VERIFIED / REJECTED status flow, so it bypasses this queue. */
 export const PROFILE_EDIT_FIELDS = [
   'fullName', 'phone', 'email', 'businessName', 'contactPhone', 'address',
-  'aadharNumber', 'aadharDocUrl',
 ] as const;
 
 export const sameValue = (a: unknown, b: unknown): boolean => {

@@ -174,9 +174,17 @@ const NewStickerOrderPageBody = () => {
   const [pinState, setPinState] = useState<'idle' | 'loading' | 'found' | 'error'>('idle');
   useEffect(() => {
     const p = pincode.replace(/\D/g, '');
-    if (p.length !== 6 || p === lastPin.current) return;
+    if (p.length !== 6) {
+      lastPin.current = '';
+      setState(''); setDistrict(''); setCity('');
+      setAreaOptions([]); setArea('');
+      setPinState('idle');
+      return;
+    }
+    if (p === lastPin.current) return;
     lastPin.current = p;
     setPinState('loading');
+    setState(''); setDistrict(''); setCity('');
     setAreaOptions([]);
     setArea('');
     api.get(`/util/pincode/${p}`)
@@ -191,7 +199,7 @@ const NewStickerOrderPageBody = () => {
         if (names.length === 1) setArea(names[0]);
         setPinState('found');
       })
-      .catch(() => { setDistrict(''); setPinState('error'); });
+      .catch(() => { setState(''); setDistrict(''); setCity(''); setPinState('error'); });
   }, [pincode]);
 
   const detailErrors = {
@@ -202,8 +210,8 @@ const NewStickerOrderPageBody = () => {
     contactPhone: !isPhone10(contactPhone) ? 'Enter the number to ring' : undefined,
     ownerName: ownerName.trim().length < 2 ? 'Enter the name' : undefined,
     pincode: !/^\d{6}$/.test(pincode) ? 'Enter a valid 6-digit pincode' : undefined,
-    state: state.trim().length < 2 ? 'Required' : undefined,
-    city: city.trim().length < 2 ? 'Required' : undefined,
+    state: state.trim().length < 2 ? 'Enter a valid pincode' : undefined,
+    city: city.trim().length < 2 ? 'Enter a valid pincode' : undefined,
     area: areaOptions.length > 0 && !area ? 'Select the locality' : undefined,
     addressLine: addressLine.trim().length < 3 ? 'Required' : undefined,
   };
@@ -387,8 +395,8 @@ const NewStickerOrderPageBody = () => {
                 </Stack>
                 <Stack spacing={1.5}>
                   <FormRow label="Pincode" error={e('pincode')}
-                    hint={pinState === 'error' ? 'Pincode not found, fill in the fields below manually.'
-                      : pinState === 'idle' ? 'Enter the pincode first, the rest fills in.' : undefined}
+                    hint={pinState === 'error' ? 'Pincode not found. Check it and try again.'
+                      : pinState === 'idle' ? 'Enter the pincode first, state, district and city fill in automatically.' : undefined}
                   >
                     <Box sx={{ position: 'relative', width: 144 }}>
                       <TextField fullWidth placeholder="6-digit pincode"
@@ -414,23 +422,19 @@ const NewStickerOrderPageBody = () => {
                       <FormRow label={<>State <Typography component="span" variant="caption" color="text.disabled">(auto)</Typography></>}
                         error={e('state')}
                       >
-                        <TextField fullWidth value={state}
-                          onChange={(ev) => setState(ev.target.value)} error={!!e('state')}
-                        />
+                        <TextField fullWidth disabled value={state} />
                       </FormRow>
                     </Grid>
                     <Grid item xs={4}>
                       <FormRow label={<>District <Typography component="span" variant="caption" color="text.disabled">(auto)</Typography></>}>
-                        <TextField fullWidth value={district} onChange={(ev) => setDistrict(ev.target.value)} />
+                        <TextField fullWidth disabled value={district} />
                       </FormRow>
                     </Grid>
                   </Grid>
                   <FormRow label={<>City / Town <Typography component="span" variant="caption" color="text.disabled">(auto)</Typography></>}
                     error={e('city')}
                   >
-                    <TextField fullWidth value={city}
-                      onChange={(ev) => setCity(ev.target.value)} error={!!e('city')}
-                    />
+                    <TextField fullWidth disabled value={city} />
                   </FormRow>
                   {areaOptions.length > 0 && (
                     <FormRow label={<>Locality <Typography component="span" variant="caption" color="text.disabled">({areaOptions.length} found for this pincode)</Typography></>}

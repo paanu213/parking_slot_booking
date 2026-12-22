@@ -9,15 +9,10 @@ import { ListingRequests } from '@/components/ListingRequests';
 type LeadType = 'PARKING' | 'SERVICE';
 
 const TABS: { value: LeadType; label: string; icon: typeof Building2 }[] = [
-  { value: 'PARKING', label: 'Parking space', icon: Building2 },
-  { value: 'SERVICE', label: 'Service Req',   icon: Wrench },
+  { value: 'PARKING', label: 'Space requests', icon: Building2 },
+  { value: 'SERVICE', label: 'Service requests', icon: Wrench },
 ];
 
-/**
- * Partner requests from the customer site. Two kinds, switchable via the tabs:
- *  - Parking space → "List your space" submissions (convert into a vendor)
- *  - Service Req   → "Become a partner" submissions for upcoming auto services
- */
 const RequestsPageBody = () => {
   const [tab, setTab] = useState<LeadType>('PARKING');
 

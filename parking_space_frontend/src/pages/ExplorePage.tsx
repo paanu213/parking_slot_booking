@@ -226,7 +226,7 @@ export const ExplorePage = () => {
         <ScrollToParkingHint target={parkingRef} />
 
         {/* ── Desktop hero (unchanged design) ─────────────────────────── */}
-        <div className="theme-qr mx-auto hidden max-w-6xl items-center gap-10 px-4 py-14 md:grid md:grid-cols-[1.15fr,1fr] md:gap-8 lg:gap-12">
+        <div className="theme-qr mx-auto hidden max-w-6xl items-center gap-10 px-4 py-14 md:grid md:grid-cols-[1fr,1.1fr] md:gap-8 lg:gap-12">
           {/* Left: copy */}
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -276,11 +276,11 @@ export const ExplorePage = () => {
           </div>
 
           {/* Right: product photo + floating badges (desktop only — on mobile the photo is the background) */}
-          <div className="relative mx-auto w-full max-w-md">
+          <div className="relative mx-auto w-full max-w-md lg:max-w-xl">
             <img
               src="/images/qr-hero-scan.jpg"
               srcSet="/images/qr-hero-scan.jpg 900w, /images/qr-hero-scan@2x.jpg 1400w"
-              sizes="(min-width: 768px) 480px, 90vw"
+              sizes="(min-width: 1024px) 560px, (min-width: 768px) 480px, 90vw"
               alt="Scanning an AutoSahay QR sticker on a car to place a masked call"
               width={1400}
               height={933}
@@ -288,30 +288,6 @@ export const ExplorePage = () => {
               loading="eager"
               {...{ fetchpriority: "high" }} // lowercase: React 18 only knows the DOM spelling
             />
-
-            {/* Top-left floating badge */}
-            <div className="absolute -top-4 left-4 flex items-center gap-2 rounded-2xl bg-white px-3 py-2 shadow-lg ring-1 ring-slate-900/5 sm:left-6 dark:bg-slate-900 dark:ring-white/10">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
-                <ShieldCheck className="h-4 w-4" />
-              </span>
-              <p className="text-[11px] font-bold leading-tight text-slate-900 dark:text-slate-100">
-                Private.
-                <br />
-                Secure.
-                <br />
-                Connected.
-              </p>
-            </div>
-
-            {/* Bottom-right floating badge */}
-            <div className="absolute bottom-3 right-3 max-w-[140px] rounded-xl bg-brand-600 p-2.5 text-white shadow-lg sm:bottom-4 sm:right-6 sm:max-w-[190px] sm:rounded-2xl sm:p-3">
-              <div className="flex items-center gap-1.5">
-                <Car className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <Bike className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              </div>
-              <p className="mt-1.5 text-[11px] font-bold leading-tight sm:text-xs">One QR. Any vehicle.</p>
-              <p className="text-[11px] leading-tight text-white/80 sm:text-xs">Always reachable.</p>
-            </div>
           </div>
         </div>
       </section>
@@ -760,38 +736,6 @@ export const ExplorePage = () => {
                   />
                 </picture>
               </figure>
-
-              {/* Floating stat pill — top-left */}
-              <div className="absolute -left-3 top-6 hidden items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 text-slate-900 shadow-xl ring-1 ring-black/5 sm:flex">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                  <BadgePercent className="h-4 w-4" />
-                </span>
-                <span className="leading-tight">
-                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    Payout
-                  </span>
-                  <span className="block text-sm font-bold">Every Monday</span>
-                </span>
-              </div>
-
-              {/* Floating stat pill — bottom-right */}
-              <div className="absolute -right-3 bottom-8 hidden items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 text-slate-900 shadow-xl ring-1 ring-black/5 sm:flex">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                  <TrendingUp className="h-4 w-4" />
-                </span>
-                <span className="leading-tight">
-                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    Extra income
-                  </span>
-                  <span className="block text-sm font-bold">up to ₹40k / mo</span>
-                </span>
-              </div>
-
-              {/* Floating stat pill — bottom-left overlap */}
-              <div className="absolute -bottom-4 left-6 hidden items-center gap-2 rounded-full bg-[rgb(var(--accent-900))] px-3.5 py-2 text-xs font-semibold text-white shadow-lg ring-1 ring-white/20 sm:inline-flex">
-                <Sparkles className="h-3.5 w-3.5 text-emerald-200" />
-                Free to list
-              </div>
             </div>
           </div>
         </div>

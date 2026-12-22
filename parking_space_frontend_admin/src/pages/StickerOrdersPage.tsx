@@ -9,22 +9,21 @@ import {
   DesignSystemProvider, ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatusChip, TextField, Select, FormRow, Modal,
-  Stack, Box, Typography, Grid,
+  Stack, Box, Typography, Grid, TablePagination,
 } from '@ps/ui/mui';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/cn';
-import { Pagination, usePage, ADMIN_PAGE_SIZE, type PageInfo } from '@/components/Pagination';
-import { statusCls, fmtDateTime, errMsg, ORDER_STATUS_LABEL, type QrOrderStatus } from '@/lib/qrCallingFormat';
+import { usePage, type PageInfo } from '@/components/Pagination';
+import { statusTone, statusLabel, fmtDateTime, errMsg, ORDER_STATUS_LABEL, type QrOrderStatus } from '@/lib/qrCallingFormat';
 import { KebabMenu, MenuItem, MenuDivider } from '@/components/KebabMenu';
 import { QrVehicleEditDrawer } from '@/components/QrVehicleEditDrawer';
 import {
   StickerQrPanel, FulfilmentSummary, ReplacementModal, downloadOrderStickerPdf,
-  OrderSourceBadge, OrderTypeSelect, OrderPhones, HandoverModal, paymentLabel,
+  OrderSourceBadge, OrderPhones, HandoverModal, ORDER_TYPES,
   type OrderFulfilment,
 } from '@/components/OrderStickerQr';
 import {
-  QrFilterBar, EMPTY_QR_FILTERS, VehicleTypeBadge, EmergencyBlock,
-  qrFilterParams, useDebounced,
+  EMPTY_QR_FILTERS, VehicleTypeBadge, EmergencyBlock,
+  qrFilterParams, useDebounced, useQrLocationOptions, hasActiveQrFilters,
   type QrFilters, type EmergencyInfo,
 } from '@/components/QrFilters';
 
@@ -76,9 +75,7 @@ const OrderTimeline = ({ orderId }: { orderId: string }) => {
     <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1.5, borderTop: '1px solid', borderColor: 'divider', pt: 1.5 }}>
       {items.map((e) => (
         <Stack key={e.id} component="li" direction="row" alignItems="center" spacing={1} flexWrap="wrap" sx={{ mb: 0.75 }}>
-          <Box component="span" className={cn('rounded-full px-1.5 py-0.5 text-xs font-semibold', statusCls(e.status))}>
-            {ORDER_STATUS_LABEL[e.status]}
-          </Box>
+          <StatusChip tone={statusTone(e.status)} label={ORDER_STATUS_LABEL[e.status]} />
           <Typography variant="caption" color="text.disabled">
             {fmtDateTime(e.createdAt)}{e.actor ? ` · ${e.actor.fullName}` : ''}
           </Typography>
@@ -379,13 +376,15 @@ const StickerOrdersPageBody = () => {
   const [handoverId, setHandoverId] = useState<string | null>(null);
   const [filters, setFilters] = useState<QrFilters>(EMPTY_QR_FILTERS);
   const dq = useDebounced(filters.q);
+  const { locations, states, cities } = useQrLocationOptions(filters.state);
 
-  const [page, setPage] = usePage([status, orderType, dq, filters.vehicleType, filters.state, filters.city]);
-  const { data, isLoading, isFetching } = useQuery<{ items: OrderRow[] } & PageInfo>({
-    queryKey: ['admin-qr-orders', status, orderType, dq, filters.vehicleType, filters.state, filters.city, page],
+  const [pageSize, setPageSize] = useState(15);
+  const [page, setPage] = usePage([status, orderType, dq, filters.vehicleType, filters.state, filters.city, pageSize]);
+  const { data, isLoading } = useQuery<{ items: OrderRow[] } & PageInfo>({
+    queryKey: ['admin-qr-orders', status, orderType, dq, filters.vehicleType, filters.state, filters.city, page, pageSize],
     queryFn: async () => (await api.get('/admin/qr/orders', {
       params: {
-        page, pageSize: ADMIN_PAGE_SIZE,
+        page, pageSize,
         status: status || undefined,
         paymentStatus: 'PAID,REFUNDED',
         channel: orderType || undefined,
@@ -410,17 +409,7 @@ const StickerOrdersPageBody = () => {
   return (
     <Box sx={{ p: 3 }}>
       <PageHeader
-        title={
-          <Stack direction="row" alignItems="center" spacing={1.5}>
-            <Box sx={{
-              width: 40, height: 40, borderRadius: 1.5, bgcolor: 'action.hover',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Package size={20} />
-            </Box>
-            <span>Sticker Orders</span>
-          </Stack>
-        }
+        title="Sticker Orders"
         subtitle={
           <>Pickup, dispatch, delivery, returns, and refunds. See{' '}
             <Box component={Link} to="/registrations" sx={{ fontWeight: 700, color: 'primary.main', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
@@ -433,6 +422,7 @@ const StickerOrdersPageBody = () => {
           <DsButton
             component={Link} to="/sticker-orders/new"
             startIcon={<Plus size={14} />}
+            size="small"
           >
             New order
           </DsButton>
@@ -456,19 +446,58 @@ const StickerOrdersPageBody = () => {
         </DsCard>
       )}
 
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ mb: 2 }}>
-        <QrFilterBar value={filters} onChange={setFilters} />
-        <OrderTypeSelect value={orderType} onChange={setOrderType} />
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ flexWrap: 'nowrap', overflowX: 'auto', py: 0.5, mb: 1.5 }}>
+        <TextField
+          size="small" value={filters.q}
+          onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+          placeholder="Search name, phone, email, car number, city..."
+          sx={{ flex: '1 1 260px', minWidth: 240 }}
+        />
+        <Select
+          size="small" value={filters.vehicleType ?? ''}
+          onChange={(v) => setFilters({ ...filters, vehicleType: v ? String(v) : null })}
+          options={[{ value: '', label: 'All types' }, { value: 'CAR', label: 'Car' }, { value: 'BIKE', label: 'Bike' }]}
+          sx={{ flex: '0 0 130px' }}
+        />
+        <Select
+          size="small" value={filters.state ?? ''}
+          onChange={(v) => {
+            const state = v ? String(v) : null;
+            const cityStillValid = !state || !filters.city || locations.some((l) => l.state === state && l.city === filters.city);
+            setFilters({ ...filters, state, city: cityStillValid ? filters.city : null });
+          }}
+          options={[{ value: '', label: 'All states' }, ...states.map((x) => ({ value: x, label: x }))]}
+          sx={{ flex: '0 0 190px' }}
+        />
+        <Select
+          size="small" value={filters.city ?? ''}
+          onChange={(v) => setFilters({ ...filters, city: v ? String(v) : null })}
+          options={[{ value: '', label: 'All cities' }, ...cities.map((c) => ({ value: c, label: c }))]}
+          sx={{ flex: '0 0 170px' }}
+        />
+        <Select
+          size="small" value={orderType}
+          onChange={(v) => setOrderType(String(v))}
+          options={[{ value: '', label: 'All order types' }, ...ORDER_TYPES.map((t) => ({ value: t.value, label: t.label }))]}
+          sx={{ flex: '0 0 170px' }}
+        />
         <Select
           size="small" value={status}
           onChange={(v) => setStatus(String(v))}
           options={[
             { value: '', label: 'All statuses' },
             ...(['CONFIRMED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'RETURNED', 'CANCELLED'] as QrOrderStatus[])
-              .map((s) => ({ value: s, label: ORDER_STATUS_LABEL[s] })),
+              .map((x) => ({ value: x, label: ORDER_STATUS_LABEL[x] })),
           ]}
-          sx={{ minWidth: 224 }}
+          sx={{ flex: '0 0 230px' }}
         />
+        {(hasActiveQrFilters(filters) || orderType || status) && (
+          <DsButton variant="text" tone="neutral" size="small" sx={{ flexShrink: 0 }}
+            onClick={() => { setFilters(EMPTY_QR_FILTERS); setOrderType(''); setStatus(''); }}
+          >
+            Clear
+          </DsButton>
+        )}
       </Stack>
 
       <DsCard disableContentPadding>
@@ -533,9 +562,14 @@ const StickerOrdersPageBody = () => {
                             : `₹${(o.stickerPricePaise / 100).toFixed(0)} one-time`}
                         </Box>
                         <Box component="td" sx={{ p: 1.25 }}>
-                          <Box component="span" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(o.paymentStatus))}>
-                            {paymentLabel(o.paymentStatus, o.paymentMode)}
-                          </Box>
+                          <StatusChip
+                            tone={o.paymentStatus === 'PAID' && o.paymentMode === 'COMPLIMENTARY' ? 'primary' : statusTone(o.paymentStatus)}
+                            label={
+                              o.paymentStatus === 'PAID' && o.paymentMode === 'COMPLIMENTARY' ? 'Complimentary'
+                                : o.paymentStatus === 'PAID' && o.paymentMode === 'OFFLINE' ? 'Paid offline'
+                                : statusLabel(o.paymentStatus)
+                            }
+                          />
                           {o.paymentRef && (
                             <Typography variant="caption" color="text.disabled" display="block" sx={{ fontSize: '0.6875rem' }}>
                               {o.paymentRef}
@@ -543,9 +577,7 @@ const StickerOrdersPageBody = () => {
                           )}
                         </Box>
                         <Box component="td" sx={{ p: 1.25 }}>
-                          <Box component="span" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(o.status))}>
-                            {ORDER_STATUS_LABEL[o.status]}
-                          </Box>
+                          <StatusChip tone={statusTone(o.status)} label={ORDER_STATUS_LABEL[o.status]} />
                           {o.deliveryAttempt > 1 && (
                             <Typography component="span" variant="caption" color="text.disabled" sx={{ ml: 0.75, fontSize: '0.6875rem' }}>
                               Attempt {o.deliveryAttempt}
@@ -592,8 +624,8 @@ const StickerOrdersPageBody = () => {
                             <StatusChip tone="neutral" label="Not configured" />
                           )}
                         </Box>
-                        <Box component="td" sx={{ p: 1.25, fontSize: '0.75rem', color: 'text.disabled' }}>
-                          {fmtDateTime(o.createdAt)}
+                        <Box component="td" sx={{ p: 1.25 }}>
+                          <Typography variant="caption" color="text.disabled" sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(o.createdAt)}</Typography>
                         </Box>
                         <Box component="td" sx={{ p: 1.25, textAlign: 'right' }}>
                           <StickerOrderActionsMenu
@@ -655,7 +687,16 @@ const StickerOrdersPageBody = () => {
             </Box>
           </Box>
         </Box>
-        <Pagination info={data} onPage={setPage} isFetching={isFetching} noun="orders" />
+        <TablePagination
+          component="div"
+          count={data?.total ?? 0}
+          page={page - 1}
+          onPageChange={(_, p) => setPage(p + 1)}
+          rowsPerPage={pageSize}
+          onRowsPerPageChange={(e) => setPageSize(parseInt(e.target.value, 10))}
+          rowsPerPageOptions={[15, 25, 50, 100]}
+          sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 48, pl: 2 } }}
+        />
       </DsCard>
 
       {returningId && (

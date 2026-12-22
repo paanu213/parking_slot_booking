@@ -27,16 +27,30 @@ const COUNTED_STATUSES: CallStatus[] = [
 // Calls that actually rang a phone — the 5-minute cooldown still applies to
 // these even when they don't count toward the daily limit, so an unanswered
 // call can't be redialled back-to-back and ring the owner repeatedly.
-const RANG_STATUSES: CallStatus[] = [...COUNTED_STATUSES, 'NO_ANSWER', 'BUSY', 'OWNER_REJECTED'];
+// CANCELLED = the caller hung up while the owner's phone was ringing: it
+// still rang, so ring-and-hang-up can't be repeated back-to-back.
+const RANG_STATUSES: CallStatus[] = [...COUNTED_STATUSES, 'NO_ANSWER', 'BUSY', 'OWNER_REJECTED', 'CANCELLED'];
+
+/** Hard ceiling on placed attempts per caller number per day, whatever the outcome. */
+const MAX_ATTEMPTS_PER_NUMBER_DAILY = 12;
+
+// Forward-only order of the live states, so a late/reordered webhook (e.g. an
+// "answered" arriving after "bridged") never moves a call backwards.
+const LIVE_RANK: Record<string, number> = {
+  INITIATED: 0, RINGING_CALLER: 1, CALLER_ANSWERED: 2, RINGING_OWNER: 3, BRIDGED: 4,
+};
 
 const TERMINAL_STATUSES = new Set([
   'COMPLETED', 'NO_ANSWER', 'BUSY', 'OWNER_REJECTED', 'FAILED', 'BLOCKED', 'CANCELLED',
 ]);
 
-const toE164 = (raw: string): string => {
-  const digits = raw.replace(/[^\d+]/g, '');
-  if (digits.startsWith('+')) return digits;
+/** Indian numbers in any common shape (98xxxxxxxx, 098xxxxxxxx, 9198xxxxxxxx, +91 98xxx xxxxx) → +91XXXXXXXXXX. */
+export const toE164 = (raw: string): string => {
+  const cleaned = raw.trim().replace(/[^\d+]/g, '');
+  if (cleaned.startsWith('+')) return `+${cleaned.slice(1).replace(/\D/g, '')}`;
+  const digits = cleaned.replace(/^0+/, '');
   if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
   return `+${digits}`;
 };
 
@@ -142,6 +156,16 @@ export const initiateCall = async (
     if (recentlyRang) throw TooMany('Please wait a few minutes before calling this car again.');
   }
 
+  // Every attempt rings this number first, answered or not. Cap raw attempts
+  // per number so nobody can use the service to ring a stranger's phone over
+  // and over (the limits above only count calls that connected).
+  const attemptsFromNumberToday = await prisma.callSession.count({
+    where: { callerPhoneHash, providerCallId: { not: null }, createdAt: { gte: today.gte, lte: today.lte } },
+  });
+  if (attemptsFromNumberToday >= MAX_ATTEMPTS_PER_NUMBER_DAILY) {
+    throw TooMany("You've reached today's calling limit.");
+  }
+
   const toAnyCarToday = await prisma.callSession.count({
     where: { callerPhoneHash, status: { in: COUNTED_STATUSES }, createdAt: { gte: today.gte, lte: today.lte } },
   });
@@ -206,11 +230,13 @@ export const initiateCall = async (
     await prisma.callSession.update({
       where: { id: session.id },
       data: {
-        status: 'FAILED', endedAt: new Date(),
+        status: 'FAILED', endedAt: new Date(), hangupCause: 'PLACEMENT_FAILED',
         rawPayload: JSON.stringify({ placementFailed: true, error: lastErr instanceof Error ? lastErr.message : String(lastErr), debug }),
       },
     });
-    throw lastErr instanceof HttpError ? lastErr : ServerError('Could not place the call, please try again');
+    // The provider's own error text (account/permission details) stays in
+    // rawPayload and the logs; the public caller gets a plain message.
+    throw ServerError("We couldn't place the call right now. Please try again in a minute.");
   }
 
   await prisma.callSession.update({
@@ -221,41 +247,142 @@ export const initiateCall = async (
   return { callSessionId: session.id };
 };
 
+// A webhook can be late or never arrive (Exotel says so in its docs). While the
+// scanner's screen is polling, read the call from the provider directly once
+// it has been quiet for a while, throttled per call so polling every 1.5 s
+// doesn't turn into an Exotel API call every 1.5 s.
+const RECONCILE_AFTER_MS = 20_000;
+const RECONCILE_EVERY_MS = 10_000;
+const lastReconcile = new Map<string, number>();
+
+const reconcileFromProvider = async (session: { id: string; provider: string; providerCallId: string | null }) => {
+  if (!session.providerCallId) return;
+  const now = Date.now();
+  if (now - (lastReconcile.get(session.id) ?? 0) < RECONCILE_EVERY_MS) return;
+  lastReconcile.set(session.id, now);
+  if (lastReconcile.size > 5_000) lastReconcile.clear(); // bounded memory
+
+  try {
+    const provider = getProvider(session.provider);
+    if (!provider.fetchCall) return;
+    const evt = await provider.fetchCall(session.providerCallId);
+    if (evt) await applyCallEvent(provider.name, evt);
+  } catch (err) {
+    logger.warn({ err, callSessionId: session.id }, 'Call reconcile from provider failed');
+  }
+};
+
 export const getCallStatus = async (id: string) => {
-  const session = await prisma.callSession.findUnique({
-    where:  { id },
-    select: { id: true, status: true, initiatedAt: true, answeredAt: true, endedAt: true, durationSec: true },
-  });
+  const select = {
+    id: true, status: true, initiatedAt: true, answeredAt: true, endedAt: true, durationSec: true,
+    hangupCause: true, provider: true, providerCallId: true, updatedAt: true,
+  } as const;
+  let session = await prisma.callSession.findUnique({ where: { id }, select });
   if (!session) throw NotFound('Call not found');
-  return session;
+
+  if (!TERMINAL_STATUSES.has(session.status) && Date.now() - session.updatedAt.getTime() > RECONCILE_AFTER_MS) {
+    await reconcileFromProvider(session);
+    session = (await prisma.callSession.findUnique({ where: { id }, select })) ?? session;
+  }
+
+  const { provider: _p, providerCallId: _c, updatedAt: _u, ...publicFields } = session;
+  return publicFields;
 };
 
 /**
- * The one place a CallSession advances — driven by a real provider's webhook
- * (via /webhooks/call/:provider) or the mock's in-process simulation.
- * Idempotent: an unknown providerCallId is ignored, and a session already in
- * a terminal state never gets reprocessed (dedupe against retried/reordered
- * webhook deliveries, per the blueprint's reliability requirements).
+ * The one place a CallSession advances — driven by the provider's webhook
+ * (via /webhooks/call/:provider) or a reconcile read of the provider's API.
+ * Idempotent and forward-only:
+ *  - an unknown providerCallId is ignored;
+ *  - live states only move forward (a late "answered" never undoes "bridged");
+ *  - a terminal session never changes status again, but late facts (cost,
+ *    which Exotel fills in ~2 min after hang-up, recording, talk time) are
+ *    still filled in.
  */
 export const applyCallEvent = async (providerName: string, evt: NormalizedCallEvent): Promise<void> => {
   const session = await prisma.callSession.findFirst({
     where: { providerCallId: evt.providerCallId, provider: providerName },
   });
-  if (!session || TERMINAL_STATUSES.has(session.status)) return;
+  if (!session) return;
 
-  const data: Prisma.CallSessionUpdateInput = { status: evt.status, rawPayload: JSON.stringify(evt.raw) };
-  if ((evt.status === 'CALLER_ANSWERED' || evt.status === 'BRIDGED') && !session.answeredAt) {
-    data.answeredAt = new Date();
+  if (TERMINAL_STATUSES.has(session.status)) {
+    const late: Prisma.CallSessionUpdateInput = {};
+    if (evt.costPaise !== undefined && session.costPaise == null) late.costPaise = evt.costPaise;
+    if (evt.recordingUrl && !session.recordingUrl) late.recordingUrl = evt.recordingUrl;
+    if (evt.durationSec !== undefined && session.durationSec == null) late.durationSec = evt.durationSec;
+    if (Object.keys(late).length) await prisma.callSession.update({ where: { id: session.id }, data: late });
+    return;
   }
-  if (TERMINAL_STATUSES.has(evt.status)) {
-    data.endedAt = new Date();
+
+  const isTerminal = TERMINAL_STATUSES.has(evt.status);
+  if (!isTerminal && (LIVE_RANK[evt.status] ?? 0) <= (LIVE_RANK[session.status] ?? 0)) return;
+
+  const now = new Date();
+  const data: Prisma.CallSessionUpdateInput = { status: evt.status, rawPayload: JSON.stringify(evt.raw) };
+  // answeredAt = the moment the OWNER picked up (the two sides were connected),
+  // not when the caller answered our call to them.
+  if (evt.status === 'BRIDGED' && !session.answeredAt) data.answeredAt = now;
+  if (isTerminal) {
+    data.endedAt = now;
     if (evt.durationSec !== undefined) data.durationSec = evt.durationSec;
+    if (evt.status === 'COMPLETED' && !session.answeredAt) {
+      data.answeredAt = new Date(now.getTime() - (evt.durationSec ?? 0) * 1000);
+    }
     if (evt.hangupCause) data.hangupCause = evt.hangupCause;
     if (evt.recordingUrl) data.recordingUrl = evt.recordingUrl;
     if (evt.costPaise !== undefined) data.costPaise = evt.costPaise;
   }
 
   await prisma.callSession.update({ where: { id: session.id }, data });
+};
+
+/**
+ * Background sweep (lib/maintenance.ts runs it every few minutes):
+ *  - live calls quiet for 2+ min are re-read from the provider;
+ *  - calls still unresolved after 30 min are closed as FAILED (STALE), so a
+ *    lost webhook can't leave a call "in progress" forever and count toward
+ *    the daily limits;
+ *  - recently ended calls with no cost yet get their cost filled in.
+ * Bounded per run to keep load on the shared DB and the Exotel API tiny.
+ */
+export const reconcileCalls = async () => {
+  const now = Date.now();
+  const live = await prisma.callSession.findMany({
+    where: {
+      status: { in: ['INITIATED', 'RINGING_CALLER', 'CALLER_ANSWERED', 'RINGING_OWNER', 'BRIDGED'] },
+      initiatedAt: { lt: new Date(now - 2 * 60_000), gte: new Date(now - 7 * 24 * 60 * 60_000) },
+    },
+    select: { id: true, provider: true, providerCallId: true, initiatedAt: true },
+    orderBy: { initiatedAt: 'asc' },
+    take: 25,
+  });
+
+  for (const s of live) {
+    if (s.providerCallId) {
+      lastReconcile.delete(s.id);
+      await reconcileFromProvider(s);
+    }
+    if (now - s.initiatedAt.getTime() > 30 * 60_000) {
+      // Only closes it if the reconcile above didn't already end it.
+      await prisma.callSession.updateMany({
+        where: { id: s.id, status: { in: ['INITIATED', 'RINGING_CALLER', 'CALLER_ANSWERED', 'RINGING_OWNER', 'BRIDGED'] } },
+        data: { status: 'FAILED', endedAt: new Date(), hangupCause: s.providerCallId ? 'STALE_NO_UPDATE' : 'NEVER_PLACED' },
+      });
+    }
+  }
+
+  const unpriced = await prisma.callSession.findMany({
+    where: {
+      status: 'COMPLETED', costPaise: null, providerCallId: { not: null },
+      endedAt: { lt: new Date(now - 3 * 60_000), gte: new Date(now - 24 * 60 * 60_000) },
+    },
+    select: { id: true, provider: true, providerCallId: true },
+    take: 25,
+  });
+  for (const s of unpriced) {
+    lastReconcile.delete(s.id);
+    await reconcileFromProvider(s);
+  }
 };
 
 // ── Owner-facing call log ───────────────────────────────────────────────────
@@ -265,7 +392,12 @@ export const listCallsForOwner = async (userId: string, registrationId: string) 
   if (!registration || registration.userId !== userId) throw NotFound('Vehicle not found');
 
   const rows = await prisma.callSession.findMany({
-    where:   { registrationId },
+    where: {
+      registrationId,
+      // Hide attempts that never rang the owner's phone (caller didn't pick up
+      // our call to them, or the call never placed): nothing for the owner to see.
+      NOT: { status: 'FAILED', OR: [{ providerCallId: null }, { hangupCause: { startsWith: 'CALLER_' } }] },
+    },
     orderBy: { initiatedAt: 'desc' },
     take:    50,
   });

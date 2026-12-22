@@ -1,16 +1,15 @@
-import { Link } from 'react-router-dom';
-import { LogIn, UserPlus } from 'lucide-react';
-import { startGoogleLogin } from '@/lib/googleLogin';
+import { LogIn } from 'lucide-react';
+import { EmailOtpForm } from '@/components/EmailOtpForm';
+import { OAuthButtons } from '@/components/OAuthButtons';
 
 /**
  * Sign-in prompt shown in front of forms that need an account (List your space,
- * QR sticker order). Offers all three paths so the visitor isn't forced down a
- * single provider: Google (one tap), a fresh email account, or an existing one.
+ * QR sticker order). The email-code flow runs inline, so the visitor never
+ * leaves the form: once the code is verified the session is set and the page's
+ * form unlocks in place. An email with no account is offered a new one right
+ * here. Google is the secondary option and returns to `returnTo`.
  *
- * `returnTo` is a same-site path (and optional #hash). It's used three ways:
- *  - startGoogleLogin passes it through the OAuth round trip,
- *  - the Create account / Sign in links pass it as ?returnTo= so those pages
- *    bring the visitor back to this form after they're done.
+ * `returnTo` is a same-site path (and optional #hash) for the Google round trip.
  */
 export const SignInGate = ({
   title = 'Sign in to unlock this form',
@@ -20,43 +19,23 @@ export const SignInGate = ({
   title?: string;
   description?: string;
   returnTo: string;
-}) => {
-  const q = `?returnTo=${encodeURIComponent(returnTo)}`;
-
-  return (
-    <div className="rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50 p-5 dark:border-brand-500/40 dark:bg-brand-500/10">
-      <div className="flex items-start gap-3">
-        <span className="icon-tile h-11 w-11 shrink-0 bg-white text-brand-600 shadow ring-1 ring-brand-100 dark:bg-slate-900 dark:ring-slate-700">
-          <LogIn className="h-5 w-5" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{title}</p>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
-        </div>
+}) => (
+  <div className="rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50 p-5 dark:border-brand-500/40 dark:bg-brand-500/10">
+    <div className="flex items-start gap-3">
+      <span className="icon-tile h-11 w-11 shrink-0 bg-white text-brand-600 shadow ring-1 ring-brand-100 dark:bg-slate-900 dark:ring-slate-700">
+        <LogIn className="h-5 w-5" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{title}</p>
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          {description} New here? Enter your email and we'll create your account.
+        </p>
       </div>
-
-      <div className="mt-4 grid gap-2">
-        <button
-          type="button"
-          onClick={() => startGoogleLogin(returnTo)}
-          className="btn-primary w-full justify-center gap-2"
-        >
-          <LogIn className="h-4 w-4" /> Continue with Google
-        </button>
-        <Link
-          to={`/register${q}`}
-          className="btn-ghost w-full justify-center gap-2 border border-brand-300 bg-white text-brand-700 hover:bg-brand-50 dark:border-brand-500/40 dark:bg-slate-900 dark:text-brand-300 dark:hover:bg-brand-500/10"
-        >
-          <UserPlus className="h-4 w-4" /> Create a new account
-        </Link>
-      </div>
-
-      <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
-        Already have an account?{' '}
-        <Link to={`/login${q}`} className="font-semibold text-brand-700 hover:underline dark:text-brand-300">
-          Sign in
-        </Link>
-      </p>
     </div>
-  );
-};
+
+    <div className="mt-4 rounded-xl bg-white p-4 shadow-sm ring-1 ring-brand-100 dark:bg-slate-900 dark:ring-slate-800">
+      <EmailOtpForm intent="login" />
+      <OAuthButtons returnTo={returnTo} dividerBg="bg-white dark:bg-slate-900" />
+    </div>
+  </div>
+);

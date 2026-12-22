@@ -246,9 +246,15 @@ export const Footer = ({ variant = 'parking' }: { variant?: 'parking' | 'qr' }) 
             © {new Date().getFullYear()} {BRAND_NAME} Technologies Pvt. Ltd. All rights reserved.
           </p>
           <p className="order-1 flex items-center gap-1.5 sm:order-2">
-            <span>Crafted in Hyderabad</span>
-            <span aria-hidden className="h-1 w-1 rounded-full bg-white/30" />
-            <span>Made with <span className="text-rose-300">♥</span> for commuters</span>
+            <span>Designed &amp; developed by</span>
+            <a
+              href="https://craftxdesignlabs.in"
+              target="_blank"
+              rel="noopener"
+              className="font-semibold text-white/85 underline-offset-2 transition-colors hover:text-white hover:underline"
+            >
+              CraftX Design Labs
+            </a>
           </p>
         </div>
       </div>

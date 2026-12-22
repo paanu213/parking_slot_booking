@@ -36,6 +36,61 @@ const STATUS_CLS: Record<string, string> = {
 };
 export const statusCls = (s: string) => STATUS_CLS[s] ?? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
 
+type StatusTone = 'success' | 'warning' | 'danger' | 'info' | 'primary' | 'neutral';
+const STATUS_TONE: Record<string, StatusTone> = {
+  ACTIVE:           'success',
+  PAUSED:           'warning',
+  TRANSFERRED:      'neutral',
+  DELETED:          'danger',
+  COMPLETED:        'success',
+  BRIDGED:          'primary',
+  DELIVERED:        'success',
+  PICKED_UP:        'primary',
+  OUT_FOR_DELIVERY: 'info',
+  RETURNED:         'warning',
+  CONFIRMED:        'warning',
+  PENDING:          'neutral',
+  CANCELLED:        'danger',
+  PAID:             'success',
+  FAILED:           'danger',
+  REFUNDED:         'info',
+  NO_ANSWER:        'neutral',
+  BUSY:             'neutral',
+  OWNER_REJECTED:   'danger',
+  BLOCKED:          'danger',
+  UNCLAIMED:        'neutral',
+  CLAIMED:          'success',
+  DISABLED:         'danger',
+};
+export const statusTone = (s: string): StatusTone => STATUS_TONE[s] ?? 'neutral';
+
+const STATUS_LABEL: Record<string, string> = {
+  ACTIVE:           'Active',
+  PAUSED:           'Paused',
+  TRANSFERRED:      'Transferred',
+  DELETED:          'Deleted',
+  COMPLETED:        'Completed',
+  BRIDGED:          'Connected',
+  DELIVERED:        'Delivered',
+  PICKED_UP:        'Picked up',
+  OUT_FOR_DELIVERY: 'Out for delivery',
+  RETURNED:         'Returned',
+  CONFIRMED:        'Confirmed',
+  PENDING:          'Awaiting payment',
+  CANCELLED:        'Cancelled',
+  PAID:             'Paid',
+  FAILED:           'Failed',
+  REFUNDED:         'Refunded',
+  NO_ANSWER:        'No answer',
+  BUSY:             'Busy',
+  OWNER_REJECTED:   'Rejected by owner',
+  BLOCKED:          'Blocked',
+  UNCLAIMED:        'Unclaimed',
+  CLAIMED:          'Claimed',
+  DISABLED:         'Disabled',
+};
+export const statusLabel = (s: string) => STATUS_LABEL[s] ?? s;
+
 export const fmtDateTime = (d: string) =>
   new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 

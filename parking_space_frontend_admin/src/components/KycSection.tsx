@@ -23,13 +23,15 @@ type KycStatus = {
 const computeKycStatus = (vendor: any): KycStatus & {
   hasDoc: boolean; hasNumber: boolean; verified: boolean;
 } => {
-  const hasDoc    = Boolean(vendor.aadharDocUrl);
-  const hasNumber = Boolean((vendor.aadharNumber ?? '').trim());
-  const verified  = Boolean(vendor.aadharVerifiedAt);
+  const kyc       = vendor.kyc ?? null;
+  const hasDoc    = Boolean(kyc?.aadharDocUrl);
+  const hasNumber = Boolean((kyc?.aadharNumber ?? '').trim());
+  const verified  = kyc?.status === 'VERIFIED';
   const status: KycStatus =
-    verified && hasNumber ? { tone: 'success', label: 'KYC Verified',         caption: `Verified on ${fmtDate(vendor.aadharVerifiedAt)}` } :
+    verified && hasNumber ? { tone: 'success', label: 'KYC Verified',         caption: `Verified on ${fmtDate(kyc?.verifiedAt)}` } :
     hasDoc && hasNumber   ? { tone: 'warning', label: 'Awaiting Verification', caption: 'Document uploaded, waiting for admin approval' } :
     hasDoc || hasNumber   ? { tone: 'warning', label: 'Partially Submitted',   caption: hasDoc ? 'Document uploaded, Aadhar number missing' : 'Aadhar number captured, document missing' } :
+    kyc?.status === 'REJECTED' ? { tone: 'danger',  label: 'KYC Rejected',    caption: kyc?.rejectionNote ?? 'Document was rejected by admin' } :
                             { tone: 'neutral', label: 'Not Submitted',         caption: 'No Aadhar number or document on file yet' };
   return { ...status, hasDoc, hasNumber, verified };
 };
@@ -85,7 +87,7 @@ export const KycSection = ({
             <Typography variant="body2" fontWeight={500}
               sx={{ fontFamily: hasNumber ? 'monospace' : undefined, color: hasNumber ? 'text.primary' : 'text.disabled' }}
             >
-              {hasNumber ? vendor.aadharNumber : 'Not provided'}
+              {hasNumber ? vendor.kyc?.aadharNumber : 'Not provided'}
             </Typography>
           </Box>
         </Stack>
@@ -98,7 +100,7 @@ export const KycSection = ({
               Aadhar Document
             </Typography>
             {hasDoc ? (
-              <Box component="a" href={vendor.aadharDocUrl} target="_blank" rel="noreferrer"
+              <Box component="a" href={vendor.kyc?.aadharDocUrl} target="_blank" rel="noreferrer"
                 sx={{
                   display: 'inline-flex', alignItems: 'center', gap: 0.5,
                   color: 'primary.main', textDecoration: 'none', fontWeight: 600, fontSize: '0.875rem',
@@ -189,11 +191,11 @@ const KycEditModal = ({
 }) => {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [numDraft, setNumDraft] = useState<string>(vendor.aadharNumber ?? '');
+  const [numDraft, setNumDraft] = useState<string>(vendor.kyc?.aadharNumber ?? '');
   const [pickedFile, setPickedFile] = useState<File | null>(null);
   const [err, setErr] = useState('');
 
-  const existingNum = (vendor.aadharNumber ?? '').trim();
+  const existingNum = (vendor.kyc?.aadharNumber ?? '').trim();
   const numDirty    = numDraft.trim() !== existingNum;
   const anyDirty    = numDirty || !!pickedFile;
 
@@ -216,7 +218,7 @@ const KycEditModal = ({
     onError: (e: any) => setErr(e?.response?.data?.error?.message ?? 'Could not save. Please try again.'),
   });
 
-  const hasDoc = Boolean(vendor.aadharDocUrl);
+  const hasDoc = Boolean(vendor.kyc?.aadharDocUrl);
 
   return (
     <Modal
@@ -264,7 +266,7 @@ const KycEditModal = ({
                 </DsButton>
               </Stack>
             ) : hasDoc ? (
-              <Box component="a" href={vendor.aadharDocUrl} target="_blank" rel="noreferrer"
+              <Box component="a" href={vendor.kyc?.aadharDocUrl} target="_blank" rel="noreferrer"
                 sx={{
                   display: 'inline-flex', alignItems: 'center', gap: 0.5,
                   color: 'primary.main', textDecoration: 'none', fontWeight: 600, fontSize: '0.875rem',

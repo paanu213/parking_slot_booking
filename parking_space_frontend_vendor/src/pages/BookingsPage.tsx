@@ -10,7 +10,7 @@ import {
   PageHeader, Card as DsCard, Button as DsButton,
   StatCard, StatusChip, DataTable, type ColumnDef,
   Modal, SidePanel, FormRow, TextField, Select,
-  Stack, Box, Typography, Grid, Divider,
+  Stack, Box, Typography, Grid, Divider, Tabs, Tab,
 } from '@ps/ui/mui';
 import { DesignSystemProvider } from '@/lib/ds';
 import { KebabMenu, MenuItem } from '@/components/KebabMenu';
@@ -736,6 +736,8 @@ const BookingsPageBody = () => {
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [editTarget, setEditTarget] = useState<Booking | null>(null);
   const [planFilter, setPlanFilter] = useState<'ALL' | 'HOURLY' | 'MONTHLY'>('ALL');
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(15);
   const [commPeriod, setCommPeriod] = useState<CommissionPeriod>('month');
   const [commFrom, setCommFrom] = useState('');
   const [commTo, setCommTo] = useState('');
@@ -808,6 +810,7 @@ const BookingsPageBody = () => {
     (planFilter === 'MONTHLY' && b.bookingType === 'MONTHLY') ||
     (planFilter === 'HOURLY' && b.bookingType !== 'MONTHLY'),
   );
+  const pagedBookings = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
   const monthlyCount = bookings.filter((b) => b.bookingType === 'MONTHLY').length;
   const hourlyCount = bookings.length - monthlyCount;
@@ -979,24 +982,24 @@ const BookingsPageBody = () => {
         />
 
         {!isLoading && bookings.length > 0 && (
-          <Grid container spacing={2} sx={{ mb: 2.5 }} alignItems="stretch">
-            <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+          <Grid container spacing={2} sx={{ mb: 2.5 }}>
+            <Grid item xs={12} sm={6} lg={3}>
               <StatCard label="Total Bookings" value={bookings.length}
                 caption={`${hourlyCount} hourly · ${monthlyCount} monthly`}
                 icon={<CalendarCheck size={16} />} iconTone="primary" />
             </Grid>
-            <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+            <Grid item xs={12} sm={6} lg={3}>
               <StatCard label="Active Monthly Passes" value={activeMonthly}
                 caption={`${monthlyCount} total monthly`}
                 icon={<CalendarRange size={16} />} iconTone="secondary" />
             </Grid>
-            <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+            <Grid item xs={12} sm={6} lg={3}>
               <StatCard label="Total Revenue" value={formatINR(totalRevenue)}
                 caption="Confirmed + completed"
                 icon={<Box component="span" sx={{ fontSize: 14, fontWeight: 700 }}>₹</Box>}
                 iconTone="secondary" />
             </Grid>
-            <Grid item xs={12} sm={6} lg={3} sx={{ display: 'flex' }}>
+            <Grid item xs={12} sm={6} lg={3}>
               <StatCard label="Monthly Pass Revenue" value={formatINR(monthlyRevenue)}
                 caption={`${((totalRevenue ? monthlyRevenue / totalRevenue : 0) * 100).toFixed(0)}% of revenue`}
                 icon={<Box component="span" sx={{ fontSize: 14, fontWeight: 700 }}>₹</Box>}
@@ -1032,7 +1035,7 @@ const BookingsPageBody = () => {
                     <Typography variant="caption" color="text.disabled">From</Typography>
                     <TextField size="small" type="date" value={commFrom}
                       onChange={(e) => setCommFrom(e.target.value)} sx={{ width: 160 }} />
-                    <Typography variant="caption" color="text.disabled">â†’</Typography>
+                    <Typography variant="caption" color="text.disabled">→</Typography>
                     <TextField size="small" type="date" value={commTo}
                       onChange={(e) => setCommTo(e.target.value)} sx={{ width: 160 }} />
                   </Stack>
@@ -1040,18 +1043,18 @@ const BookingsPageBody = () => {
               </Stack>
             </Stack>
 
-            <Grid container spacing={2} alignItems="stretch">
-              <Grid item xs={12} sm={4} sx={{ display: 'flex' }}>
+            <Grid container spacing={2}>
+              <Grid item xs={12} sm={4}>
                 <StatCard label="Total Commission"
                   value={formatINR(commissionData.totalCommission ?? 0)}
                   icon={<Percent size={14} />} iconTone="warning" />
               </Grid>
-              <Grid item xs={12} sm={4} sx={{ display: 'flex' }}>
+              <Grid item xs={12} sm={4}>
                 <StatCard label="Paid"
                   value={formatINR(commissionData.paidCommission ?? 0)}
                   icon={<CheckCircle2 size={14} />} iconTone="secondary" />
               </Grid>
-              <Grid item xs={12} sm={4} sx={{ display: 'flex' }}>
+              <Grid item xs={12} sm={4}>
                 <StatCard label="Pending"
                   value={formatINR(commissionData.pendingCommission ?? 0)}
                   icon={<Clock size={14} />} iconTone="error" />
@@ -1087,38 +1090,30 @@ const BookingsPageBody = () => {
         )}
 
         {!isLoading && bookings.length > 0 && (
-          <Stack direction="row" spacing={0.5} sx={{
-            width: 'fit-content', mb: 2.5, p: 0.5, borderRadius: 1.5,
-            border: 1, borderColor: 'divider', bgcolor: 'action.hover',
-          }}>
-            {(['ALL', 'HOURLY', 'MONTHLY'] as const).map((p) => {
-              const active = planFilter === p;
-              return (
-                <Box key={p} component="button" onClick={() => setPlanFilter(p)}
-                  sx={{
-                    display: 'flex', alignItems: 'center', gap: 0.75,
-                    px: 1.5, py: 0.75, borderRadius: 1, border: 'none',
-                    fontSize: '0.75rem', fontWeight: 500,
-                    bgcolor: active ? 'background.paper' : 'transparent',
-                    boxShadow: active ? 1 : 0,
-                    color: active ? 'text.primary' : 'text.secondary',
-                    cursor: 'pointer',
-                  }}>
-                  {p === 'HOURLY' && <Clock size={12} />}
-                  {p === 'MONTHLY' && <CalendarRange size={12} />}
-                  {p === 'ALL' ? 'All Plans' : p.charAt(0) + p.slice(1).toLowerCase()}
-                </Box>
-              );
-            })}
-          </Stack>
+          <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', mb: 2.5 }}>
+            <Tabs
+              value={planFilter}
+              onChange={(_, v) => { setPlanFilter(v as 'ALL' | 'HOURLY' | 'MONTHLY'); setPage(0); }}
+              variant="scrollable" scrollButtons="auto"
+            >
+              <Tab value="ALL" label={<Stack direction="row" alignItems="center" spacing={0.75}><CalendarCheck size={15} /><span>All Plans</span></Stack>} />
+              <Tab value="HOURLY" label={<Stack direction="row" alignItems="center" spacing={0.75}><Clock size={15} /><span>Hourly</span></Stack>} />
+              <Tab value="MONTHLY" label={<Stack direction="row" alignItems="center" spacing={0.75}><CalendarRange size={15} /><span>Monthly</span></Stack>} />
+            </Tabs>
+          </Box>
         )}
 
         <DsCard disableContentPadding>
           <DataTable
-            rows={filtered}
+            rows={pagedBookings}
             rowKey={(b) => b.id}
             columns={columns}
             loading={isLoading}
+            pagination={{
+              page, pageSize, total: filtered.length,
+              onPageChange: setPage,
+              onPageSizeChange: (s) => { setPageSize(s); setPage(0); },
+            }}
             emptyText={
               bookings.length === 0 ? (
                 <Stack alignItems="center" spacing={1.5} sx={{ py: 6 }}>

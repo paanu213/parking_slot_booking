@@ -1,22 +1,20 @@
 import { Fragment, useState } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { usePage, type PageInfo } from '@/components/Pagination';
-import { CheckCircle2, ClipboardList, Plus, X } from 'lucide-react';
+import { CheckCircle2, LayoutList, CircleCheck, CircleX, Undo2, Plus, X } from 'lucide-react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   DesignSystemProvider, ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton, StatusChip,
-  Stack, Box, Typography, Tabs, Tab, IconButton,
+  Stack, Box, Typography, Tabs, Tab, IconButton, TablePagination,
+  TextField, Select,
 } from '@ps/ui/mui';
-import {
-  Table, TableBody, TableCell, TableHead, TableRow, TablePagination,
-} from '@mui/material';
-import { OrderSourceBadge, OrderTypeSelect, OrderPhones, paymentLabel } from '@/components/OrderStickerQr';
+import { Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { OrderSourceBadge, OrderPhones, ORDER_TYPES } from '@/components/OrderStickerQr';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/cn';
-import { QrFilterBar, EMPTY_QR_FILTERS, VehicleTypeBadge, EmergencyBlock, qrFilterParams, useDebounced, type QrFilters, type EmergencyInfo } from '@/components/QrFilters';
+import { EMPTY_QR_FILTERS, VehicleTypeBadge, EmergencyBlock, qrFilterParams, useDebounced, useQrLocationOptions, hasActiveQrFilters, type QrFilters, type EmergencyInfo } from '@/components/QrFilters';
 import { QrVehicleEditDrawer } from '@/components/QrVehicleEditDrawer';
-import { statusCls, fmtDateTime, ORDER_STATUS_LABEL, type QrOrderStatus } from '@/lib/qrCallingFormat';
+import { statusTone, statusLabel, fmtDateTime, ORDER_STATUS_LABEL, type QrOrderStatus } from '@/lib/qrCallingFormat';
 
 interface RegistrationRow {
   id: string; status: QrOrderStatus;
@@ -49,9 +47,10 @@ const RegistrationsPageBody = () => {
   const [editingVehicle, setEditingVehicle] = useState<string | null>(null);
   const qc = useQueryClient();
   const dq = useDebounced(filters.q);
+  const { locations, states, cities } = useQrLocationOptions(filters.state);
 
-  const [page, setPage] = usePage([tab, orderType, dq, filters.vehicleType, filters.state, filters.city]);
   const [pageSize, setPageSize] = useState(15);
+  const [page, setPage] = usePage([tab, orderType, dq, filters.vehicleType, filters.state, filters.city, pageSize]);
   const { data, isLoading } = useQuery<{ items: RegistrationRow[] } & PageInfo>({
     queryKey: ['admin-qr-registrations', tab, orderType, dq, filters.vehicleType, filters.state, filters.city, page, pageSize],
     queryFn: async () => (await api.get('/admin/qr/orders', {
@@ -68,29 +67,15 @@ const RegistrationsPageBody = () => {
 
   return (
     <Box sx={{ p: 3 }}>
-      <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-        <Box sx={{
-          width: 40, height: 40, borderRadius: 1.5, display: 'flex',
-          alignItems: 'center', justifyContent: 'center',
-          bgcolor: 'action.hover', color: 'text.secondary',
-        }}>
-          <ClipboardList size={18} />
-        </Box>
-        <PageHeader
-          title="Registrations"
-          subtitle="Every sticker request: paid, awaiting payment, or failed."
-          actions={
-            <DsButton
-              component={RouterLink}
-              to="/sticker-orders/new"
-              startIcon={<Plus size={14} />}
-              size="small"
-            >
-              New order
-            </DsButton>
-          }
-        />
-      </Stack>
+      <PageHeader
+        title="Registrations"
+        subtitle="Every sticker request: paid, awaiting payment, or failed."
+        actions={
+          <DsButton component={RouterLink} to="/sticker-orders/new" startIcon={<Plus size={14} />} size="small">
+            New order
+          </DsButton>
+        }
+      />
 
       {createdOrderId && (
         <Stack
@@ -111,22 +96,57 @@ const RegistrationsPageBody = () => {
         </Stack>
       )}
 
-      {/* Payment-status filter tabs */}
-      <Tabs
-        value={tab}
-        onChange={(_, v) => setTab(v)}
-        sx={{ mb: 2, minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none' } }}
-      >
-        <Tab value="ALL"      label="All" />
-        <Tab value="PAID"     label="Successful" />
-        <Tab value="FAILED"   label="Failed" />
-        <Tab value="REFUNDED" label="Refunded" />
-      </Tabs>
+      <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', mb: 2.5 }}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v as FilterTab)} variant="scrollable" scrollButtons="auto">
+          <Tab value="ALL" label={<Stack direction="row" alignItems="center" spacing={0.75}><LayoutList size={15} /><span>All</span></Stack>} />
+          <Tab value="PAID" label={<Stack direction="row" alignItems="center" spacing={0.75}><CircleCheck size={15} /><span>Successful</span></Stack>} />
+          <Tab value="FAILED" label={<Stack direction="row" alignItems="center" spacing={0.75}><CircleX size={15} /><span>Failed</span></Stack>} />
+          <Tab value="REFUNDED" label={<Stack direction="row" alignItems="center" spacing={0.75}><Undo2 size={15} /><span>Refunded</span></Stack>} />
+        </Tabs>
+      </Box>
 
-      {/* Advanced filters row (legacy inputs for now) */}
-      <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" sx={{ mb: 2.5 }}>
-        <QrFilterBar value={filters} onChange={setFilters} />
-        <OrderTypeSelect value={orderType} onChange={setOrderType} />
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ flexWrap: 'nowrap', overflowX: 'auto', py: 0.5, mb: 1.5 }}>
+        <TextField
+          size="small" value={filters.q}
+          onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+          placeholder="Search name, phone, email, car number, city..."
+          sx={{ flex: '1 1 260px', minWidth: 240 }}
+        />
+        <Select
+          size="small" value={filters.vehicleType ?? ''}
+          onChange={(v) => setFilters({ ...filters, vehicleType: v ? String(v) : null })}
+          options={[{ value: '', label: 'All types' }, { value: 'CAR', label: 'Car' }, { value: 'BIKE', label: 'Bike' }]}
+          sx={{ flex: '0 0 130px' }}
+        />
+        <Select
+          size="small" value={filters.state ?? ''}
+          onChange={(v) => {
+            const state = v ? String(v) : null;
+            const cityStillValid = !state || !filters.city || locations.some((l) => l.state === state && l.city === filters.city);
+            setFilters({ ...filters, state, city: cityStillValid ? filters.city : null });
+          }}
+          options={[{ value: '', label: 'All states' }, ...states.map((x) => ({ value: x, label: x }))]}
+          sx={{ flex: '0 0 190px' }}
+        />
+        <Select
+          size="small" value={filters.city ?? ''}
+          onChange={(v) => setFilters({ ...filters, city: v ? String(v) : null })}
+          options={[{ value: '', label: 'All cities' }, ...cities.map((c) => ({ value: c, label: c }))]}
+          sx={{ flex: '0 0 170px' }}
+        />
+        <Select
+          size="small" value={orderType}
+          onChange={(v) => setOrderType(String(v))}
+          options={[{ value: '', label: 'All order types' }, ...ORDER_TYPES.map((t) => ({ value: t.value, label: t.label }))]}
+          sx={{ flex: '0 0 170px' }}
+        />
+        {(hasActiveQrFilters(filters) || orderType) && (
+          <DsButton variant="text" tone="neutral" size="small" sx={{ flexShrink: 0 }}
+            onClick={() => { setFilters(EMPTY_QR_FILTERS); setOrderType(''); }}
+          >
+            Clear
+          </DsButton>
+        )}
       </Stack>
 
       <DsCard disableContentPadding>
@@ -158,7 +178,7 @@ const RegistrationsPageBody = () => {
                         onClick={() => setExpanded(isOpen ? null : o.id)}
                         sx={{ cursor: 'pointer' }}
                       >
-                        <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{o.plate ?? '-'}</TableCell>
+                        <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{o.plate ?? '-'}</TableCell>
                         <TableCell><VehicleTypeBadge type={o.vehicleType} /></TableCell>
                         <TableCell>
                           <Typography variant="body2" fontWeight={600}>{o.ownerName}</Typography>
@@ -179,20 +199,23 @@ const RegistrationsPageBody = () => {
                             : `₹${(o.stickerPricePaise / 100).toFixed(0)} one-time`}
                         </TableCell>
                         <TableCell>
-                          <Box component="span" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(o.paymentStatus))}>
-                            {paymentLabel(o.paymentStatus, o.paymentMode)}
-                          </Box>
+                          <StatusChip
+                            tone={o.paymentStatus === 'PAID' && o.paymentMode === 'COMPLIMENTARY' ? 'primary' : statusTone(o.paymentStatus)}
+                            label={
+                              o.paymentStatus === 'PAID' && o.paymentMode === 'COMPLIMENTARY' ? 'Complimentary'
+                                : o.paymentStatus === 'PAID' && o.paymentMode === 'OFFLINE' ? 'Paid offline'
+                                : statusLabel(o.paymentStatus)
+                            }
+                          />
                           {o.paymentRef && (
                             <Typography variant="caption" color="text.disabled" display="block">{o.paymentRef}</Typography>
                           )}
                         </TableCell>
                         <TableCell>
-                          <Box component="span" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(o.status))}>
-                            {ORDER_STATUS_LABEL[o.status]}
-                          </Box>
+                          <StatusChip tone={statusTone(o.status)} label={ORDER_STATUS_LABEL[o.status]} />
                         </TableCell>
-                        <TableCell sx={{ fontSize: '0.75rem', color: 'text.disabled' }}>
-                          {fmtDateTime(o.createdAt)}
+                        <TableCell>
+                          <Typography variant="caption" color="text.disabled" sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(o.createdAt)}</Typography>
                         </TableCell>
                       </TableRow>
                       {isOpen && (
@@ -250,7 +273,7 @@ const RegistrationsPageBody = () => {
           rowsPerPage={pageSize}
           onRowsPerPageChange={(e) => setPageSize(parseInt(e.target.value, 10))}
           rowsPerPageOptions={[15, 25, 50, 100]}
-          sx={{ borderTop: '1px solid', borderColor: 'divider' }}
+          sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 48, pl: 2 } }}
         />
       </DsCard>
 

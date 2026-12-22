@@ -31,6 +31,7 @@ import {
   updateSpaceSchema,
   createLocationSchema,
   adminSlotSchema,
+  adminBulkSlotSchema,
   updateSlotSchema,
   refundSchema,
   adminEditGuestSchema,
@@ -113,6 +114,7 @@ r.put('/locations/:id/amenities', asSpace, ctrl.setLocationAmenities);
 
 // --- Admin slot management ---
 r.post('/locations/:id/slots', asSpace, validate(adminSlotSchema), ctrl.createSlot);
+r.post('/locations/:id/slots/bulk', asSpace, validate(adminBulkSlotSchema), ctrl.createBulkSlots);
 r.delete('/slots/:id', asSlot, ctrl.deleteSlot);
 
 // --- Locations & slots (any vendor's) ---
@@ -156,6 +158,7 @@ r.get('/settings/commission', ctrl.getCommissionSetting);
 r.patch('/settings/commission', validate(commissionRateSchema), ctrl.updateCommissionSetting);
 r.patch('/bookings/:id/commission', asBooking, validate(commissionStatusSchema), ctrl.setBookingCommissionStatus);
 r.get('/commission/summary', ctrl.commissionSummary);
+r.get('/commission/by-vendor', ctrl.commissionByVendor);
 r.get('/commission/bookings', ctrl.commissionBookings);
 
 // --- QR Calling: registrations, disputes, call log/abuse, spend ---
@@ -209,5 +212,6 @@ r.patch('/qr/stickers/:id/disable', validate(qrStickerDisableSchema), ctrl.setQr
 // --- Audit log — every admin action across the app writes a row here ---
 r.get('/audit-logs', ctrl.listAuditLogs);
 r.get('/audit-logs/entities', ctrl.listAuditLogEntities);
+r.post('/direct-bookings', ctrl.adminCreateDirectBooking);
 
 export default r;

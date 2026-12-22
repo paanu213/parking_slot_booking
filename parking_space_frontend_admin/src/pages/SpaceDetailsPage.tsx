@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -6,14 +6,16 @@ import {
   Percent, CheckCircle2, XCircle, Clock, Pencil, Hash, Navigation, Sparkles,
   User, Phone, Mail, Store, Image as ImageIcon, ExternalLink,
   LayoutGrid, Camera, ListChecks, Receipt, Bike, Car, Truck,
-  ShieldCheck, FileText,
+  ShieldCheck, FileText, Plus,
 } from 'lucide-react';
 import {
   DesignSystemProvider, ToastProvider,
   Card as DsCard, Button as DsButton, StatCard, StatusChip,
   TextField, Select, FormRow, DataTable, type ColumnDef,
+  Modal,
   Stack, Box, Typography, Grid, Skeleton, Tabs, Tab, Avatar,
 } from '@ps/ui/mui';
+import { Dialog, DialogContent, DialogActions } from '@mui/material';
 import { api } from '@/lib/api';
 import { PendingChanges } from '@/components/PendingChanges';
 import { KycSection } from '@/components/KycSection';
@@ -210,6 +212,465 @@ const SlotManageRow = ({ slot, spaceId }: { slot: any; spaceId: string }) => {
   );
 };
 
+const PAYMENT_METHODS = [
+  { value: 'CASH',        label: 'Cash'        },
+  { value: 'UPI',         label: 'UPI'         },
+  { value: 'CARD_DEBIT',  label: 'Debit Card'  },
+  { value: 'CARD_CREDIT', label: 'Credit Card' },
+  { value: 'NETBANKING',  label: 'Net Banking' },
+];
+
+const MONTHLY_PASS_MS = 30 * 24 * 60 * 60 * 1000;
+const DAILY_PASS_MS   = 24 * 60 * 60 * 1000;
+
+const HOURS   = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+
+// Scroll-column shared by hours and minutes
+const TimeCol = ({
+  items, selected, onSelect, disabledBefore,
+}: {
+  items: string[];
+  selected: string;
+  onSelect: (v: string) => void;
+  disabledBefore?: string; // items strictly before this value are disabled
+}) => (
+  <Box sx={{
+    display: 'flex', flexDirection: 'column', alignItems: 'center',
+    overflowY: 'auto', maxHeight: 240, px: 1,
+    '&::-webkit-scrollbar': { width: 4 },
+    '&::-webkit-scrollbar-thumb': { borderRadius: 2, bgcolor: 'divider' },
+  }}>
+    {items.map((item) => {
+      const disabled = !!(disabledBefore && item < disabledBefore);
+      const active   = item === selected;
+      return (
+        <Box
+          key={item}
+          onClick={() => !disabled && onSelect(item)}
+          sx={{
+            width: 56, height: 44, display: 'flex', alignItems: 'center',
+            justifyContent: 'center', borderRadius: 2, mb: 0.5,
+            cursor: disabled ? 'not-allowed' : 'pointer',
+            bgcolor: active ? 'primary.main' : 'transparent',
+            color: disabled ? 'text.disabled' : active ? 'primary.contrastText' : 'text.primary',
+            fontWeight: active ? 700 : 400,
+            fontSize: '1.1rem',
+            transition: 'background 0.15s',
+            '&:hover': { bgcolor: disabled ? 'transparent' : active ? 'primary.dark' : 'action.hover' },
+          }}
+        >
+          {item}
+        </Box>
+      );
+    })}
+  </Box>
+);
+
+// Android-style time picker dialog
+const ClockTimePicker = ({
+  value, onChange, minTime, label,
+}: {
+  value: string;      // "HH:mm" or ""
+  onChange: (v: string) => void;
+  minTime?: string;   // "HH:mm" — values at or before this are disabled
+  label: string;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [hour,   setHour]   = useState(value ? value.slice(0, 2) : '');
+  const [minute, setMinute] = useState(value ? value.slice(3, 5) : '');
+
+  // Parse minTime into minHour / minMinute
+  const minHour   = minTime ? minTime.slice(0, 2) : '';
+  const minMinute = minTime ? minTime.slice(3, 5) : '';
+
+  // Minutes disabled when hour equals the min hour (must pick a later minute)
+  const minuteDisabledBefore = hour && minHour && hour === minHour ? minMinute : undefined;
+
+  const displayValue = value
+    ? (() => {
+        const [h, m] = value.split(':');
+        const hNum = Number(h);
+        return `${hNum === 0 ? 12 : hNum > 12 ? hNum - 12 : hNum}:${m} ${hNum < 12 ? 'AM' : 'PM'}`;
+      })()
+    : '';
+
+  const handleOpen = () => {
+    setHour(value ? value.slice(0, 2) : '');
+    setMinute(value ? value.slice(3, 5) : '');
+    setOpen(true);
+  };
+
+  const handleOk = () => {
+    if (hour && minute) onChange(`${hour}:${minute}`);
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <Box
+        onClick={handleOpen}
+        sx={{
+          display: 'flex', alignItems: 'center', gap: 1,
+          border: '1px solid', borderColor: 'divider', borderRadius: 1,
+          px: 1.5, height: 40, cursor: 'pointer', bgcolor: 'background.paper',
+          '&:hover': { borderColor: 'text.primary' },
+        }}
+      >
+        <Clock size={15} color="var(--mui-palette-text-secondary, #666)" />
+        <Typography variant="body2" color={displayValue ? 'text.primary' : 'text.disabled'} sx={{ flex: 1 }}>
+          {displayValue || `Select ${label}`}
+        </Typography>
+      </Box>
+
+      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="xs">
+        <DialogContent sx={{ pb: 0 }}>
+          <Typography variant="subtitle2" fontWeight={700} gutterBottom>{label}</Typography>
+          <Stack direction="row" alignItems="center" justifyContent="center" spacing={1}>
+            <Box sx={{ textAlign: 'center' }}>
+              <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mb: 0.5 }}>Hour</Typography>
+              <TimeCol
+                items={HOURS}
+                selected={hour}
+                onSelect={(h) => { setHour(h); if (minute && minuteDisabledBefore && minute < (h === minHour ? minMinute : '00')) setMinute(''); }}
+                disabledBefore={minHour || undefined}
+              />
+            </Box>
+            <Typography variant="h4" fontWeight={700} sx={{ pb: 1 }}>:</Typography>
+            <Box sx={{ textAlign: 'center' }}>
+              <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mb: 0.5 }}>Minute</Typography>
+              <TimeCol
+                items={MINUTES}
+                selected={minute}
+                onSelect={setMinute}
+                disabledBefore={minuteDisabledBefore}
+              />
+            </Box>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 2, pb: 2 }}>
+          <DsButton variant="text" tone="neutral" size="small" onClick={() => setOpen(false)}>Cancel</DsButton>
+          <DsButton size="small" disabled={!hour || !minute} onClick={handleOk}>OK</DsButton>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+};
+
+
+const CreateBookingModal = ({
+  slots,
+  bookings,
+  onClose,
+}: {
+  slots: any[];
+  bookings: any[];
+  onClose: () => void;
+}) => {
+  const qc = useQueryClient();
+
+  const activeSlots = useMemo(() => slots.filter((s) => s.status === 'ACTIVE'), [slots]);
+
+  const [slotId,        setSlotId]        = useState(activeSlots[0]?.id ?? '');
+  const [guestName,     setGuestName]     = useState('');
+  const [guestEmail,    setGuestEmail]    = useState('');
+  const [guestPhone,    setGuestPhone]    = useState('');
+  const [vehicleNo,     setVehicleNo]     = useState('');
+  const [vehicleModel,  setVehicleModel]  = useState('');
+  const [bookingType,   setBookingType]   = useState<'HOURLY' | 'DAILY' | 'MONTHLY'>('HOURLY');
+  const [paymentMethod, setPaymentMethod] = useState('CASH');
+  // Split date + time so we can apply native min on each input independently
+  const [startDate,     setStartDate]     = useState('');
+  const [startTime,     setStartTime]     = useState('');
+  const [endDate,       setEndDate]       = useState('');
+  const [endTime,       setEndTime]       = useState('');
+  const [totalAmount,   setTotalAmount]   = useState('');
+  const [err,           setErr]           = useState('');
+
+  // Combined ISO strings used everywhere downstream
+  const startAt = startDate && startTime ? `${startDate}T${startTime}` : '';
+  const endAt   = endDate   && endTime   ? `${endDate}T${endTime}`     : '';
+
+  // For the end time input: when same day as start, times before startTime are disabled
+  // End time is only restricted when end date = start date
+  const sameDay    = endDate === startDate && !!startDate;
+  const endTimeMin = sameDay && startTime ? startTime : '';
+
+  // End time is invalid when: same day and end time <= start time
+  const endTimeInvalid = sameDay && !!endTime && endTime <= startTime;
+
+  // If start changes and now makes the current end invalid, clear end time
+  useMemo(() => {
+    if (startAt && endAt && endAt <= startAt) { setEndTime(''); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startAt]);
+
+  // Compute which active slots are already booked for the chosen window
+  const bookedSlotIds = useMemo<Set<string>>(() => {
+    if (!startAt) return new Set();
+    const start = new Date(startAt).getTime();
+    let end: number;
+    if (bookingType === 'MONTHLY') end = start + MONTHLY_PASS_MS;
+    else if (bookingType === 'DAILY') end = start + DAILY_PASS_MS;
+    else end = endAt ? new Date(endAt).getTime() : 0;
+    if (!end || end <= start) return new Set();
+
+    const occupied = new Set<string>();
+    for (const b of bookings) {
+      if (b.status !== 'CONFIRMED' && b.status !== 'PENDING_PAYMENT') continue;
+      const bStart = new Date(b.startAt).getTime();
+      const bEnd   = new Date(b.endAt).getTime();
+      if (bStart < end && bEnd > start) occupied.add(b.slotId);
+    }
+    return occupied;
+  }, [startAt, endAt, bookingType, bookings]);
+
+  const selectedSlot = activeSlots.find((s) => s.id === slotId);
+  const selectedSlotBooked = bookedSlotIds.has(slotId);
+
+  const create = useMutation({
+    mutationFn: () => api.post('/admin/direct-bookings', {
+      slotId,
+      guestName:          guestName.trim(),
+      guestEmail:         guestEmail.trim(),
+      guestPhone:         guestPhone.trim() || undefined,
+      guestVehicleNumber: vehicleNo.trim()  || undefined,
+      guestVehicleModel:  vehicleModel.trim() || undefined,
+      bookingType,
+      paymentMethod,
+      startAt,
+      endAt:       bookingType === 'HOURLY' ? endAt : undefined,
+      totalAmount: totalAmount.trim() !== '' ? Number(totalAmount) : undefined,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['space-details'] });
+      qc.invalidateQueries({ queryKey: ['admin-bookings'] });
+      qc.invalidateQueries({ queryKey: ['vendor-bookings'] });
+      onClose();
+    },
+    onError: (e: any) => setErr(e?.response?.data?.error?.message ?? e?.response?.data?.message ?? 'Failed to create booking'),
+  });
+
+  const canSubmit =
+    slotId && !selectedSlotBooked &&
+    guestName.trim().length >= 2 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail) &&
+    startDate && startTime &&
+    !endTimeInvalid &&
+    (bookingType !== 'HOURLY' || (endDate && endTime && endAt > startAt));
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      maxWidth="sm"
+      title="Create Booking"
+      subtitle="Direct / walk-in booking — immediately confirmed"
+      footer={
+        <>
+          <DsButton variant="text" tone="neutral" onClick={onClose}>Cancel</DsButton>
+          <DsButton
+            startIcon={<Plus size={14} />}
+            loading={create.isPending}
+            disabled={!canSubmit}
+            onClick={() => { setErr(''); create.mutate(); }}
+          >
+            Create Booking
+          </DsButton>
+        </>
+      }
+    >
+      <Stack spacing={2}>
+        {/* Slot selector */}
+        <FormRow label="Slot" required>
+          <Select
+            fullWidth size="small"
+            value={slotId}
+            onChange={(v) => setSlotId(String(v))}
+            options={activeSlots.map((s) => {
+              const vtLabel = s.vehicleType === 'TWO_WHEELER' ? '2-Wheeler' : s.vehicleType === 'FOUR_WHEELER' ? '4-Wheeler' : 'Heavy';
+              const prices = [
+                `₹${Number(s.hourlyPrice).toLocaleString('en-IN')}/hr`,
+                s.dailyPrice && Number(s.dailyPrice) > 0 ? `₹${Number(s.dailyPrice).toLocaleString('en-IN')}/day` : null,
+                s.monthlyPrice && Number(s.monthlyPrice) > 0 ? `₹${Number(s.monthlyPrice).toLocaleString('en-IN')}/mo` : null,
+              ].filter(Boolean).join(' · ');
+              return { value: s.id, label: `${s.code} · ${vtLabel} · ${prices}` };
+            })}
+          />
+          {activeSlots.length === 0 && (
+            <Typography variant="caption" color="error.main">No active slots on this space.</Typography>
+          )}
+        </FormRow>
+
+        {/* Booking type */}
+        <FormRow label="Booking Type" required>
+          <Stack direction="row" spacing={0.75}>
+            {(['HOURLY', 'DAILY', 'MONTHLY'] as const).map((bt) => {
+              const hasPrice =
+                bt === 'HOURLY'   ? true :
+                bt === 'DAILY'    ? (selectedSlot && Number(selectedSlot.dailyPrice)   > 0) :
+                                    (selectedSlot && Number(selectedSlot.monthlyPrice) > 0);
+              return (
+                <DsButton
+                  key={bt}
+                  size="small"
+                  variant={bookingType === bt ? 'solid' : 'outline'}
+                  tone={bookingType === bt ? 'primary' : 'neutral'}
+                  disabled={!hasPrice}
+                  onClick={() => { setBookingType(bt); setEndDate(''); setEndTime(''); }}
+                >
+                  {bt === 'HOURLY' ? 'Hourly' : bt === 'DAILY' ? 'Daily' : 'Monthly'}
+                </DsButton>
+              );
+            })}
+          </Stack>
+          {bookingType === 'DAILY' && selectedSlot && Number(selectedSlot.dailyPrice) <= 0 && (
+            <Typography variant="caption" color="error.main">This slot has no daily price set.</Typography>
+          )}
+          {bookingType === 'MONTHLY' && selectedSlot && Number(selectedSlot.monthlyPrice) <= 0 && (
+            <Typography variant="caption" color="error.main">This slot has no monthly price set.</Typography>
+          )}
+        </FormRow>
+
+        {/* Time window */}
+        <Grid container spacing={1.5}>
+          {/* Start date */}
+          <Grid item xs={6} sm={bookingType === 'HOURLY' ? 3 : 6}>
+            <FormRow label="Start Date" required>
+              <TextField
+                fullWidth size="small" type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+              />
+            </FormRow>
+          </Grid>
+          {/* Start time — clock picker */}
+          <Grid item xs={6} sm={bookingType === 'HOURLY' ? 3 : 6}>
+            <FormRow label="Start Time" required>
+              <ClockTimePicker value={startTime} onChange={setStartTime} label="Start Time" />
+            </FormRow>
+          </Grid>
+          {bookingType === 'HOURLY' && (<>
+            {/* End date — min=startDate disables earlier dates in the native picker */}
+            <Grid item xs={6} sm={3}>
+              <FormRow label="End Date" required>
+                <TextField
+                  fullWidth size="small" type="date"
+                  value={endDate}
+                  inputProps={{ min: startDate || undefined }}
+                  onChange={(e) => {
+                    const d = e.target.value;
+                    setEndDate(d);
+                    // If user picks end date same as start day but already has an
+                    // earlier end time selected, clear the time so they re-pick
+                    if (d === startDate && endTime && endTime <= startTime) setEndTime('');
+                  }}
+                  InputLabelProps={{ shrink: true }}
+                />
+              </FormRow>
+            </Grid>
+            {/* End time — clock picker; minTime enforced when same day */}
+            <Grid item xs={6} sm={3}>
+              <FormRow label="End Time" required>
+                <ClockTimePicker
+                  value={endTime}
+                  onChange={setEndTime}
+                  minTime={endTimeMin}
+                  label="End Time"
+                />
+              </FormRow>
+            </Grid>
+          </>)}
+        </Grid>
+        {endTimeInvalid && (
+          <Typography variant="caption" color="error.main">
+            End time must be after start time ({startTime}) on the same day.
+          </Typography>
+        )}
+        {/* Conflict warning — shown near the time inputs, not the slot selector */}
+        {selectedSlotBooked && startAt && (
+          <Typography variant="caption" color="error.main">
+            The selected slot is already booked for this time window. Choose a different slot or time.
+          </Typography>
+        )}
+
+        {/* Customer details */}
+        <Grid container spacing={1.5}>
+          <Grid item xs={12} sm={6}>
+            <FormRow label="Customer Name" required>
+              <TextField fullWidth size="small" placeholder="Full name" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <FormRow label="Email" required>
+              <TextField fullWidth size="small" type="email" placeholder="customer@email.com" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <FormRow label="Phone">
+              <TextField fullWidth size="small" placeholder="+91 98765 43210" value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <FormRow label="Vehicle Number">
+              <TextField fullWidth size="small" placeholder="KA 01 AB 1234" value={vehicleNo} onChange={(e) => setVehicleNo(e.target.value.toUpperCase())} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <FormRow label="Vehicle Model">
+              <TextField fullWidth size="small" placeholder="e.g. Honda City" value={vehicleModel} onChange={(e) => setVehicleModel(e.target.value)} />
+            </FormRow>
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <FormRow label="Payment Method">
+              <Select
+                fullWidth size="small"
+                value={paymentMethod}
+                onChange={(v) => setPaymentMethod(String(v))}
+                options={PAYMENT_METHODS}
+              />
+            </FormRow>
+          </Grid>
+        </Grid>
+
+        {/* Optional amount override */}
+        <FormRow label="Amount ₹ (override — leave blank to auto-calculate)">
+          <TextField
+            fullWidth size="small" type="number"
+            inputProps={{ min: 0 }}
+            placeholder={selectedSlot
+              ? bookingType === 'MONTHLY'
+                ? `Auto: ₹${Number(selectedSlot.monthlyPrice ?? 0).toLocaleString('en-IN')}/month`
+                : bookingType === 'DAILY'
+                  ? `Auto: ₹${Number(selectedSlot.dailyPrice ?? 0).toLocaleString('en-IN')}/day`
+                  : `Auto-calculated from ₹${Number(selectedSlot.hourlyPrice).toLocaleString('en-IN')}/hr`
+              : ''}
+            value={totalAmount}
+            onChange={(e) => setTotalAmount(e.target.value)}
+          />
+        </FormRow>
+
+        {selectedSlot && (
+          <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider' }}>
+            <Typography variant="caption" color="text.secondary">
+              <strong>{selectedSlot.code}</strong> · ₹{Number(selectedSlot.hourlyPrice).toLocaleString('en-IN')}/hr
+              {selectedSlot.dailyPrice && Number(selectedSlot.dailyPrice) > 0 && ` · ₹${Number(selectedSlot.dailyPrice).toLocaleString('en-IN')}/day`}
+              {selectedSlot.monthlyPrice && Number(selectedSlot.monthlyPrice) > 0 && ` · ₹${Number(selectedSlot.monthlyPrice).toLocaleString('en-IN')}/mo`}
+            </Typography>
+          </Box>
+        )}
+
+        {err && <Typography variant="caption" color="error.main">{err}</Typography>}
+
+        <Typography variant="caption" color="text.disabled">
+          The booking is confirmed immediately. If the email matches an existing customer account, it will appear in their bookings. Otherwise it will be claimed when they register.
+        </Typography>
+      </Stack>
+    </Modal>
+  );
+};
+
 const SpaceDetailsPageBody = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -218,6 +679,7 @@ const SpaceDetailsPageBody = () => {
   const [rejecting, setRejecting] = useState(false);
   const [rejectNote, setRejectNote] = useState('');
   const [tab, setTab] = useState<TabKey>('overview');
+  const [showCreateBooking, setShowCreateBooking] = useState(false);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['space-details', id],
@@ -852,14 +1314,31 @@ const SpaceDetailsPageBody = () => {
       <DsCard
         disableContentPadding
         title={
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <Receipt size={16} color="var(--mui-palette-primary-main, #6366f1)" />
-            <Typography variant="subtitle2" fontWeight={700}>
-              Booking History <Typography component="span" color="text.disabled">({bookings.length} most recent)</Typography>
-            </Typography>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: '100%' }}>
+            <Stack direction="row" alignItems="center" spacing={1}>
+              <Receipt size={16} color="var(--mui-palette-primary-main, #6366f1)" />
+              <Typography variant="subtitle2" fontWeight={700}>
+                Booking History <Typography component="span" color="text.disabled">({bookings.length} most recent)</Typography>
+              </Typography>
+            </Stack>
+            <DsButton
+              size="small"
+              startIcon={<Plus size={14} />}
+              onClick={() => setShowCreateBooking(true)}
+              disabled={slots.filter((sl: any) => sl.status === 'ACTIVE').length === 0}
+            >
+              Create Booking
+            </DsButton>
           </Stack>
         }
       >
+        {showCreateBooking && (
+          <CreateBookingModal
+            slots={slots}
+            bookings={bookings}
+            onClose={() => setShowCreateBooking(false)}
+          />
+        )}
         {bookings.length === 0 ? (
           <Box sx={{ p: 3, textAlign: 'center' }}>
             <Typography variant="caption" color="text.disabled">No bookings on this space yet.</Typography>

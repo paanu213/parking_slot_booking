@@ -38,6 +38,7 @@ interface CallStatusResult {
   answeredAt: string | null;
   endedAt: string | null;
   durationSec: number | null;
+  hangupCause?: string | null;
 }
 
 const TERMINAL_CALL_STATUSES = new Set<CallStatus>([
@@ -45,18 +46,55 @@ const TERMINAL_CALL_STATUSES = new Set<CallStatus>([
 ]);
 
 const CALL_STATUS_LABEL: Record<CallStatus, string> = {
-  INITIATED:       'Connecting…',
-  RINGING_CALLER:  'Calling your number…',
-  CALLER_ANSWERED: 'Connecting you to the owner…',
-  RINGING_OWNER:   'Ringing the owner…',
-  BRIDGED:         'Connected, stay on the line',
+  INITIATED:       'Calling your phone now',
+  RINGING_CALLER:  'Calling your phone now',
+  CALLER_ANSWERED: 'Connecting you to the owner',
+  RINGING_OWNER:   'Ringing the owner',
+  BRIDGED:         'Connected to the owner',
   COMPLETED:       'Call ended',
-  NO_ANSWER:       "Owner didn't answer",
-  BUSY:            "Owner's line is busy",
-  OWNER_REJECTED:  'Owner declined the call',
-  FAILED:          'Call failed, please try again',
+  NO_ANSWER:       "The owner didn't answer",
+  BUSY:            "The owner's line is busy",
+  OWNER_REJECTED:  'The owner declined the call',
+  FAILED:          "The call couldn't be connected",
   BLOCKED:         'Unable to place this call',
   CANCELLED:       'Call cancelled',
+};
+
+/** Second line under the status: what is happening, or what to do next. */
+const callHint = (status: CallStatus | undefined, hangupCause?: string | null): string => {
+  switch (hangupCause) {
+    case 'CALLER_NO_ANSWER': return "You didn't pick up our call. We ring your phone first, then connect you to the owner.";
+    case 'CALLER_BUSY':      return 'Your line was busy. Free it up and try again.';
+    case 'CALLER_CANCELLED':
+    case 'CALLER_FAILED':    return "We couldn't reach your number. Check it and try again.";
+    case 'CALLER_HUNG_UP':   return 'You hung up before the owner answered.';
+  }
+  switch (status) {
+    case undefined:
+    case 'INITIATED':
+    case 'RINGING_CALLER':  return 'Answer the incoming call on your phone. Your number stays hidden from the owner.';
+    case 'CALLER_ANSWERED':
+    case 'RINGING_OWNER':   return 'Stay on the line while we ring the owner.';
+    case 'BRIDGED':         return 'You are now talking to the owner.';
+    case 'NO_ANSWER':
+    case 'BUSY':
+    case 'OWNER_REJECTED':  return 'You can try again in a few minutes.';
+    case 'FAILED':          return 'Please try again.';
+    default:                return '';
+  }
+};
+
+const fmtDuration = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+/** Live mm:ss since `since`, ticking every second. */
+const useElapsed = (since: string | null | undefined, running: boolean) => {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!since || !running) return;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [since, running]);
+  return since ? Math.max(0, Math.floor((Date.now() - new Date(since).getTime()) / 1000)) : 0;
 };
 
 interface EmergencyCard {
@@ -778,6 +816,7 @@ const CallPanel = ({ permit }: { permit: string }) => {
   const [step, setStep] = useState<'idle' | 'enter-number'>('idle');
   const [callerNumber, setCallerNumber] = useState('');
   const [callSessionId, setCallSessionId] = useState<string | null>(null);
+  const [startedAt, setStartedAt] = useState(0);
   // Fresh key per attempt (rotated after a failed placement) — double-taps still reuse one key.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
@@ -786,7 +825,7 @@ const CallPanel = ({ permit }: { permit: string }) => {
       const res = await api.post<{ callSessionId: string }>('/c/call', { permit, callerNumber, idempotencyKey });
       return res.data;
     },
-    onSuccess: (data) => setCallSessionId(data.callSessionId),
+    onSuccess: (data) => { setCallSessionId(data.callSessionId); setStartedAt(Date.now()); },
     onError: () => setIdempotencyKey(crypto.randomUUID()),
   });
 
@@ -796,51 +835,77 @@ const CallPanel = ({ permit }: { permit: string }) => {
     enabled: !!callSessionId,
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      return status && TERMINAL_CALL_STATUSES.has(status) ? false : 1500;
+      if (status && TERMINAL_CALL_STATUSES.has(status)) return false;
+      // Fast while ringing; ease off once a call is long-running.
+      return Date.now() - startedAt < 3 * 60_000 ? 1500 : 5000;
     },
+    refetchIntervalInBackground: true,
   });
+
+  const status = statusQuery.data?.status;
+  const isConnected = status === 'BRIDGED';
+  const elapsed = useElapsed(statusQuery.data?.answeredAt, isConnected);
 
   const initiateErrorMessage = (initiate.error as any)?.message ?? 'Could not place the call. Please try again.';
 
+  const startOver = () => {
+    setCallSessionId(null);
+    setIdempotencyKey(crypto.randomUUID());
+    initiate.reset();
+  };
+
   if (callSessionId) {
-    const status = statusQuery.data?.status;
     const isTerminal = status ? TERMINAL_CALL_STATUSES.has(status) : false;
-    const isConnected = status === 'BRIDGED';
     const failed = isTerminal && status !== 'COMPLETED';
+    const hangupCause = statusQuery.data?.hangupCause;
+    // The owner's phone rang: a cooldown applies, so don't offer an instant retry.
+    const ownerRang = status === 'NO_ANSWER' || status === 'BUSY' || status === 'OWNER_REJECTED' || status === 'CANCELLED';
+    const hint = callHint(status, hangupCause);
+    const duration = statusQuery.data?.durationSec;
 
     return (
       <div
+        role="status"
+        aria-live="polite"
         className={cn(
-          'flex items-center gap-3 rounded-xl border-2 p-3.5',
+          'rounded-xl border-2 p-3.5',
           isConnected
             ? 'border-emerald-500 bg-emerald-50 dark:border-emerald-500/60 dark:bg-emerald-500/10'
             : failed
               ? 'border-rose-300 bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10'
-              : 'border-brand-200 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10',
+              : status === 'COMPLETED'
+                ? 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60'
+                : 'border-brand-200 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10',
         )}
       >
-        {!isTerminal ? (
-          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-brand-600" />
-        ) : status === 'COMPLETED' ? (
-          <PhoneCall className="h-5 w-5 shrink-0 text-emerald-600" />
-        ) : (
-          <PhoneOff className="h-5 w-5 shrink-0 text-rose-500" />
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {status ? CALL_STATUS_LABEL[status] : 'Connecting…'}
-          </p>
-          {statusQuery.data?.durationSec != null && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">{statusQuery.data.durationSec}s</p>
+        <div className="flex items-center gap-3">
+          {isConnected ? (
+            <PhoneCall className="h-5 w-5 shrink-0 text-emerald-600" />
+          ) : !isTerminal ? (
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin text-brand-600" />
+          ) : status === 'COMPLETED' ? (
+            <PhoneCall className="h-5 w-5 shrink-0 text-slate-500" />
+          ) : (
+            <PhoneOff className="h-5 w-5 shrink-0 text-rose-500" />
           )}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {status ? CALL_STATUS_LABEL[status] : CALL_STATUS_LABEL.INITIATED}
+              {isConnected && <span className="ml-1.5 font-mono font-normal text-emerald-700 dark:text-emerald-300">{fmtDuration(elapsed)}</span>}
+              {status === 'COMPLETED' && duration != null && duration > 0 && (
+                <span className="ml-1.5 font-mono font-normal text-slate-500">{fmtDuration(duration)}</span>
+              )}
+            </p>
+            {hint && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
+          </div>
         </div>
-        {failed && (
+        {isTerminal && (
           <button
             type="button"
-            onClick={() => { setCallSessionId(null); setIdempotencyKey(crypto.randomUUID()); initiate.reset(); }}
-            className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-white/60 dark:text-brand-300"
+            onClick={startOver}
+            className="mt-3 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-brand-300"
           >
-            Try again
+            {failed && !ownerRang ? 'Try again' : 'Back'}
           </button>
         )}
       </div>
@@ -854,7 +919,7 @@ const CallPanel = ({ permit }: { permit: string }) => {
         className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700"
       >
         <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-          Your mobile number, we'll call you first, then connect you to the owner
+          Your mobile number. We'll call you first, then connect you to the owner. Neither of you sees the other's number.
         </label>
         <input
           autoFocus
@@ -874,7 +939,7 @@ const CallPanel = ({ permit }: { permit: string }) => {
           disabled={callerNumber.length !== 10 || initiate.isPending}
           className="btn-primary w-full justify-center gap-2"
         >
-          <PhoneCall className="h-4 w-4" /> {initiate.isPending ? 'Connecting…' : 'Call now'}
+          <PhoneCall className="h-4 w-4" /> {initiate.isPending ? 'Placing call…' : 'Call now'}
         </button>
       </form>
     );

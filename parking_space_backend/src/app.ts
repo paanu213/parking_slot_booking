@@ -71,7 +71,23 @@ export const buildApp = () => {
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser());
   app.use(hpp());
-  app.use(pinoHttp({ logger }));
+  // Request logging. Writing a JSON line to stdout for *every* request is a
+  // major source of disk IOPS on the Hostinger plan (stdout is captured to the
+  // Runtime log on disk). So in production we log only what matters: errors and
+  // slow requests. Successful 2xx/3xx completions are silenced, and the
+  // health-check endpoint is ignored entirely (uptime monitors hit it often).
+  app.use(
+    pinoHttp({
+      logger,
+      autoLogging: { ignore: (req) => req.url === '/health' },
+      customLogLevel: (_req, res, err) => {
+        if (err || res.statusCode >= 500) return 'error';
+        if (res.statusCode >= 400) return 'warn';
+        // Silence normal successful requests in production; keep them in dev.
+        return env.NODE_ENV === 'production' ? 'silent' : 'info';
+      },
+    }),
+  );
   app.use(globalLimiter);
 
   // Health

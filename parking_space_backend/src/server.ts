@@ -1,11 +1,14 @@
 import { buildApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { startMaintenance } from './lib/maintenance.js';
 
 const app = buildApp();
 
 const server = app.listen(env.PORT, () => {
   logger.info(`API listening on :${env.PORT} (${env.NODE_ENV})`);
+  // Periodic cleanup of expired refresh tokens / old lookup telemetry.
+  startMaintenance();
 });
 
 const shutdown = (signal: string) => {

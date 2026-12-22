@@ -2,7 +2,7 @@ import type { CookieOptions, RequestHandler, Response } from 'express';
 import { env } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
 import { Unauthorized } from '../../lib/http.js';
-import { loginUser, refreshSession, registerUser, revokeRefreshToken } from './auth.service.js';
+import { issueTokens, loginUser, refreshSession, registerUser, revokeRefreshToken } from './auth.service.js';
 import { toUserDTO, userDtoSelect } from './auth.dto.js';
 
 const ACCESS_MAX_AGE_MS = 15 * 60 * 1000;
@@ -28,6 +28,14 @@ export const setAuthCookies = (res: Response, accessToken: string, refreshToken:
     path: REFRESH_PATH,
     maxAge: REFRESH_MAX_AGE_MS,
   });
+};
+
+/** Issue tokens for an already-authenticated user, set the auth cookies, and
+ *  send the same body as /login. Used by the email-OTP flow. */
+export const sendSession = async (res: Response, user: Parameters<typeof issueTokens>[0]) => {
+  const { accessToken, refreshToken } = await issueTokens(user);
+  setAuthCookies(res, accessToken, refreshToken);
+  return res.json({ user: toUserDTO(await enrichedUser(user.id)), accessToken });
 };
 
 const clearAuthCookies = (res: Response) => {

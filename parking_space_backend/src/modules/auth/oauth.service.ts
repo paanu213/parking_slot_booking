@@ -10,7 +10,7 @@ import type { User } from '@prisma/client';
 import { env, corsOrigins } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
 import { BadRequest, ServerError } from '../../lib/http.js';
-import { DISPLAY_ID_PREFIX, nextDisplayId } from '../../lib/displayId.js';
+import { DISPLAY_ID_PREFIX, nextDisplayId, userDisplayPrefix } from '../../lib/displayId.js';
 import { claimDirectBookings } from '../bookings/bookings.service.js';
 
 export const STATE_COOKIE = 'oauth_state';
@@ -228,7 +228,34 @@ export const resolveOAuthLogin = async (
     },
   });
 
-  // Gated portals (admin, vendor) must NOT auto-provision via SSO.
+  // Vendor portal, new email: create a parking-owner account, same as the
+  // vendor panel's email-code sign-up. (Admin never self-provisions.)
+  if (portal === 'vendor' && !user) {
+    const name = profile.fullName.slice(0, 190);
+    const created = await prisma.user.create({
+      data: {
+        displayId:     await nextDisplayId(userDisplayPrefix('VENDOR')),
+        email:         profile.email,
+        fullName:      name,
+        provider:      profile.provider,
+        providerId:    profile.providerId,
+        emailVerified: true,
+        avatarUrl:     profile.avatarUrl && profile.avatarUrl.length <= 190 ? profile.avatarUrl : null,
+        role:          'VENDOR',
+        vendor: {
+          create: {
+            displayId:    await nextDisplayId(DISPLAY_ID_PREFIX.VENDOR),
+            businessName: name,
+            contactPhone: '',
+            address:      '',
+          },
+        },
+      },
+    });
+    return { status: 'ok', user: created };
+  }
+
+  // Admin never auto-provisions via SSO.
   if (portal === 'admin' || portal === 'vendor') {
     if (!user) return { status: 'error', path: '/login?error=not_registered' };
     if (user.status !== 'ACTIVE') return { status: 'error', path: '/login?error=inactive' };

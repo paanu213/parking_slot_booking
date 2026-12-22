@@ -3,23 +3,22 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   AlertTriangle, Ban, Car, IndianRupee, Pencil, PhoneCall,
-  ShieldCheck, TrendingUp, Undo2, Wallet,
+  ShieldCheck, TrendingUp, Undo2, Wallet, LayoutGrid,
 } from 'lucide-react';
 import {
   DesignSystemProvider, ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatCard as DsStatCard, StatusChip,
   TextField, Select, Tabs, Tab, DataTable, type ColumnDef,
-  Stack, Box, Typography, Grid,
+  Stack, Box, Typography, Grid, TablePagination,
 } from '@ps/ui/mui';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/cn';
-import { statusCls, fmtDateTime, errMsg } from '@/lib/qrCallingFormat';
-import { Pagination, usePage, ADMIN_PAGE_SIZE, type PageInfo } from '@/components/Pagination';
+import { statusTone, statusLabel, fmtDateTime, errMsg } from '@/lib/qrCallingFormat';
+import { usePage, type PageInfo } from '@/components/Pagination';
 import { MaskedPhone } from '@/components/MaskedPhone';
 import {
-  QrFilterBar, EMPTY_QR_FILTERS, VehicleTypeBadge, EmergencyBlock,
-  qrFilterParams, useDebounced,
+  EMPTY_QR_FILTERS, VehicleTypeBadge, EmergencyBlock,
+  qrFilterParams, useDebounced, useQrLocationOptions, hasActiveQrFilters,
   type QrFilters, type EmergencyInfo,
 } from '@/components/QrFilters';
 import { VehicleActionsMenu } from '@/components/VehicleActionsMenu';
@@ -44,8 +43,23 @@ interface VehicleRow {
 interface CallRow {
   id: string; status: string; provider: string; initiatedAt: string; answeredAt: string | null;
   endedAt: string | null; durationSec: number | null; costPaise: number | null;
+  hangupCause?: string | null;
   callerMasked: string; plate: string; ownerEmail: string;
 }
+/** Why a call ended the way it did, in plain words (set by the call engine). */
+const HANGUP_LABELS: Record<string, string> = {
+  CALLER_NO_ANSWER:  "Caller didn't pick up",
+  CALLER_BUSY:       'Caller was busy',
+  CALLER_CANCELLED:  'Caller unreachable',
+  CALLER_FAILED:     'Caller unreachable',
+  CALLER_HUNG_UP:    'Caller hung up while owner rang',
+  OWNER_NOT_DIALLED: 'Owner was never dialled',
+  STALE_NO_UPDATE:   'No update from Exotel, closed',
+  NEVER_PLACED:      'Call never placed',
+  PLACEMENT_FAILED:  'Exotel rejected the call (see diagnostics)',
+};
+const hangupLabel = (code: string) => HANGUP_LABELS[code] ?? code.replace(/_/g, ' ').toLowerCase();
+
 interface BlockedRow {
   id: string; scope: 'REGISTRATION' | 'GLOBAL'; reason: string | null;
   plate: string | null; blockedBy: string; createdAt: string;
@@ -229,18 +243,18 @@ const OverviewTab = () => {
 
   return (
     <Stack spacing={3}>
-      <Grid container spacing={2} alignItems="stretch">
+      <Grid container spacing={2}>
         {stats.map((s) => (
-          <Grid item xs={6} sm={4} lg={3} key={s.label} sx={{ display: 'flex' }}>
+          <Grid item xs={6} sm={4} lg={3} key={s.label}>
             <DsStatCard label={s.label} value={s.value} caption={s.caption} icon={s.icon} iconTone={s.tone} />
           </Grid>
         ))}
       </Grid>
 
       <Grid container spacing={2.5} alignItems="stretch">
-        <Grid item xs={12} lg={6} sx={{ display: 'flex' }}>
+        <Grid item xs={12} lg={6}>
           <DsCard title="Busiest cars"
-            sx={{ width: '100%', display: 'flex', flexDirection: 'column' }}
+            sx={{ height: '100%' }}
             disableContentPadding
           >
             {data.busiestCars.length === 0 ? (
@@ -252,9 +266,9 @@ const OverviewTab = () => {
             )}
           </DsCard>
         </Grid>
-        <Grid item xs={12} lg={6} sx={{ display: 'flex' }}>
+        <Grid item xs={12} lg={6}>
           <DsCard title="Top callers (last 30 days)"
-            sx={{ width: '100%', display: 'flex', flexDirection: 'column' }}
+            sx={{ height: '100%' }}
             disableContentPadding
           >
             {data.topCallers.length === 0 ? (
@@ -278,14 +292,16 @@ const VehiclesTab = () => {
   const [status, setStatus] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const dq = useDebounced(filters.q);
+  const { locations, states, cities } = useQrLocationOptions(filters.state);
 
-  const [page, setPage] = usePage([dq, status, filters.vehicleType, filters.state, filters.city]);
-  const { data, isLoading, isFetching } = useQuery<{ items: VehicleRow[] } & PageInfo>({
-    queryKey: ['admin-qr-vehicles', dq, status, filters.vehicleType, filters.state, filters.city, page],
+  const [pageSize, setPageSize] = useState(15);
+  const [page, setPage] = usePage([dq, status, filters.vehicleType, filters.state, filters.city, pageSize]);
+  const { data, isLoading } = useQuery<{ items: VehicleRow[] } & PageInfo>({
+    queryKey: ['admin-qr-vehicles', dq, status, filters.vehicleType, filters.state, filters.city, page, pageSize],
     queryFn: async () =>
       (await api.get('/admin/qr/vehicles', {
         params: {
-          page, pageSize: ADMIN_PAGE_SIZE,
+          page, pageSize,
           ...qrFilterParams({ ...filters, q: dq }, 'search'),
           status: status || undefined,
         },
@@ -297,8 +313,39 @@ const VehiclesTab = () => {
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-        <QrFilterBar value={filters} onChange={setFilters} placeholder="Search name, phone, email, car number, city..." />
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ flexWrap: 'nowrap', overflowX: 'auto', py: 0.5 }}>
+        <TextField
+          size="small" value={filters.q}
+          onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+          placeholder="Search name, phone, email, car number, city..."
+          sx={{ flex: '1 1 260px', minWidth: 240 }}
+        />
+        <Select
+          size="small" value={filters.vehicleType ?? ''}
+          onChange={(v) => setFilters({ ...filters, vehicleType: v ? String(v) : null })}
+          options={[
+            { value: '', label: 'All types' },
+            { value: 'CAR', label: 'Car' },
+            { value: 'BIKE', label: 'Bike' },
+          ]}
+          sx={{ flex: '0 0 130px' }}
+        />
+        <Select
+          size="small" value={filters.state ?? ''}
+          onChange={(v) => {
+            const state = v ? String(v) : null;
+            const cityStillValid = !state || !filters.city || locations.some((l) => l.state === state && l.city === filters.city);
+            setFilters({ ...filters, state, city: cityStillValid ? filters.city : null });
+          }}
+          options={[{ value: '', label: 'All states' }, ...states.map((s) => ({ value: s, label: s }))]}
+          sx={{ flex: '0 0 190px' }}
+        />
+        <Select
+          size="small" value={filters.city ?? ''}
+          onChange={(v) => setFilters({ ...filters, city: v ? String(v) : null })}
+          options={[{ value: '', label: 'All cities' }, ...cities.map((c) => ({ value: c, label: c }))]}
+          sx={{ flex: '0 0 170px' }}
+        />
         <Select
           size="small" value={status}
           onChange={(v) => setStatus(String(v))}
@@ -307,8 +354,15 @@ const VehiclesTab = () => {
             { value: 'ACTIVE', label: 'Active' },
             { value: 'PAUSED', label: 'Paused' },
           ]}
-          sx={{ minWidth: 160 }}
+          sx={{ flex: '0 0 150px' }}
         />
+        {(hasActiveQrFilters(filters) || status) && (
+          <DsButton variant="text" tone="neutral" size="small" sx={{ flexShrink: 0 }}
+            onClick={() => { setFilters(EMPTY_QR_FILTERS); setStatus(''); }}
+          >
+            Clear
+          </DsButton>
+        )}
       </Stack>
 
       <DsCard disableContentPadding>
@@ -351,9 +405,7 @@ const VehiclesTab = () => {
                         </Box>
                         <Box component="td" sx={{ p: 1.25 }}>{v.contactPhone}</Box>
                         <Box component="td" sx={{ p: 1.25 }}>
-                          <Box component="span" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(v.status))}>
-                            {v.status}
-                          </Box>
+                          <StatusChip tone={statusTone(v.status)} label={statusLabel(v.status)} />
                         </Box>
                         <Box component="td" sx={{ p: 1.25 }}>
                           {hasIce ? (
@@ -403,7 +455,16 @@ const VehiclesTab = () => {
             </Box>
           </Box>
         </Box>
-        <Pagination info={data} onPage={setPage} isFetching={isFetching} noun="vehicles" />
+        <TablePagination
+          component="div"
+          count={data?.total ?? 0}
+          page={page - 1}
+          onPageChange={(_, p) => setPage(p + 1)}
+          rowsPerPage={pageSize}
+          onRowsPerPageChange={(e) => setPageSize(parseInt(e.target.value, 10))}
+          rowsPerPageOptions={[15, 25, 50, 100]}
+          sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 48, pl: 2 } }}
+        />
       </DsCard>
     </Stack>
   );
@@ -414,10 +475,16 @@ const CALL_STATUS_OPTIONS = ['COMPLETED', 'BRIDGED', 'NO_ANSWER', 'BUSY', 'OWNER
 const CallsTab = () => {
   const qc = useQueryClient();
   const [status, setStatus] = useState('');
+  const [pageSize, setPageSize] = useState(15);
+  const [page, setPage] = usePage([status, pageSize]);
 
-  const { data, isLoading } = useQuery<{ items: CallRow[] }>({
-    queryKey: ['admin-qr-calls', status],
-    queryFn: async () => (await api.get('/admin/qr/calls', { params: { status: status || undefined } })).data,
+  const { data, isLoading } = useQuery<{ items: CallRow[] } & PageInfo>({
+    queryKey: ['admin-qr-calls', status, page, pageSize],
+    queryFn: async () =>
+      (await api.get('/admin/qr/calls', {
+        params: { status: status || undefined, page, pageSize },
+      })).data,
+    placeholderData: keepPreviousData,
   });
   const items = data?.items ?? [];
 
@@ -430,14 +497,32 @@ const CallsTab = () => {
   });
 
   const columns: ColumnDef<CallRow>[] = [
-    { key: 'plate', header: 'Plate', render: (c) => <Typography sx={{ fontFamily: 'monospace' }}>{c.plate}</Typography> },
-    { key: 'owner', header: 'Owner', render: (c) => <Typography variant="caption" color="text.disabled">{c.ownerEmail}</Typography> },
-    { key: 'caller', header: 'Caller', render: (c) => <MaskedPhone masked={c.callerMasked} callId={c.id} /> },
-    { key: 'status', header: 'Status', render: (c) => (
-      <Box component="span" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(c.status))}>{c.status}</Box>
-    ) },
-    { key: 'when', header: 'When', render: (c) => <Typography variant="caption" color="text.disabled">{fmtDateTime(c.initiatedAt)}</Typography> },
-    { key: 'dur', header: 'Duration', render: (c) => c.durationSec != null ? `${c.durationSec}s` : '-' },
+    { key: 'plate', header: 'Plate',
+      render: (c) => <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{c.plate}</Typography> },
+    { key: 'owner', header: 'Owner',
+      render: (c) => <Typography variant="caption" color="text.disabled">{c.ownerEmail}</Typography> },
+    { key: 'caller', header: 'Caller',
+      render: (c) => <MaskedPhone masked={c.callerMasked} callId={c.id} /> },
+    { key: 'status', header: 'Status',
+      render: (c) => (
+        <Stack spacing={0.25} alignItems="flex-start">
+          <StatusChip tone={statusTone(c.status)} label={statusLabel(c.status)} />
+          {c.hangupCause && (
+            <Typography variant="caption" color="text.disabled">{hangupLabel(c.hangupCause)}</Typography>
+          )}
+        </Stack>
+      ) },
+    { key: 'when', header: 'When',
+      render: (c) => <Typography variant="caption" color="text.disabled" sx={{ whiteSpace: 'nowrap' }}>{fmtDateTime(c.initiatedAt)}</Typography> },
+    { key: 'dur', header: 'Duration',
+      render: (c) => (
+        <Typography variant="body2">
+          {c.durationSec != null ? `${Math.floor(c.durationSec / 60)}:${String(c.durationSec % 60).padStart(2, '0')}` : '-'}
+          {c.costPaise != null && (
+            <Typography component="span" variant="caption" color="text.disabled"> · ₹{(c.costPaise / 100).toFixed(2)}</Typography>
+          )}
+        </Typography>
+      ) },
     { key: 'actions', header: '', align: 'right',
       render: (c) => (
         <DsButton variant="text" tone="danger" size="small"
@@ -453,19 +538,31 @@ const CallsTab = () => {
 
   return (
     <Stack spacing={2}>
-      <Select
-        size="small" value={status}
-        onChange={(v) => setStatus(String(v))}
-        options={[
-          { value: '', label: 'All statuses' },
-          ...CALL_STATUS_OPTIONS.map((s) => ({ value: s, label: s })),
-        ]}
-        sx={{ width: 192 }}
-      />
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ flexWrap: 'nowrap', overflowX: 'auto', py: 0.5 }}>
+        <Select
+          size="small" value={status}
+          onChange={(v) => setStatus(String(v))}
+          options={[
+            { value: '', label: 'All statuses' },
+            ...CALL_STATUS_OPTIONS.map((s) => ({ value: s, label: statusLabel(s) })),
+          ]}
+          sx={{ flex: '0 0 200px' }}
+        />
+        {status && (
+          <DsButton variant="text" tone="neutral" size="small" sx={{ flexShrink: 0 }} onClick={() => setStatus('')}>
+            Clear
+          </DsButton>
+        )}
+      </Stack>
       <DsCard disableContentPadding>
         <DataTable
           rows={items} rowKey={(c) => c.id} columns={columns}
           loading={isLoading} emptyText="No calls found." flush
+          pagination={{
+            page: page - 1, pageSize, total: data?.total ?? 0,
+            onPageChange: (p) => setPage(p + 1),
+            onPageSizeChange: setPageSize,
+          }}
         />
       </DsCard>
     </Stack>
@@ -474,9 +571,13 @@ const CallsTab = () => {
 
 const BlockedTab = () => {
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery<{ items: BlockedRow[] }>({
-    queryKey: ['admin-qr-blocked'],
-    queryFn: async () => (await api.get('/admin/qr/blocked')).data,
+  const [pageSize, setPageSize] = useState(15);
+  const [page, setPage] = usePage([pageSize]);
+
+  const { data, isLoading } = useQuery<{ items: BlockedRow[] } & PageInfo>({
+    queryKey: ['admin-qr-blocked', page, pageSize],
+    queryFn: async () => (await api.get('/admin/qr/blocked', { params: { page, pageSize } })).data,
+    placeholderData: keepPreviousData,
   });
   const items = data?.items ?? [];
 
@@ -512,6 +613,11 @@ const BlockedTab = () => {
       <DataTable
         rows={items} rowKey={(r) => r.id} columns={columns}
         loading={isLoading} emptyText="No numbers blocked." flush
+        pagination={{
+          page: page - 1, pageSize, total: data?.total ?? 0,
+          onPageChange: (p) => setPage(p + 1),
+          onPageSizeChange: setPageSize,
+        }}
       />
     </DsCard>
   );
@@ -521,10 +627,16 @@ const PaymentsTab = () => {
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
   const [qInput, setQInput] = useState('');
+  const [pageSize, setPageSize] = useState(15);
+  const [page, setPage] = usePage([status, q, pageSize]);
 
-  const { data, isLoading } = useQuery<{ items: PaymentRow[] }>({
-    queryKey: ['admin-qr-payments', status, q],
-    queryFn: async () => (await api.get('/admin/qr/payments', { params: { status: status || undefined, q: q || undefined } })).data,
+  const { data, isLoading } = useQuery<{ items: PaymentRow[] } & PageInfo>({
+    queryKey: ['admin-qr-payments', status, q, page, pageSize],
+    queryFn: async () =>
+      (await api.get('/admin/qr/payments', {
+        params: { status: status || undefined, q: q || undefined, page, pageSize },
+      })).data,
+    placeholderData: keepPreviousData,
   });
   const items = data?.items ?? [];
 
@@ -558,7 +670,7 @@ const PaymentsTab = () => {
     { key: 'status', header: 'Status',
       render: (p) => (
         <Box>
-          <Box component="span" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(p.status))}>{p.status}</Box>
+          <StatusChip tone={statusTone(p.status)} label={statusLabel(p.status)} />
           {p.status === 'FAILED' && p.failureReason && (
             <Typography variant="caption" color="error.main" display="block" sx={{ mt: 0.5, maxWidth: 220 }}>
               {p.failureCode ? `${p.failureCode}: ` : ''}{p.failureReason}
@@ -581,24 +693,24 @@ const PaymentsTab = () => {
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
+      <Stack direction="row" alignItems="center" spacing={1.5} sx={{ flexWrap: 'nowrap', overflowX: 'auto', py: 0.5 }}>
         <Select
           size="small" value={status}
           onChange={(v) => setStatus(String(v))}
           options={[
             { value: '', label: 'All statuses' },
-            ...['CREATED', 'PAID', 'FAILED', 'REFUNDED'].map((s) => ({ value: s, label: s })),
+            ...['CREATED', 'PAID', 'FAILED', 'REFUNDED'].map((s) => ({ value: s, label: statusLabel(s) })),
           ]}
-          sx={{ width: 192 }}
+          sx={{ flex: '0 0 170px' }}
         />
         <Box component="form" onSubmit={(e) => { e.preventDefault(); setQ(qInput.trim()); }}
-          sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+          sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: '1 1 380px', minWidth: 340 }}
         >
           <TextField
             size="small" value={qInput}
             onChange={(e) => setQInput(e.target.value)}
             placeholder="Search name, email, phone, plate, order id..."
-            sx={{ width: 288 }}
+            sx={{ flex: 1 }}
           />
           <DsButton type="submit" variant="text" tone="neutral" size="small">Search</DsButton>
           {q && (
@@ -607,8 +719,8 @@ const PaymentsTab = () => {
             </DsButton>
           )}
         </Box>
-        <Typography variant="caption" color="text.disabled" sx={{ ml: 'auto' }}>
-          {summary.paidCount} paid (₹{summary.paidTotal.toFixed(0)}) · {summary.failedCount} failed, of {items.length} shown
+        <Typography variant="caption" color="text.disabled" sx={{ ml: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          {summary.paidCount} paid (₹{summary.paidTotal.toFixed(0)}) · {summary.failedCount} failed, on this page
         </Typography>
       </Stack>
 
@@ -616,6 +728,11 @@ const PaymentsTab = () => {
         <DataTable
           rows={items} rowKey={(p) => p.id} columns={columns}
           loading={isLoading} emptyText="No payment attempts yet." flush
+          pagination={{
+            page: page - 1, pageSize, total: data?.total ?? 0,
+            onPageChange: (p) => setPage(p + 1),
+            onPageSizeChange: setPageSize,
+          }}
         />
       </DsCard>
     </Stack>
@@ -632,17 +749,15 @@ const QrCallingPageBody = () => {
         subtitle="Vehicle registrations, call log, abuse blocking, and plate disputes."
       />
 
-      <Tabs
-        value={tab}
-        onChange={(_, v) => setTab(v as Tab)}
-        sx={{ mb: 2.5, minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none' } }}
-      >
-        <Tab value="overview" label="Overview" />
-        <Tab value="vehicles" label="Vehicles" />
-        <Tab value="calls" label="Call log" />
-        <Tab value="blocked" label="Blocked numbers" />
-        <Tab value="payments" label="Payments" />
-      </Tabs>
+      <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', mb: 2.5 }}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v as Tab)} variant="scrollable" scrollButtons="auto">
+          <Tab value="overview" label={<Stack direction="row" alignItems="center" spacing={0.75}><LayoutGrid size={15} /><span>Overview</span></Stack>} />
+          <Tab value="vehicles" label={<Stack direction="row" alignItems="center" spacing={0.75}><Car size={15} /><span>Vehicles</span></Stack>} />
+          <Tab value="calls" label={<Stack direction="row" alignItems="center" spacing={0.75}><PhoneCall size={15} /><span>Call log</span></Stack>} />
+          <Tab value="blocked" label={<Stack direction="row" alignItems="center" spacing={0.75}><Ban size={15} /><span>Blocked</span></Stack>} />
+          <Tab value="payments" label={<Stack direction="row" alignItems="center" spacing={0.75}><Wallet size={15} /><span>Payments</span></Stack>} />
+        </Tabs>
+      </Box>
 
       {tab === 'overview' && <OverviewTab />}
       {tab === 'vehicles' && <VehiclesTab />}

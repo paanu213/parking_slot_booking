@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Ban, Check, Copy, Download, FileText, Layers, Plus, Printer, QrCode, Unlink,
+  Ban, Check, Clock, Copy, Download, FileText, Layers, Plus, Printer, QrCode, Search, Unlink,
 } from 'lucide-react';
 import QRCodeLib from 'qrcode';
 import JSZip from 'jszip';
@@ -9,12 +9,11 @@ import {
   DesignSystemProvider, ToastProvider,
   PageHeader, Card as DsCard, Button as DsButton,
   StatusChip, TextField, Select, FormRow, Modal,
-  DataTable, type ColumnDef,
-  Stack, Box, Typography, Grid,
+  StatCard as DsStatCard, DataTable, type ColumnDef,
+  Stack, Box, Typography, Grid, Tabs, Tab,
 } from '@ps/ui/mui';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/cn';
-import { statusCls, fmtDateTime, errMsg } from '@/lib/qrCallingFormat';
+import { statusTone, statusLabel, fmtDateTime, errMsg } from '@/lib/qrCallingFormat';
 
 interface BatchRow {
   id: string; label: string; quantity: number; note: string | null;
@@ -259,6 +258,11 @@ const QrBatchesPageBody = () => {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [qrBatch, setQrBatch] = useState<{ id: string; label: string } | null>(null);
+  const [tab, setTab] = useState<'batches' | 'lookup'>('batches');
+  const [batchPage, setBatchPage] = useState(0);
+  const [batchPageSize, setBatchPageSize] = useState(15);
+  const [stickerPage, setStickerPage] = useState(0);
+  const [stickerPageSize, setStickerPageSize] = useState(15);
 
   const batches = useQuery<{ items: BatchRow[] }>({
     queryKey: ['admin-qr-batches'],
@@ -383,7 +387,7 @@ const QrBatchesPageBody = () => {
     { key: 'status', header: 'Status',
       render: (s) => (
         <Box>
-          <Box component="span" className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', statusCls(s.status))}>{s.status}</Box>
+          <StatusChip tone={statusTone(s.status)} label={statusLabel(s.status)} />
           {s.status === 'DISABLED' && s.disabledReason && (
             <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 0.25, maxWidth: 220 }}>
               {s.disabledReason}
@@ -436,102 +440,149 @@ const QrBatchesPageBody = () => {
     },
   ];
 
+  const allBatches = batches.data?.items ?? [];
+  const totals = allBatches.reduce(
+    (acc, b) => ({ codes: acc.codes + b.quantity, claimed: acc.claimed + b.claimed, unclaimed: acc.unclaimed + b.unclaimed }),
+    { codes: 0, claimed: 0, unclaimed: 0 },
+  );
+  const batchRows = allBatches.slice(batchPage * batchPageSize, (batchPage + 1) * batchPageSize);
+
+  const allStickers = stickers.data?.items ?? [];
+  const stickerRows = allStickers.slice(stickerPage * stickerPageSize, (stickerPage + 1) * stickerPageSize);
+  const searching = !!(q.trim() || status);
+
   return (
     <Box sx={{ p: 3 }}>
       <PageHeader
-        title={
-          <Stack direction="row" alignItems="center" spacing={1.5}>
-            <Box sx={{
-              width: 40, height: 40, borderRadius: 1.5, bgcolor: 'action.hover',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Layers size={20} />
-            </Box>
-            <span>QR Batches</span>
-          </Stack>
-        }
+        title="QR Batches"
         subtitle="Print runs and individual sticker lookup/lifecycle."
       />
 
-      <DsCard sx={{ mb: 2.5 }} title="Generate a print run">
-        <Grid container spacing={2} alignItems="flex-end">
-          <Grid item xs={12} sm={4}>
-            <FormRow label="Label">
-              <TextField fullWidth size="small" value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                placeholder="e.g. Pilot Sept 2026"
-              />
-            </FormRow>
-          </Grid>
-          <Grid item xs={12} sm={2}>
-            <FormRow label="Quantity">
-              <TextField fullWidth size="small" type="number"
-                inputProps={{ min: 1, max: 2000 }}
-                value={quantity}
-                onChange={(e) => setQuantity(Math.max(1, Math.min(2000, Number(e.target.value) || 0)))}
-              />
-            </FormRow>
-          </Grid>
-          <Grid item xs={12} sm={4}>
-            <FormRow label="Note (optional)">
-              <TextField fullWidth size="small" value={note} onChange={(e) => setNote(e.target.value)} />
-            </FormRow>
-          </Grid>
-          <Grid item xs={12} sm={2}>
-            <DsButton fullWidth
-              startIcon={<Plus size={14} />}
-              disabled={!label.trim() || generate.isPending}
-              onClick={() => generate.mutate()}
-            >
-              {generate.isPending ? 'Generating...' : 'Generate'}
-            </DsButton>
-          </Grid>
-        </Grid>
-        {generate.isError && (
-          <Typography variant="caption" color="error.main" display="block" sx={{ mt: 1 }}>
-            {errMsg(generate.error, 'Could not generate the batch.')}
-          </Typography>
-        )}
-      </DsCard>
+      <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', mb: 2.5 }}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v as 'batches' | 'lookup')} variant="scrollable" scrollButtons="auto">
+          <Tab value="batches" label={<Stack direction="row" alignItems="center" spacing={0.75}><Layers size={15} /><span>Batches</span></Stack>} />
+          <Tab value="lookup" label={<Stack direction="row" alignItems="center" spacing={0.75}><Search size={15} /><span>Find a sticker</span></Stack>} />
+        </Tabs>
+      </Box>
 
-      <DsCard sx={{ mb: 2.5 }} disableContentPadding>
-        <DataTable
-          rows={batches.data?.items ?? []}
-          rowKey={(b) => b.id}
-          columns={batchColumns}
-          loading={batches.isLoading}
-          emptyText="No batches yet."
-          flush
-        />
-      </DsCard>
+      {tab === 'batches' && (
+        <Stack spacing={3}>
+          <Grid container spacing={2}>
+            <Grid item xs={6} sm={3}>
+              <DsStatCard label="Batches" value={allBatches.length} icon={<Layers size={16} />} iconTone="primary" />
+            </Grid>
+            <Grid item xs={6} sm={3}>
+              <DsStatCard label="Codes generated" value={totals.codes} icon={<QrCode size={16} />} iconTone="secondary" />
+            </Grid>
+            <Grid item xs={6} sm={3}>
+              <DsStatCard label="Claimed" value={totals.claimed} icon={<Check size={16} />} iconTone="primary" />
+            </Grid>
+            <Grid item xs={6} sm={3}>
+              <DsStatCard label="Unclaimed" value={totals.unclaimed} icon={<Clock size={16} />} iconTone="warning" />
+            </Grid>
+          </Grid>
 
-      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5 }}>Find a sticker</Typography>
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ mb: 2 }}>
-        <TextField size="small" value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder="Token or plate number" sx={{ width: 288 }}
-        />
-        <Select
-          size="small" value={status}
-          onChange={(v) => setStatus(String(v))}
-          options={[
-            { value: '', label: 'Any status' },
-            ...STICKER_STATUS.map((s) => ({ value: s, label: s })),
-          ]}
-          sx={{ width: 160 }}
-        />
-      </Stack>
+          <DsCard title="Generate a print run">
+            <Grid container spacing={2} alignItems="flex-end">
+              <Grid item xs={12} sm={4}>
+                <FormRow label="Label">
+                  <TextField fullWidth size="small" value={label}
+                    onChange={(e) => setLabel(e.target.value)}
+                    placeholder="e.g. Pilot Sept 2026"
+                  />
+                </FormRow>
+              </Grid>
+              <Grid item xs={12} sm={2}>
+                <FormRow label="Quantity">
+                  <TextField fullWidth size="small" type="number"
+                    inputProps={{ min: 1, max: 2000 }}
+                    value={quantity}
+                    onChange={(e) => setQuantity(Math.max(1, Math.min(2000, Number(e.target.value) || 0)))}
+                  />
+                </FormRow>
+              </Grid>
+              <Grid item xs={12} sm={4}>
+                <FormRow label="Note (optional)">
+                  <TextField fullWidth size="small" value={note} onChange={(e) => setNote(e.target.value)} />
+                </FormRow>
+              </Grid>
+              <Grid item xs={12} sm={2}>
+                <DsButton fullWidth
+                  startIcon={<Plus size={14} />}
+                  disabled={!label.trim() || generate.isPending}
+                  onClick={() => generate.mutate()}
+                >
+                  {generate.isPending ? 'Generating...' : 'Generate'}
+                </DsButton>
+              </Grid>
+            </Grid>
+            {generate.isError && (
+              <Typography variant="caption" color="error.main" display="block" sx={{ mt: 1 }}>
+                {errMsg(generate.error, 'Could not generate the batch.')}
+              </Typography>
+            )}
+          </DsCard>
 
-      {(q.trim() || status) && (
-        <DsCard disableContentPadding>
-          <DataTable
-            rows={stickers.data?.items ?? []}
-            rowKey={(s) => s.id}
-            columns={stickerColumns}
-            loading={stickers.isLoading}
-            emptyText="No stickers match."
-            flush
-          />
-        </DsCard>
+          <DsCard disableContentPadding>
+            <DataTable
+              rows={batchRows}
+              rowKey={(b) => b.id}
+              columns={batchColumns}
+              loading={batches.isLoading}
+              emptyText="No batches yet."
+              flush
+              pagination={{
+                page: batchPage, pageSize: batchPageSize, total: allBatches.length,
+                onPageChange: setBatchPage,
+                onPageSizeChange: (n) => { setBatchPageSize(n); setBatchPage(0); },
+              }}
+            />
+          </DsCard>
+        </Stack>
+      )}
+
+      {tab === 'lookup' && (
+        <Stack spacing={2}>
+          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ flexWrap: 'nowrap', overflowX: 'auto', py: 0.5 }}>
+            <TextField size="small" value={q}
+              onChange={(e) => { setQ(e.target.value); setStickerPage(0); }}
+              placeholder="Token or plate number"
+              sx={{ flex: '1 1 260px', minWidth: 240 }}
+            />
+            <Select
+              size="small" value={status}
+              onChange={(v) => { setStatus(String(v)); setStickerPage(0); }}
+              options={[
+                { value: '', label: 'All statuses' },
+                ...STICKER_STATUS.map((x) => ({ value: x, label: statusLabel(x) })),
+              ]}
+              sx={{ flex: '0 0 170px' }}
+            />
+            {searching && (
+              <DsButton variant="text" tone="neutral" size="small" sx={{ flexShrink: 0 }}
+                onClick={() => { setQ(''); setStatus(''); setStickerPage(0); }}
+              >
+                Clear
+              </DsButton>
+            )}
+          </Stack>
+
+          <DsCard disableContentPadding>
+            <DataTable
+              rows={stickerRows}
+              rowKey={(x) => x.id}
+              columns={stickerColumns}
+              loading={searching && stickers.isLoading}
+              emptyText={searching ? 'No stickers match.' : 'Enter a token or plate number, or pick a status, to find stickers.'}
+              flush
+              pagination={{
+                page: stickerPage, pageSize: stickerPageSize, total: allStickers.length,
+                onPageChange: setStickerPage,
+                onPageSizeChange: (n) => { setStickerPageSize(n); setStickerPage(0); },
+              }}
+            />
+          </DsCard>
+        </Stack>
       )}
 
       {qrBatch && <BatchQrModal batch={qrBatch} onClose={() => setQrBatch(null)} />}
