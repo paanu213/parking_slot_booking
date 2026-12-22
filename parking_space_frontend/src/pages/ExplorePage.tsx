@@ -463,16 +463,16 @@ export const ExplorePage = () => {
             <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">A proper parking experience</h2>
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {HIGHLIGHTS.map(({ icon: Icon, title, desc }) => (
             <div
               key={title}
-              className="card group p-5 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-500/10"
+              className="card group p-4 transition hover:-translate-y-0.5 sm:p-5 hover:shadow-lg hover:shadow-brand-500/10"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500/15 to-brand-500/5 text-brand-600 ring-1 ring-brand-500/20 transition group-hover:scale-110">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500/15 to-brand-500/5 text-brand-600 ring-1 ring-brand-500/20 transition group-hover:scale-110">
                 <Icon className="h-5 w-5" />
               </span>
-              <h3 className="mt-4 text-sm font-semibold">{title}</h3>
+              <h3 className="mt-3 text-sm font-semibold leading-snug sm:mt-4">{title}</h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{desc}</p>
             </div>
           ))}
@@ -520,11 +520,11 @@ export const ExplorePage = () => {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {SERVICES.map(({ icon: Icon, label }) => (
             <div
               key={label}
-              className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-xl hover:shadow-brand-500/15 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-500/40 dark:hover:shadow-brand-500/20"
+              className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-xl hover:shadow-brand-500/15 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-500/40 dark:hover:shadow-brand-500/20 sm:p-5"
             >
               {/* Top accent bar — slides in on hover */}
               <span
@@ -538,8 +538,8 @@ export const ExplorePage = () => {
               />
 
               {/* Icon tile — larger, richer gradient, soft ambient shadow */}
-              <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-500/25 ring-1 ring-brand-500/30 transition-all duration-300 group-hover:scale-110 group-hover:shadow-xl group-hover:shadow-brand-500/35">
-                <Icon className="h-6 w-6" />
+              <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 sm:h-14 sm:w-14 text-white shadow-lg shadow-brand-500/25 ring-1 ring-brand-500/30 transition-all duration-300 group-hover:scale-110 group-hover:shadow-xl group-hover:shadow-brand-500/35">
+                <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
                 {/* Inner highlight */}
                 <span
                   aria-hidden
@@ -547,7 +547,7 @@ export const ExplorePage = () => {
                 />
               </span>
 
-              <h3 className="relative mt-5 text-[15px] font-bold text-slate-900 dark:text-slate-100">
+              <h3 className="relative mt-4 text-sm font-bold leading-snug sm:mt-5 sm:text-[15px] text-slate-900 dark:text-slate-100">
                 {label}
               </h3>
               <p className="relative mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -557,7 +557,7 @@ export const ExplorePage = () => {
               {/* Status pip — top-right */}
               <span
                 aria-hidden
-                className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700 ring-1 ring-brand-500/20 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30"
+                className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full sm:right-4 sm:top-4 bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700 ring-1 ring-brand-500/20 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30"
               >
                 <span className="relative flex h-1.5 w-1.5">
                   <span className="absolute inset-0 animate-ping rounded-full bg-brand-500 opacity-60" />
@@ -573,7 +573,7 @@ export const ExplorePage = () => {
               against the brand-blue service cards. */}
           <Link
             to="/help"
-            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-brand-400/50 bg-gradient-to-br from-brand-50 via-white to-accent-50/50 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-solid hover:border-brand-500 hover:shadow-xl hover:shadow-brand-500/20 dark:border-brand-500/40 dark:from-brand-500/10 dark:via-slate-900 dark:to-accent-500/10 dark:hover:border-brand-400"
+            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-dashed border-brand-400/50 bg-gradient-to-br from-brand-50 via-white to-accent-50/50 p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-solid hover:border-brand-500 hover:shadow-xl hover:shadow-brand-500/20 dark:border-brand-500/40 dark:from-brand-500/10 dark:via-slate-900 dark:to-accent-500/10 dark:hover:border-brand-400 sm:p-5"
             aria-label="Tell us what service you're missing"
           >
             {/* Decorative glow */}
@@ -582,12 +582,12 @@ export const ExplorePage = () => {
               className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-brand-400/15 blur-2xl transition-colors duration-500 group-hover:bg-brand-500/30"
             />
 
-            <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-dashed border-brand-400 bg-white/70 text-brand-600 backdrop-blur-sm transition-all duration-300 group-hover:border-solid group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-900/60 dark:text-brand-300 dark:group-hover:bg-brand-500">
-              <ArrowRight className="h-6 w-6 transition-transform duration-300 group-hover:translate-x-0.5" />
+            <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-dashed sm:h-14 sm:w-14 border-brand-400 bg-white/70 text-brand-600 backdrop-blur-sm transition-all duration-300 group-hover:border-solid group-hover:bg-brand-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-brand-500/30 dark:bg-slate-900/60 dark:text-brand-300 dark:group-hover:bg-brand-500">
+              <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-0.5 sm:h-6 sm:w-6" />
             </span>
 
-            <div className="relative mt-5">
-              <h3 className="text-[15px] font-bold text-slate-900 dark:text-slate-100">
+            <div className="relative mt-4 sm:mt-5">
+              <h3 className="text-sm font-bold sm:text-[15px] text-slate-900 dark:text-slate-100">
                 More verticals
               </h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -602,24 +602,29 @@ export const ExplorePage = () => {
         </div>
       </section>
 
-      {/* HOW IT WORKS */}
-      <section className="mx-auto max-w-6xl px-4 py-12">
-        <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-brand-50/40 p-8 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/40 sm:p-12">
-          <div className="mb-10 text-center">
+      {/* HOW IT WORKS: edge to edge on mobile, boxed card from sm up */}
+      <section className="mx-auto max-w-6xl py-12 sm:px-4">
+        <div className="border-y border-slate-200 bg-gradient-to-br sm:rounded-3xl sm:border from-slate-50 via-white to-brand-50/40 p-5 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/40 sm:p-12">
+          <div className="mb-5 text-center sm:mb-10">
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">How it works</p>
             <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">Park in three simple steps</h2>
           </div>
-          <div className="grid gap-6 md:grid-cols-3">
+          {/* Mobile: one swipeable row (snaps per card, third card peeks to hint
+              at the scroll). Desktop: the original three-column grid. */}
+          <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:pt-0">
             {STEPS.map(({ icon: Icon, title, desc }, i) => (
-              <div key={title} className="relative text-center">
-                <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-lg ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-700">
-                  <Icon className="h-6 w-6 text-brand-600" />
+              <div
+                key={title}
+                className="relative w-[42%] min-w-[140px] shrink-0 snap-start rounded-2xl bg-white/80 p-3 pt-5 text-center ring-1 ring-slate-200/80 dark:bg-slate-900/70 dark:ring-slate-700 md:w-auto md:min-w-0 md:bg-transparent md:p-0 md:ring-0 md:dark:bg-transparent"
+              >
+                <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-white shadow-lg ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-700 md:h-14 md:w-14">
+                  <Icon className="h-5 w-5 text-brand-600 md:h-6 md:w-6" />
                 </span>
                 <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white shadow">
                   {i + 1}
                 </span>
-                <h3 className="mt-4 font-display text-lg font-semibold">{title}</h3>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{desc}</p>
+                <h3 className="mt-3 font-display text-base font-semibold md:mt-4 md:text-lg">{title}</h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 md:text-sm">{desc}</p>
               </div>
             ))}
           </div>

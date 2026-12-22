@@ -8,16 +8,59 @@ import { cn } from '@/lib/cn';
 import { QR_VALIDITY_YEARS } from '@/lib/config';
 import { useQrPrice } from '@/hooks/useQrPrice';
 import {
-  CallVisual, FrontBackVisual, OrderVisual, PackOfTwoVisual, ProductPhotoVisual, ScanVisual, StickVisual, StickerCard,
+  CallVisual, OrderVisual, PackOfTwoVisual, ProductPhotoVisual, ScanVisual, StickVisual, StickerCard,
 } from '@/components/QrStepVisuals';
 
 type VehicleKind = 'CAR' | 'BIKE';
 
+/** Real photo of the sticker in use (WebP with a JPEG fallback), filling its frame. */
+const photo = (name: string, alt: string, position = 'center') => {
+  const Photo = () => (
+    <picture>
+      <source srcSet={`/images/${name}.webp`} type="image/webp" />
+      <img
+        src={`/images/${name}.jpg`}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-cover"
+        style={{ objectPosition: position }}
+      />
+    </picture>
+  );
+  return Photo;
+};
+
+const WindshieldPhoto = photo('qr-sticker-windshield', 'AutoSahay QR sticker on the inside of a car windshield', '40% center');
+const RearWindowPhoto = photo('qr-sticker-rear-window', 'AutoSahay QR sticker on the rear window of a car', 'center 52%');
+const BikePhoto = photo('qr-sticker-bike-placements', 'Where to stick the AutoSahay QR sticker on a bike: fuel tank, front cowl, side panel, front suspension or rear mudguard');
+
+/** Where the stickers go: front, back, bike. Swipe row on mobile, three across on desktop. */
+const PLACEMENT_PHOTOS = [
+  { Photo: WindshieldPhoto, label: 'Front: inside the windshield' },
+  { Photo: RearWindowPhoto, label: 'Back: on the rear window' },
+  { Photo: BikePhoto,       label: 'Bike: tank, cowl, side panel or mudguard' },
+];
+
+const PlacementPhotos = () => (
+  <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0">
+    {PLACEMENT_PHOTOS.map(({ Photo, label }) => (
+      <figure key={label} className="w-[78%] shrink-0 snap-start sm:w-auto">
+        <div className="aspect-square overflow-hidden rounded-2xl bg-slate-100 dark:bg-slate-800">
+          <Photo />
+        </div>
+        <figcaption className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">{label}</figcaption>
+      </figure>
+    ))}
+  </div>
+);
+
 const GALLERY = [
   { visual: ProductPhotoVisual, label: 'Scanning the sticker on a car' },
   { visual: PackOfTwoVisual, label: 'Two identical stickers in the pack' },
-  { visual: FrontBackVisual, label: 'Where the two stickers go' },
-  { visual: StickVisual, label: 'Close up of the sticker' },
+  { visual: WindshieldPhoto, label: 'Front sticker on the windshield' },
+  { visual: RearWindowPhoto, label: 'Back sticker on the rear window' },
+  { visual: BikePhoto, label: 'Where to stick it on a bike' },
   { visual: ScanVisual, label: 'Any phone camera can scan it' },
   { visual: CallVisual, label: 'The owner gets a masked call' },
 ];
@@ -63,11 +106,12 @@ const IN_THE_BOX = [
   ['Setup guide', 'Scan once to link the stickers to your vehicle'],
 ];
 
-const FEATURES = [
+const FEATURES: { visual: () => JSX.Element; title: string; body: string; wide?: boolean }[] = [
   {
-    visual: FrontBackVisual,
+    visual: PlacementPhotos,
+    wide: true,
     title: 'Two stickers. Reachable from either side.',
-    body: 'Every pack has two stickers with the same QR code. Put one on the windshield and one on the rear window or bumper, so whoever is standing near your vehicle can reach you.',
+    body: 'Every pack has two stickers with the same QR code. On a car, put one on the windshield and one on the rear window. On a bike, pick any two spots people can see, like the tank, front cowl or rear mudguard.',
   },
   {
     visual: CallVisual,
@@ -362,7 +406,18 @@ export const QrProductPage = () => {
         {/* ── Features: alternating image / text ────────────────────── */}
         <section className="mx-auto mt-20 max-w-6xl px-4 sm:mt-28">
           <div className="space-y-16 sm:space-y-24">
-            {FEATURES.map(({ visual: Visual, title, body }, i) => (
+            {FEATURES.map(({ visual: Visual, title, body, wide }, i) => wide ? (
+              <div key={title}>
+                <div className="max-w-2xl">
+                  <p className="text-sm font-semibold tabular-nums text-slate-400">0{i + 1}</p>
+                  <h3 className="mt-2 font-display text-2xl font-bold leading-snug tracking-tight sm:text-3xl">{title}</h3>
+                  <p className="mt-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{body}</p>
+                </div>
+                <div className="mt-6">
+                  <Visual />
+                </div>
+              </div>
+            ) : (
               <div key={title} className="grid items-center gap-8 md:grid-cols-2 md:gap-14">
                 <div className={cn('relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-100 dark:bg-slate-800', i % 2 === 1 && 'md:order-2')}>
                   <Visual />
