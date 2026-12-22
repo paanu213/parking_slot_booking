@@ -34,6 +34,6 @@ export const toggleSavedSpace: RequestHandler = async (req, res, next) => {
 
 export const getTransactions: RequestHandler = async (req, res, next) => {
   try {
-    res.json(await service.listMyTransactions(req.user!.sub));
+    res.json(await service.listMyTransactions(req.user!.sub, req.query));
   } catch (e) { next(e); }
 };

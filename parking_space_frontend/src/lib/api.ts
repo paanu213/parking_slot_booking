@@ -1,10 +1,20 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { shrinkFormDataImages } from '@ps/ui/shrinkUpload';
 import { API_URL } from '@/lib/config';
 import { ApiError } from '@/lib/errors';
 
 export const api = axios.create({
   baseURL: API_URL,
   withCredentials: true,
+});
+
+// Shrink big phone photos in the browser before upload: far smaller requests
+// and much less image-decoding work for the server (see @ps/ui/shrinkUpload).
+api.interceptors.request.use(async (config) => {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    config.data = await shrinkFormDataImages(config.data);
+  }
+  return config;
 });
 
 // ---------------------------------------------------------------------------

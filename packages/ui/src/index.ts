@@ -7,3 +7,4 @@ export type { DropzoneProps } from './Dropzone';
 export { AmenityIcon, LUCIDE_ICON_MAP } from './AmenityIcon';
 export type { AmenityIconProps } from './AmenityIcon';
 export { cn } from './cn';
+export { shrinkImageFile, shrinkFormDataImages } from './shrinkUpload';

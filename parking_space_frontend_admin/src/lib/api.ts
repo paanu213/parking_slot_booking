@@ -1,8 +1,18 @@
 import axios from 'axios';
+import { shrinkFormDataImages } from '@ps/ui/shrinkUpload';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api',
   withCredentials: true,
+});
+
+// Shrink big phone photos in the browser before upload: far smaller requests
+// and much less image-decoding work for the server (see @ps/ui/shrinkUpload).
+api.interceptors.request.use(async (config) => {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    config.data = await shrinkFormDataImages(config.data);
+  }
+  return config;
 });
 
 let isRefreshing = false;

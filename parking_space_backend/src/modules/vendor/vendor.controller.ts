@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { invalidatePrefix } from '../../lib/readCache.js';
 import * as service from './vendor.service.js';
 import type {
   AadhaarUploadInput,
@@ -206,7 +207,7 @@ export const setLocationAmenities: RequestHandler = async (req, res, next) => {
 // ── Bookings & commission ─────────────────────────────────────────────────
 export const listBookings: RequestHandler = async (req, res, next) => {
   try {
-    res.json(await service.listBookings(req.user!.sub));
+    res.json(await service.listBookings(req.user!.sub, req.query));
   } catch (e) {
     next(e);
   }
@@ -227,7 +228,7 @@ export const commissionSummary: RequestHandler = async (req, res, next) => {
 
 export const createDirectBooking: RequestHandler = async (req, res, next) => {
   try {
-    res.status(201).json(await service.createDirectBooking(req.user!.sub, req.body as DirectBookingInput));
+    res.status(201).json(await service.createDirectBooking(req.user!.sub, req.body as DirectBookingInput).finally(() => invalidatePrefix('commission:')));
   } catch (e) {
     next(e);
   }
@@ -235,7 +236,7 @@ export const createDirectBooking: RequestHandler = async (req, res, next) => {
 
 export const editGuestBooking: RequestHandler = async (req, res, next) => {
   try {
-    res.json(await service.editGuestBooking(req.user!.sub, req.params.id, req.body as EditGuestInput));
+    res.json(await service.editGuestBooking(req.user!.sub, req.params.id, req.body as EditGuestInput).finally(() => invalidatePrefix('commission:')));
   } catch (e) {
     next(e);
   }
@@ -243,7 +244,7 @@ export const editGuestBooking: RequestHandler = async (req, res, next) => {
 
 export const cancelBooking: RequestHandler = async (req, res, next) => {
   try {
-    res.json(await service.cancelBooking(req.user!.sub, req.params.id, req.body?.reason as string | undefined));
+    res.json(await service.cancelBooking(req.user!.sub, req.params.id, req.body?.reason as string | undefined).finally(() => invalidatePrefix('commission:')));
   } catch (e) {
     next(e);
   }

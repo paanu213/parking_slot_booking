@@ -61,8 +61,10 @@ const runSearch = async (input: SearchInput) => {
   const [items, total] = await Promise.all([
     prisma.parkingLocation.findMany({
       where,
-      include: {
-        images: { take: 1, orderBy: { sortOrder: 'asc' } },
+      // Only what a search card shows (smaller response, less MySQL I/O).
+      select: {
+        id: true, displayId: true, name: true, addressLine: true, area: true, city: true, state: true, pincode: true,
+        images: { take: 1, orderBy: { sortOrder: 'asc' }, select: { url: true } },
         // All active slots (light fields) — the card derives min price + the set
         // of vehicle types (2W/4W/Heavy) available at this space from these.
         slots:  { where: { status: 'ACTIVE' }, select: { vehicleType: true, hourlyPrice: true } },

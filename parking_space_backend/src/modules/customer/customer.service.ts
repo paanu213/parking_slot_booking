@@ -1,8 +1,10 @@
+import type { Prisma } from '@prisma/client';
 /**
  * Customer service — a signed-in customer's own profile + saved spaces.
  */
 import type { PaymentServiceType } from '@ps/types';
 import { prisma } from '../../lib/prisma.js';
+import { pageMeta, readPage } from '../../lib/paginate.js';
 import { BadRequest, NotFound } from '../../lib/http.js';
 import { decryptField } from '../../lib/crypto.js';
 import type { UpdateProfileInput } from './customer.schema.js';
@@ -103,12 +105,32 @@ export const toggleSavedSpace = async (userId: string, locationId: string) => {
  * Payment row always links to exactly one of Booking / QrOrder (see
  * schema.prisma's Payment model comment), so we just fetch by either
  * relation's userId and discriminate on which one came back non-null.
- * Unpaginated for now (same as listMyBookings / listMyQrOrders) — a
- * customer's own history is small.
+ * Paged (15 per page) with per-type counts for the filter chips.
  */
-export const listMyTransactions = async (userId: string) => {
+export const listMyTransactions = async (
+  userId: string,
+  q: { page?: unknown; pageSize?: unknown; type?: unknown } = {},
+) => {
+  const { page, pageSize, skip, take } = readPage(q, 15, 50);
+  const byBooking: Prisma.PaymentWhereInput = { booking: { userId } };
+  const byQr: Prisma.PaymentWhereInput = { qrOrder: { userId } };
+  const type = String(q.type ?? 'ALL');
+  const where: Prisma.PaymentWhereInput =
+    type === 'SPACE_BOOKING' ? byBooking
+    : type === 'QR_CODE_REGISTRATION' ? byQr
+    : { OR: [byBooking, byQr] };
+
+  // Counts for the filter chips, so the page never needs the whole history.
+  const [total, bookingCount, qrCount] = await Promise.all([
+    prisma.payment.count({ where }),
+    prisma.payment.count({ where: byBooking }),
+    prisma.payment.count({ where: byQr }),
+  ]);
+
   const payments = await prisma.payment.findMany({
-    where: { OR: [{ booking: { userId } }, { qrOrder: { userId } }] },
+    where,
+    skip,
+    take,
     include: {
       booking: {
         include: {
@@ -127,6 +149,8 @@ export const listMyTransactions = async (userId: string) => {
   });
 
   return {
+    ...pageMeta(total, page, pageSize),
+    counts: { ALL: bookingCount + qrCount, SPACE_BOOKING: bookingCount, QR_CODE_REGISTRATION: qrCount },
     items: payments.map((p) => {
       const base = {
         id:                p.id,
